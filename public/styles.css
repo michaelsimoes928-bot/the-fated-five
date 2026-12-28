@@ -190,12 +190,23 @@ html, body {
   background: radial-gradient(ellipse at center, var(--accent-glow, rgba(246, 198, 86, 0.5)) 0%, transparent 74%);
 }
 
-.hero-sprite-canvas {
-  width: 156px;
-  height: 132px;
-  display: block;
+.hero-sprite-img {
+  height: 112px;
+  width: auto;
+  max-width: 152px;
+  object-fit: contain;
   position: relative;
   z-index: 1;
+  transition: transform 0.2s ease;
+}
+
+.hero-card.selected .hero-sprite-img {
+  animation: heroFloat 1.25s ease-in-out infinite;
+}
+
+@keyframes heroFloat {
+  0%, 100% { transform: translateY(0) scale(1.04); }
+  50% { transform: translateY(-4px) scale(1.07); }
 }
 
 .hero-card-name {
@@ -395,9 +406,11 @@ html, body {
   flex-shrink: 0;
 }
 
-.portrait-frame canvas {
-  width: 52px;
-  height: 52px;
+.portrait-frame img {
+  height: 46px;
+  width: auto;
+  max-width: 48px;
+  object-fit: contain;
   display: block;
 }
 
@@ -585,7 +598,7 @@ html, body {
 #game-canvas {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
 }
 

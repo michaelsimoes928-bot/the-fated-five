@@ -1,10 +1,10 @@
 # The Fated Five — Side-Scrolling Beat 'Em Up
 
-A zero-dependency HTML5/Canvas side-scrolling arcade beat 'em up featuring five playable heroes with crisp HiDPI cel-shaded articulated animations, a zoomed-in 2.5D training promenade, floating click/touch-anywhere joystick, on-screen diamond controls, and procedural retro audio.
+A zero-dependency HTML5/Canvas side-scrolling arcade beat 'em up featuring five playable pixel-art heroes with 12 animation frames each, a 2.5D training promenade, floating click/touch-anywhere joystick, on-screen diamond controls, and procedural retro audio.
 
 ## Play / Add to Arcade
 
-Open [`the-fated-five.html`](./the-fated-five.html) (or [`index.html`](./index.html)) directly in any desktop or mobile browser, or drop it straight into an arcade iframe. Every script, stylesheet, and character renderer is bundled inline—no server, build step, or external CDN dependencies are required.
+Open [`the-fated-five.html`](./the-fated-five.html) (or [`index.html`](./index.html)) directly in any desktop or mobile browser, or drop it straight into an arcade iframe. Every sprite (all 60 frames), stylesheet, and script is bundled inline—no server, build step, or external CDN dependencies are required.
 
 To run locally with the Node dev server or rebuild the standalone HTML after editing files in `public/`:
 
