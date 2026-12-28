@@ -1,0 +1,13 @@
+{
+  "name": "the-fated-five",
+  "version": "1.0.0",
+  "description": "The Fated Five — side-scrolling arcade beat 'em up with five pickable heroes",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "build": "node scripts/build-standalone.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

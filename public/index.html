@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Fated Five — Arcade Beat 'Em Up</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b1020'/%3E%3Ctext x='16' y='23' text-anchor='middle' font-size='20' fill='%23f6c656'%3E%E2%98%85%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- CHARACTER SELECT OVERLAY -->
+    <section id="select-screen" class="screen active" aria-label="Character Selection">
+      <div class="select-backdrop"></div>
+      <div class="select-container">
+        <header class="title-header">
+          <p class="eyebrow">ARCADE TRAINING STAGE</p>
+          <h1 class="game-title">THE FATED FIVE</h1>
+          <p class="subtitle">Choose your hero to walk the promenade and test attacks, combos &amp; specials</p>
+        </header>
+
+        <div id="roster-grid" class="roster-grid" role="listbox" aria-label="Pickable Characters"></div>
+
+        <div class="selected-banner" id="selected-banner">
+          <div class="selected-info">
+            <div class="selected-header-row">
+              <h2 id="detail-name">SPREE</h2>
+              <span class="class-badge" id="detail-role">Unitar Solarian</span>
+            </div>
+            <p id="detail-bio" class="detail-bio"></p>
+            <div class="moves-strip" id="detail-moves"></div>
+          </div>
+          <div class="selected-cta">
+            <div class="stats-mini" id="detail-stats"></div>
+            <button id="btn-start" class="btn-play" type="button">
+              <span>ENTER STAGE</span>
+              <kbd>ENTER</kbd>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GAMEPLAY SCREEN -->
+    <section id="game-screen" class="screen" aria-label="Gameplay Stage">
+      <header class="hud-top">
+        <div class="hud-player">
+          <div class="portrait-frame">
+            <img id="hud-portrait" alt="Active Hero" />
+          </div>
+          <div class="player-bars">
+            <div class="player-name-row">
+              <strong id="hud-name">SPREE</strong>
+              <span id="hud-role">Unitar Solarian</span>
+            </div>
+            <div class="bar-track hp-track">
+              <div id="hud-hp" class="bar-fill hp-fill" style="width: 100%"></div>
+              <span class="bar-label" id="hud-hp-text">HP 100 / 100</span>
+            </div>
+            <div class="bar-track sp-track">
+              <div id="hud-sp" class="bar-fill sp-fill" style="width: 100%"></div>
+              <span class="bar-label" id="hud-sp-text">SPECIAL READY</span>
+            </div>
+          </div>
+          <div id="combo-badge" class="combo-badge hidden">
+            <span id="combo-count">0</span>
+            <small>HITS</small>
+          </div>
+        </div>
+
+        <nav class="hud-switcher" id="hud-switcher" aria-label="Quick Switch Hero"></nav>
+
+        <div class="hud-tools">
+          <button id="btn-hitboxes" class="tool-btn" type="button" title="Toggle Hitboxes (B)">Hitboxes</button>
+          <button id="btn-reset-dummies" class="tool-btn" type="button" title="Reset Training Dummies (R)">Reset Dummies</button>
+          <button id="btn-sound" class="tool-btn active" type="button" title="Toggle Sound (M)">SFX On</button>
+          <button id="btn-roster" class="tool-btn primary" type="button" title="Character Select (ESC)">Roster</button>
+        </div>
+      </header>
+
+      <main class="stage-viewport">
+        <canvas id="game-canvas" width="1280" height="640"></canvas>
+        <div id="move-callout" class="move-callout" aria-live="polite"></div>
+        <div class="touch-dpad" aria-label="Touch Movement Controls">
+          <button class="dpad-btn up" data-hold="ArrowUp" type="button" aria-label="Move Up">&#9650;</button>
+          <button class="dpad-btn left" data-hold="ArrowLeft" type="button" aria-label="Move Left">&#9664;</button>
+          <button class="dpad-btn right" data-hold="ArrowRight" type="button" aria-label="Move Right">&#9654;</button>
+          <button class="dpad-btn down" data-hold="ArrowDown" type="button" aria-label="Move Down">&#9660;</button>
+        </div>
+      </main>
+
+      <footer class="hud-bottom">
+        <div class="control-group move-keys">
+          <span class="control-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>Arrows</kbd> Walk</span>
+          <span class="control-hint"><kbd>Space</kbd> Jump</span>
+          <span class="control-hint"><kbd>1</kbd>–<kbd>5</kbd> Swap Hero</span>
+        </div>
+
+        <div class="action-pad">
+          <button class="action-btn jump-btn" data-action="jump" type="button">
+            <kbd>Space</kbd>
+            <span class="act-label">Jump</span>
+          </button>
+          <button class="action-btn atk1" data-action="attack1" type="button">
+            <kbd>J</kbd>
+            <span class="act-label" id="lbl-atk1">Attack 1</span>
+          </button>
+          <button class="action-btn atk2" data-action="attack2" type="button">
+            <kbd>K</kbd>
+            <span class="act-label" id="lbl-atk2">Attack 2</span>
+          </button>
+          <button class="action-btn spc" data-action="special" type="button">
+            <kbd>L</kbd>
+            <span class="act-label" id="lbl-spc">Special</span>
+          </button>
+          <button class="action-btn pose" data-action="hurt" type="button">
+            <kbd>H</kbd>
+            <span class="act-label">Test Hurt</span>
+          </button>
+          <button class="action-btn pose" data-action="ko" type="button">
+            <kbd>O</kbd>
+            <span class="act-label">Test KO</span>
+          </button>
+        </div>
+      </footer>
+    </section>
+  </div>
+
+  <script src="./js/audio.js"></script>
+  <script src="./js/characters.js"></script>
+  <script src="./js/game.js"></script>
+</body>
+</html>

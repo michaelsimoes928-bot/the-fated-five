@@ -1,0 +1,174 @@
+// Procedural retro arcade Web Audio SFX (zero external audio files needed)
+(function () {
+  class ArcadeAudio {
+    constructor() {
+      this.ctx = null;
+      this.enabled = true;
+    }
+
+    ensure() {
+      if (!this.enabled) return null;
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      return this.ctx;
+    }
+
+    toggle() {
+      this.enabled = !this.enabled;
+      return this.enabled;
+    }
+
+    tone(freqStart, freqEnd, duration, type = 'square', gainVal = 0.12, delay = 0) {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freqStart, now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+      gain.gain.setValueAtTime(gainVal, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    noise(duration, gainVal = 0.12, highpass = 400, delay = 0) {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime + delay;
+      const sampleCount = Math.floor(ctx.sampleRate * duration);
+      const buf = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < sampleCount; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'highpass';
+      filter.frequency.setValueAtTime(highpass, now);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(gainVal, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(now);
+      src.stop(now + duration + 0.01);
+    }
+
+    select() {
+      this.tone(420, 640, 0.09, 'triangle', 0.12);
+    }
+
+    confirm() {
+      this.tone(440, 660, 0.08, 'square', 0.1);
+      this.tone(660, 880, 0.14, 'square', 0.1, 0.07);
+    }
+
+    jump() {
+      this.tone(220, 520, 0.13, 'triangle', 0.1);
+    }
+
+    hit(heavy = false) {
+      this.noise(heavy ? 0.14 : 0.08, heavy ? 0.2 : 0.14, heavy ? 220 : 600);
+      this.tone(heavy ? 160 : 240, 55, heavy ? 0.14 : 0.09, 'sawtooth', heavy ? 0.15 : 0.1);
+    }
+
+    hurt() {
+      this.tone(320, 120, 0.18, 'sawtooth', 0.13);
+      this.noise(0.1, 0.12, 300);
+    }
+
+    ko() {
+      this.tone(280, 75, 0.36, 'sawtooth', 0.15);
+      this.tone(190, 55, 0.42, 'square', 0.1, 0.12);
+    }
+
+    attack(kind) {
+      switch (kind) {
+        case 'solar_punch':
+          this.tone(340, 140, 0.12, 'sawtooth', 0.12);
+          this.noise(0.07, 0.09, 900);
+          break;
+        case 'solar_dash':
+          this.tone(280, 760, 0.18, 'sawtooth', 0.12);
+          this.noise(0.16, 0.14, 1200);
+          break;
+        case 'black_hole':
+          this.tone(180, 48, 0.55, 'sawtooth', 0.16);
+          this.tone(520, 110, 0.48, 'sine', 0.12, 0.05);
+          break;
+        case 'chrono_slash':
+          this.tone(620, 280, 0.1, 'triangle', 0.11);
+          this.tone(820, 390, 0.1, 'triangle', 0.09, 0.05);
+          break;
+        case 'arcane_beam':
+          this.tone(920, 340, 0.24, 'sawtooth', 0.11);
+          this.tone(1240, 480, 0.2, 'sine', 0.08, 0.02);
+          break;
+        case 'chrono_barrage':
+          for (let i = 0; i < 4; i++) {
+            this.tone(720 + i * 110, 290, 0.12, 'square', 0.08, i * 0.055);
+          }
+          break;
+        case 'bolo_throw':
+          this.tone(360, 540, 0.12, 'triangle', 0.1);
+          this.noise(0.09, 0.08, 1600);
+          break;
+        case 'bolo_trip':
+          this.tone(240, 120, 0.16, 'sawtooth', 0.11);
+          this.noise(0.11, 0.1, 700);
+          break;
+        case 'bolo_spin':
+          for (let i = 0; i < 5; i++) {
+            this.tone(320 + i * 75, 580 + i * 60, 0.09, 'triangle', 0.09, i * 0.07);
+          }
+          break;
+        case 'spoon_smash':
+          this.tone(210, 88, 0.14, 'square', 0.13);
+          this.noise(0.08, 0.12, 420);
+          break;
+        case 'vine_slam':
+          this.tone(150, 62, 0.22, 'sawtooth', 0.15);
+          this.noise(0.18, 0.14, 300);
+          this.tone(420, 640, 0.16, 'triangle', 0.08, 0.08);
+          break;
+        case 'shell_tornado':
+          this.noise(0.45, 0.14, 700);
+          this.tone(260, 520, 0.4, 'triangle', 0.11);
+          break;
+        case 'saber':
+          this.noise(0.08, 0.12, 2200);
+          this.tone(860, 310, 0.1, 'triangle', 0.1);
+          break;
+        case 'pistol':
+          this.noise(0.11, 0.2, 900);
+          this.tone(540, 95, 0.11, 'square', 0.14);
+          break;
+        case 'deadeye':
+          for (let i = 0; i < 4; i++) {
+            this.noise(0.07, 0.16, 1000, i * 0.075);
+            this.tone(560 + i * 40, 110, 0.08, 'square', 0.11, i * 0.075);
+          }
+          break;
+        default:
+          this.tone(300, 160, 0.1, 'square', 0.1);
+      }
+    }
+  }
+
+  window.ArcadeAudio = new ArcadeAudio();
+})();

@@ -1,0 +1,257 @@
+{
+  "spree": {
+    "idle": {
+      "w": 39,
+      "h": 47,
+      "anchorX": 16.9,
+      "anchorY": 47,
+      "src": "/sprites/spree/idle.png"
+    },
+    "walk": {
+      "w": 48,
+      "h": 40,
+      "anchorX": 23.2,
+      "anchorY": 40,
+      "src": "/sprites/spree/walk.png"
+    },
+    "attack1": {
+      "w": 56,
+      "h": 44,
+      "anchorX": 22.1,
+      "anchorY": 44,
+      "src": "/sprites/spree/attack1.png"
+    },
+    "attack2": {
+      "w": 75,
+      "h": 39,
+      "anchorX": 19.3,
+      "anchorY": 39,
+      "src": "/sprites/spree/attack2.png"
+    },
+    "special": {
+      "w": 49,
+      "h": 51,
+      "anchorX": 11.6,
+      "anchorY": 51,
+      "src": "/sprites/spree/special.png"
+    },
+    "hurt": {
+      "w": 38,
+      "h": 49,
+      "anchorX": 12.3,
+      "anchorY": 49,
+      "src": "/sprites/spree/hurt.png"
+    },
+    "ko": {
+      "w": 53,
+      "h": 25,
+      "anchorX": 27.0,
+      "anchorY": 25,
+      "src": "/sprites/spree/ko.png"
+    }
+  },
+  "doggins": {
+    "idle": {
+      "w": 50,
+      "h": 39,
+      "anchorX": 24.7,
+      "anchorY": 39,
+      "src": "/sprites/doggins/idle.png"
+    },
+    "walk": {
+      "w": 48,
+      "h": 36,
+      "anchorX": 17.4,
+      "anchorY": 36,
+      "src": "/sprites/doggins/walk.png"
+    },
+    "attack1": {
+      "w": 68,
+      "h": 37,
+      "anchorX": 30.5,
+      "anchorY": 37,
+      "src": "/sprites/doggins/attack1.png"
+    },
+    "attack2": {
+      "w": 61,
+      "h": 38,
+      "anchorX": 29.3,
+      "anchorY": 38,
+      "src": "/sprites/doggins/attack2.png"
+    },
+    "special": {
+      "w": 79,
+      "h": 41,
+      "anchorX": 38.4,
+      "anchorY": 41,
+      "src": "/sprites/doggins/special.png"
+    },
+    "hurt": {
+      "w": 25,
+      "h": 34,
+      "anchorX": 8.8,
+      "anchorY": 34,
+      "src": "/sprites/doggins/hurt.png"
+    },
+    "ko": {
+      "w": 46,
+      "h": 23,
+      "anchorX": 22.3,
+      "anchorY": 23,
+      "src": "/sprites/doggins/ko.png"
+    }
+  },
+  "tj": {
+    "idle": {
+      "w": 39,
+      "h": 39,
+      "anchorX": 15.7,
+      "anchorY": 39,
+      "src": "/sprites/tj/idle.png"
+    },
+    "walk": {
+      "w": 31,
+      "h": 39,
+      "anchorX": 17.2,
+      "anchorY": 39,
+      "src": "/sprites/tj/walk.png"
+    },
+    "attack1": {
+      "w": 63,
+      "h": 41,
+      "anchorX": 20.6,
+      "anchorY": 41,
+      "src": "/sprites/tj/attack1.png"
+    },
+    "attack2": {
+      "w": 68,
+      "h": 43,
+      "anchorX": 31.2,
+      "anchorY": 43,
+      "src": "/sprites/tj/attack2.png"
+    },
+    "special": {
+      "w": 68,
+      "h": 44,
+      "anchorX": 36.4,
+      "anchorY": 44,
+      "src": "/sprites/tj/special.png"
+    },
+    "hurt": {
+      "w": 38,
+      "h": 41,
+      "anchorX": 14.7,
+      "anchorY": 41,
+      "src": "/sprites/tj/hurt.png"
+    },
+    "ko": {
+      "w": 54,
+      "h": 26,
+      "anchorX": 28.2,
+      "anchorY": 26,
+      "src": "/sprites/tj/ko.png"
+    }
+  },
+  "bodie": {
+    "idle": {
+      "w": 34,
+      "h": 42,
+      "anchorX": 13.3,
+      "anchorY": 42,
+      "src": "/sprites/bodie/idle.png"
+    },
+    "walk": {
+      "w": 29,
+      "h": 41,
+      "anchorX": 10.9,
+      "anchorY": 41,
+      "src": "/sprites/bodie/walk.png"
+    },
+    "attack1": {
+      "w": 53,
+      "h": 40,
+      "anchorX": 32.1,
+      "anchorY": 40,
+      "src": "/sprites/bodie/attack1.png"
+    },
+    "attack2": {
+      "w": 66,
+      "h": 43,
+      "anchorX": 31.7,
+      "anchorY": 43,
+      "src": "/sprites/bodie/attack2.png"
+    },
+    "special": {
+      "w": 51,
+      "h": 39,
+      "anchorX": 21.4,
+      "anchorY": 39,
+      "src": "/sprites/bodie/special.png"
+    },
+    "hurt": {
+      "w": 34,
+      "h": 27,
+      "anchorX": 16.9,
+      "anchorY": 27,
+      "src": "/sprites/bodie/hurt.png"
+    },
+    "ko": {
+      "w": 47,
+      "h": 27,
+      "anchorX": 24.7,
+      "anchorY": 27,
+      "src": "/sprites/bodie/ko.png"
+    }
+  },
+  "remy": {
+    "idle": {
+      "w": 30,
+      "h": 36,
+      "anchorX": 10.9,
+      "anchorY": 36,
+      "src": "/sprites/remy/idle.png"
+    },
+    "walk": {
+      "w": 29,
+      "h": 33,
+      "anchorX": 14.3,
+      "anchorY": 33,
+      "src": "/sprites/remy/walk.png"
+    },
+    "attack1": {
+      "w": 49,
+      "h": 34,
+      "anchorX": 12.4,
+      "anchorY": 34,
+      "src": "/sprites/remy/attack1.png"
+    },
+    "attack2": {
+      "w": 51,
+      "h": 35,
+      "anchorX": 14.2,
+      "anchorY": 35,
+      "src": "/sprites/remy/attack2.png"
+    },
+    "special": {
+      "w": 63,
+      "h": 41,
+      "anchorX": 17.2,
+      "anchorY": 41,
+      "src": "/sprites/remy/special.png"
+    },
+    "hurt": {
+      "w": 29,
+      "h": 36,
+      "anchorX": 16.3,
+      "anchorY": 36,
+      "src": "/sprites/remy/hurt.png"
+    },
+    "ko": {
+      "w": 53,
+      "h": 17,
+      "anchorX": 28.1,
+      "anchorY": 17,
+      "src": "/sprites/remy/ko.png"
+    }
+  }
+}
