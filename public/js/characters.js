@@ -82,9 +82,9 @@ window.FATED_HEROES = [
       attack1: {
         name: 'Time Duplicate',
         sfx: 'chrono_slash',
-        duration: 0.32,
-        activeStart: 0.06,
-        activeEnd: 0.25,
+        duration: 0.42,
+        activeStart: 0.08,
+        activeEnd: 0.32,
         damage: 14,
         multiHit: 2,
         reachX: 112,

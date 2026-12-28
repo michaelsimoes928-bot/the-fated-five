@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>The Fated Five — Arcade Beat 'Em Up</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b1020'/%3E%3Ctext x='16' y='23' text-anchor='middle' font-size='20' fill='%23f6c656'%3E%E2%98%85%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./styles.css" />
@@ -16,7 +16,7 @@
         <header class="title-header">
           <p class="eyebrow">ARCADE TRAINING STAGE</p>
           <h1 class="game-title">THE FATED FIVE</h1>
-          <p class="subtitle">Choose your hero to walk the promenade and test attacks, combos &amp; specials</p>
+          <p class="subtitle">Choose your hero to walk the promenade and test jumps, attacks &amp; specials</p>
         </header>
 
         <div id="roster-grid" class="roster-grid" role="listbox" aria-label="Pickable Characters"></div>
@@ -46,7 +46,7 @@
       <header class="hud-top">
         <div class="hud-player">
           <div class="portrait-frame">
-            <img id="hud-portrait" alt="Active Hero" />
+            <canvas id="hud-portrait" width="104" height="104" aria-label="Active Hero"></canvas>
           </div>
           <div class="player-bars">
             <div class="player-name-row">
@@ -55,7 +55,7 @@
             </div>
             <div class="bar-track hp-track">
               <div id="hud-hp" class="bar-fill hp-fill" style="width: 100%"></div>
-              <span class="bar-label" id="hud-hp-text">HP 100 / 100</span>
+              <span class="bar-label" id="hud-hp-text">HP 130 / 130</span>
             </div>
             <div class="bar-track sp-track">
               <div id="hud-sp" class="bar-fill sp-fill" style="width: 100%"></div>
@@ -71,63 +71,63 @@
         <nav class="hud-switcher" id="hud-switcher" aria-label="Quick Switch Hero"></nav>
 
         <div class="hud-tools">
+          <button id="btn-hurt" class="tool-btn pose" type="button" title="Test Hurt Animation (H)">Hurt</button>
+          <button id="btn-ko" class="tool-btn pose" type="button" title="Test KO Animation (O)">KO</button>
           <button id="btn-hitboxes" class="tool-btn" type="button" title="Toggle Hitboxes (B)">Hitboxes</button>
-          <button id="btn-reset-dummies" class="tool-btn" type="button" title="Reset Training Dummies (R)">Reset Dummies</button>
-          <button id="btn-sound" class="tool-btn active" type="button" title="Toggle Sound (M)">SFX On</button>
+          <button id="btn-reset-dummies" class="tool-btn" type="button" title="Reset Training Dummies (R)">Reset</button>
+          <button id="btn-sound" class="tool-btn active" type="button" title="Toggle Sound (M)">SFX</button>
           <button id="btn-roster" class="tool-btn primary" type="button" title="Character Select (ESC)">Roster</button>
         </div>
       </header>
 
-      <main class="stage-viewport">
-        <canvas id="game-canvas" width="1280" height="640"></canvas>
+      <main class="stage-viewport" id="stage-viewport">
+        <canvas id="game-canvas"></canvas>
         <div id="move-callout" class="move-callout" aria-live="polite"></div>
-        <div class="touch-dpad" aria-label="Touch Movement Controls">
-          <button class="dpad-btn up" data-hold="ArrowUp" type="button" aria-label="Move Up">&#9650;</button>
-          <button class="dpad-btn left" data-hold="ArrowLeft" type="button" aria-label="Move Left">&#9664;</button>
-          <button class="dpad-btn right" data-hold="ArrowRight" type="button" aria-label="Move Right">&#9654;</button>
-          <button class="dpad-btn down" data-hold="ArrowDown" type="button" aria-label="Move Down">&#9660;</button>
+
+        <!-- Click / Touch Anywhere Floating Joystick -->
+        <div id="floating-joystick" class="floating-joystick hidden" aria-hidden="true">
+          <div class="joy-ring">
+            <div id="joy-knob" class="joy-knob"></div>
+          </div>
+        </div>
+
+        <!-- Subtle Left Hint Chip -->
+        <div class="stage-hint">
+          <span>Click &amp; drag anywhere to move</span>
+          <span class="dot">&bull;</span>
+          <span><kbd>WASD</kbd>/<kbd>Arrows</kbd> · <kbd>Space</kbd> Jump · <kbd>J</kbd>/<kbd>K</kbd>/<kbd>L</kbd> Attacks</span>
+        </div>
+
+        <!-- On-Screen Diamond Action Pad (Bottom-Right Overlay) -->
+        <div class="diamond-pad" id="diamond-pad" aria-label="Combat and Jump Controls">
+          <button class="diamond-btn pos-top spc" data-action="special" type="button" title="Special Attack (L)">
+            <span class="d-key">L</span>
+            <span class="d-title">SP</span>
+            <span class="d-sub" id="lbl-spc">Special</span>
+          </button>
+          <button class="diamond-btn pos-left atk1" data-action="attack1" type="button" title="Attack 1 (J)">
+            <span class="d-key">J</span>
+            <span class="d-title">A1</span>
+            <span class="d-sub" id="lbl-atk1">Attack 1</span>
+          </button>
+          <button class="diamond-btn pos-right atk2" data-action="attack2" type="button" title="Attack 2 (K)">
+            <span class="d-key">K</span>
+            <span class="d-title">A2</span>
+            <span class="d-sub" id="lbl-atk2">Attack 2</span>
+          </button>
+          <button class="diamond-btn pos-bottom jmp" data-action="jump" type="button" title="Jump (Space)">
+            <span class="d-key">SPC</span>
+            <span class="d-title">JUMP</span>
+            <span class="d-sub">Leap</span>
+          </button>
         </div>
       </main>
-
-      <footer class="hud-bottom">
-        <div class="control-group move-keys">
-          <span class="control-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>Arrows</kbd> Walk</span>
-          <span class="control-hint"><kbd>Space</kbd> Jump</span>
-          <span class="control-hint"><kbd>1</kbd>–<kbd>5</kbd> Swap Hero</span>
-        </div>
-
-        <div class="action-pad">
-          <button class="action-btn jump-btn" data-action="jump" type="button">
-            <kbd>Space</kbd>
-            <span class="act-label">Jump</span>
-          </button>
-          <button class="action-btn atk1" data-action="attack1" type="button">
-            <kbd>J</kbd>
-            <span class="act-label" id="lbl-atk1">Attack 1</span>
-          </button>
-          <button class="action-btn atk2" data-action="attack2" type="button">
-            <kbd>K</kbd>
-            <span class="act-label" id="lbl-atk2">Attack 2</span>
-          </button>
-          <button class="action-btn spc" data-action="special" type="button">
-            <kbd>L</kbd>
-            <span class="act-label" id="lbl-spc">Special</span>
-          </button>
-          <button class="action-btn pose" data-action="hurt" type="button">
-            <kbd>H</kbd>
-            <span class="act-label">Test Hurt</span>
-          </button>
-          <button class="action-btn pose" data-action="ko" type="button">
-            <kbd>O</kbd>
-            <span class="act-label">Test KO</span>
-          </button>
-        </div>
-      </footer>
     </section>
   </div>
 
   <script src="./js/audio.js"></script>
   <script src="./js/characters.js"></script>
+  <script src="./js/renderer.js"></script>
   <script src="./js/game.js"></script>
 </body>
 </html>
