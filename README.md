@@ -26,7 +26,7 @@ npm start       # Serves ./public (and /the-fated-five.html) on http://localhost
 - **Move:** Click/touch & drag anywhere on the stage for the **floating virtual joystick**, or use `WASD` / `Arrow Keys`
 - **On-Screen Diamond Pad (bottom-right):**
   - **Top (`L`):** Special Attack (`SP`) — **Super Cancel** out of any attack (`+25%` damage)
-  - **Left (`J`):** Attack 1 (`A1`) — tap **`J → J → J`** for each hero's **3-hit light chain + Launcher**
-  - **Right (`K`):** Attack 2 (`A2`) — **Link Cancel** out of any light hit (`+15%` damage), or **Meteor Dive** mid-air for a Ground Bounce
-  - **Bottom (`Space`):** Jump (`JUMP`) — **Jump Cancel** after Hit 3's Launcher into **`Jump → J → K`** air juggles!
+  - **Left (`J`):** Light Attack (`A1`) — tap **`J × 5`** for each hero's **5-hit Light chain + Launcher**
+  - **Right (`K`):** Heavy Attack (`A2`) — tap **`K × 3`** for each hero's **3-hit Heavy chain** (or **Link Cancel** out of any light hit into `K × 3` for `+15%` damage; mid-air triggers **Meteor Dive** Ground Bounce)
+  - **Bottom (`Space`):** Jump (`JUMP`) — **Jump Cancel** after Hit 5 or Heavy 3 Launchers into **`Jump → J → K`** air juggles!
 - **Quick-Swap Hero:** `1`–`5` · **Test Hurt / KO:** `H` / `O` · **Hitboxes / Reset Dummies / Mute / Roster:** `B` / `R` / `M` / `Esc`

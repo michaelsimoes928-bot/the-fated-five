@@ -1260,15 +1260,15 @@ window.FATED_EMBEDDED_MANIFEST = {"spree":{"idle1":{"w":130,"h":148,"anchorX":60
 
 </script>
 <script>
-// Character definitions for The Fated Five — including 3-hit light chains,
-// launchers, link/super cancels, and dedicated aerial combo attacks!
+// Character definitions for The Fated Five — 5-hit Light Chains (light1..light5),
+// 3-hit Heavy Chains (heavy1..heavy3), Air Combos (air1/air2), and Specials!
 window.FATED_HEROES = [
   {
     id: 'spree',
     name: 'SPREE',
     role: 'Unitar Solarian',
-    tagline: 'Radiant powerhouse wielding solar combos, launchers & crushing gravity.',
-    bio: 'An armored Unitar Solarian who chains Solar Fist strikes into sky-high launchers, blazing Flare Charges, and a massive Black Hole Crush.',
+    tagline: 'Radiant powerhouse chaining 5-hit solar flurries & 3-hit flare charges.',
+    bio: 'An armored Unitar Solarian who chains 5-hit Solar Fist flurries into 3-hit Solar Flare charges, sky-high launchers, and a massive Black Hole Crush.',
     accent: '#c084fc',
     accentGlow: 'rgba(192, 132, 252, 0.45)',
     scale: 2.95,
@@ -1279,129 +1279,29 @@ window.FATED_HEROES = [
     moveLabel: 'WALK',
     stats: { power: 95, speed: 72, reach: 78, special: 96 },
     moves: {
-      attack1: {
-        name: 'Solar Jab',
-        sfx: 'solar_punch',
-        duration: 0.28,
-        activeStart: 0.06,
-        activeEnd: 0.18,
-        cancelStart: 0.11,
-        damage: 12,
-        reachX: 96,
-        offsetX: 28,
-        depthZ: 46,
-        knockback: 95,
-        lunge: 125,
-        vfx: 'solar_orb',
-      },
-      combo2: {
-        name: 'Solar Cross',
-        sfx: 'solar_punch',
-        duration: 0.32,
-        activeStart: 0.07,
-        activeEnd: 0.21,
-        cancelStart: 0.13,
-        damage: 16,
-        reachX: 108,
-        offsetX: 30,
-        depthZ: 50,
-        knockback: 110,
-        lunge: 175,
-        vfx: 'solar_orb',
-      },
-      combo3: {
-        name: 'Solar Uppercut',
-        sfx: 'solar_dash',
-        duration: 0.42,
-        activeStart: 0.08,
-        activeEnd: 0.26,
-        cancelStart: 0.16,
-        damage: 24,
-        reachX: 118,
-        offsetX: 32,
-        depthZ: 54,
-        knockback: 130,
-        launchZ: 430,
-        lunge: 190,
-        heavy: true,
-        jumpCancelable: true,
-        vfx: 'solar_flare',
-      },
-      air1: {
-        name: 'Air Solar Knee',
-        sfx: 'solar_punch',
-        duration: 0.26,
-        activeStart: 0.05,
-        activeEnd: 0.18,
-        cancelStart: 0.11,
-        damage: 14,
-        reachX: 102,
-        offsetX: 24,
-        depthZ: 52,
-        knockback: 85,
-        juggleZ: 285,
-        lunge: 90,
-        vfx: 'solar_orb',
-      },
-      air2: {
-        name: 'Meteor Hoof Dive',
-        sfx: 'solar_dash',
-        duration: 0.36,
-        activeStart: 0.06,
-        activeEnd: 0.28,
-        damage: 26,
-        reachX: 120,
-        offsetX: 26,
-        depthZ: 58,
-        knockback: 240,
-        spike: true,
-        heavy: true,
-        diveVx: 290,
-        diveVz: -520,
-        vfx: 'solar_flare',
-      },
-      attack2: {
-        name: 'Solar Flare Charge',
-        sfx: 'solar_dash',
-        duration: 0.44,
-        activeStart: 0.08,
-        activeEnd: 0.32,
-        cancelStart: 0.18,
-        damage: 26,
-        reachX: 138,
-        offsetX: 36,
-        depthZ: 52,
-        knockback: 310,
-        launchZ: 220,
-        lunge: 420,
-        heavy: true,
-        vfx: 'solar_flare',
-      },
-      special: {
-        name: 'Black Hole Crush',
-        sfx: 'black_hole',
-        duration: 0.84,
-        activeStart: 0.14,
-        activeEnd: 0.72,
-        damage: 48,
-        reachX: 290,
-        offsetX: 95,
-        depthZ: 135,
-        knockback: 280,
-        launchZ: 260,
-        lunge: 45,
-        heavy: true,
-        pull: true,
-        vfx: 'black_hole',
-      },
+      // 5-Hit Light Chain (J x 5)
+      light1: { name: 'Solar Jab', sfx: 'solar_punch', duration: 0.25, activeStart: 0.05, activeEnd: 0.16, cancelStart: 0.09, damage: 10, reachX: 98, offsetX: 28, depthZ: 48, knockback: 65, lunge: 115, vfx: 'solar_orb' },
+      light2: { name: 'Solar Cross', sfx: 'solar_punch', duration: 0.26, activeStart: 0.05, activeEnd: 0.17, cancelStart: 0.1, damage: 12, reachX: 106, offsetX: 28, depthZ: 48, knockback: 70, lunge: 135, vfx: 'solar_orb' },
+      light3: { name: 'Hoof Kick', sfx: 'solar_punch', duration: 0.28, activeStart: 0.06, activeEnd: 0.18, cancelStart: 0.11, damage: 14, reachX: 112, offsetX: 30, depthZ: 50, knockback: 80, lunge: 150, vfx: 'solar_orb' },
+      light4: { name: 'Radiant Palm', sfx: 'solar_dash', duration: 0.3, activeStart: 0.06, activeEnd: 0.2, cancelStart: 0.12, damage: 17, reachX: 118, offsetX: 30, depthZ: 52, knockback: 90, lunge: 165, vfx: 'solar_flare' },
+      light5: { name: 'Solar Uppercut', sfx: 'solar_dash', duration: 0.4, activeStart: 0.08, activeEnd: 0.25, cancelStart: 0.15, damage: 24, reachX: 124, offsetX: 32, depthZ: 56, knockback: 125, launchZ: 440, lunge: 185, heavy: true, jumpCancelable: true, vfx: 'solar_flare' },
+      // 3-Hit Heavy Chain (K x 3)
+      heavy1: { name: 'Solar Flare Charge', sfx: 'solar_dash', duration: 0.38, activeStart: 0.07, activeEnd: 0.26, cancelStart: 0.15, damage: 22, reachX: 138, offsetX: 34, depthZ: 54, knockback: 115, lunge: 310, heavy: true, vfx: 'solar_flare' },
+      heavy2: { name: 'Blazing Horn Gore', sfx: 'solar_dash', duration: 0.4, activeStart: 0.08, activeEnd: 0.28, cancelStart: 0.16, damage: 26, reachX: 146, offsetX: 36, depthZ: 58, knockback: 130, launchZ: 240, lunge: 340, heavy: true, vfx: 'solar_flare' },
+      heavy3: { name: 'Supernova Impact', sfx: 'black_hole', duration: 0.48, activeStart: 0.09, activeEnd: 0.34, cancelStart: 0.2, damage: 34, reachX: 164, offsetX: 40, depthZ: 68, knockback: 310, launchZ: 390, lunge: 260, heavy: true, jumpCancelable: true, vfx: 'solar_flare' },
+      // Air Moves
+      air1: { name: 'Air Solar Knee', sfx: 'solar_punch', duration: 0.25, activeStart: 0.05, activeEnd: 0.17, cancelStart: 0.1, damage: 14, reachX: 104, offsetX: 24, depthZ: 52, knockback: 80, juggleZ: 290, lunge: 95, vfx: 'solar_orb' },
+      air2: { name: 'Meteor Hoof Dive', sfx: 'solar_dash', duration: 0.36, activeStart: 0.06, activeEnd: 0.28, damage: 26, reachX: 122, offsetX: 26, depthZ: 58, knockback: 240, spike: true, heavy: true, diveVx: 290, diveVz: -520, vfx: 'solar_flare' },
+      // Special
+      special: { name: 'Black Hole Crush', sfx: 'black_hole', duration: 0.84, activeStart: 0.14, activeEnd: 0.72, damage: 48, reachX: 290, offsetX: 95, depthZ: 135, knockback: 280, launchZ: 260, lunge: 45, heavy: true, pull: true, vfx: 'black_hole' },
     },
   },
   {
     id: 'doggins',
     name: 'DOGGINS',
     role: 'Witchwarper',
-    tagline: 'Temporal skirmisher chaining echo slashes into beams & barrages.',
-    bio: 'A nimble Witchwarper who chains blazing twin-dagger time echoes into arcane blasts and overwhelms lanes with Time Duplicate Barrage.',
+    tagline: 'Temporal skirmisher chaining 5-hit echo slashes & 3-hit rift blasts.',
+    bio: 'A nimble Witchwarper who chains 5-hit twin-dagger time echoes into 3-hit arcane rift volleys and overwhelms lanes with Time Duplicate Barrage.',
     accent: '#60a5fa',
     accentGlow: 'rgba(96, 165, 250, 0.45)',
     scale: 2.85,
@@ -1412,135 +1312,29 @@ window.FATED_HEROES = [
     moveLabel: 'RUN',
     stats: { power: 78, speed: 94, reach: 90, special: 94 },
     moves: {
-      attack1: {
-        name: 'Twin Fang',
-        sfx: 'chrono_slash',
-        duration: 0.28,
-        activeStart: 0.05,
-        activeEnd: 0.19,
-        cancelStart: 0.11,
-        damage: 11,
-        reachX: 106,
-        offsetX: 14,
-        depthZ: 48,
-        knockback: 80,
-        lunge: 120,
-        vfx: 'time_duplicate',
-      },
-      combo2: {
-        name: 'Echo Cross',
-        sfx: 'chrono_slash',
-        duration: 0.32,
-        activeStart: 0.06,
-        activeEnd: 0.22,
-        cancelStart: 0.13,
-        damage: 15,
-        reachX: 118,
-        offsetX: 18,
-        depthZ: 52,
-        knockback: 95,
-        lunge: 165,
-        vfx: 'time_duplicate',
-      },
-      combo3: {
-        name: 'Chrono Rift Rend',
-        sfx: 'chrono_barrage',
-        duration: 0.4,
-        activeStart: 0.07,
-        activeEnd: 0.26,
-        cancelStart: 0.16,
-        damage: 22,
-        reachX: 132,
-        offsetX: 20,
-        depthZ: 56,
-        knockback: 140,
-        launchZ: 420,
-        lunge: 180,
-        heavy: true,
-        jumpCancelable: true,
-        vfx: 'time_duplicate',
-      },
-      air1: {
-        name: 'Air Chrono Slash',
-        sfx: 'chrono_slash',
-        duration: 0.24,
-        activeStart: 0.04,
-        activeEnd: 0.16,
-        cancelStart: 0.1,
-        damage: 12,
-        reachX: 108,
-        offsetX: 18,
-        depthZ: 52,
-        knockback: 75,
-        juggleZ: 300,
-        lunge: 110,
-        vfx: 'time_duplicate',
-      },
-      air2: {
-        name: 'Rift Spike Blast',
-        sfx: 'arcane_beam',
-        duration: 0.34,
-        activeStart: 0.06,
-        activeEnd: 0.24,
-        damage: 22,
-        reachX: 125,
-        offsetX: 26,
-        depthZ: 56,
-        knockback: 220,
-        spike: true,
-        heavy: true,
-        diveVx: 240,
-        diveVz: -460,
-        vfx: 'arcane_muzzle',
-      },
-      attack2: {
-        name: 'Ranged Blast',
-        sfx: 'arcane_beam',
-        duration: 0.4,
-        activeStart: 0.08,
-        activeEnd: 0.28,
-        cancelStart: 0.18,
-        damage: 22,
-        reachX: 130,
-        offsetX: 40,
-        depthZ: 46,
-        knockback: 220,
-        lunge: -30,
-        projectile: {
-          kind: 'arcane_beam',
-          speed: 800,
-          range: 540,
-          damage: 22,
-          radius: 26,
-          color: '#a78bfa',
-        },
-        vfx: 'arcane_muzzle',
-      },
-      special: {
-        name: 'Time Duplicate Barrage',
-        sfx: 'chrono_barrage',
-        duration: 0.68,
-        activeStart: 0.1,
-        activeEnd: 0.54,
-        damage: 36,
-        reachX: 175,
-        offsetX: 0,
-        depthZ: 88,
-        knockback: 280,
-        launchZ: 240,
-        lunge: 0,
-        heavy: true,
-        barrage: 'chrono_spears',
-        vfx: 'time_barrage',
-      },
+      // 5-Hit Light Chain (J x 5)
+      light1: { name: 'Twin Fang', sfx: 'chrono_slash', duration: 0.24, activeStart: 0.04, activeEnd: 0.15, cancelStart: 0.09, damage: 9, reachX: 108, offsetX: 14, depthZ: 48, knockback: 60, lunge: 110, vfx: 'time_duplicate' },
+      light2: { name: 'Echo Cross', sfx: 'chrono_slash', duration: 0.25, activeStart: 0.05, activeEnd: 0.16, cancelStart: 0.09, damage: 11, reachX: 114, offsetX: 16, depthZ: 50, knockback: 65, lunge: 130, vfx: 'time_duplicate' },
+      light3: { name: 'Blink Slash', sfx: 'chrono_slash', duration: 0.27, activeStart: 0.05, activeEnd: 0.18, cancelStart: 0.1, damage: 13, reachX: 120, offsetX: 18, depthZ: 52, knockback: 75, lunge: 155, vfx: 'time_duplicate' },
+      light4: { name: 'Phase Flurry', sfx: 'chrono_barrage', duration: 0.29, activeStart: 0.06, activeEnd: 0.19, cancelStart: 0.11, damage: 16, reachX: 126, offsetX: 18, depthZ: 54, knockback: 85, lunge: 165, vfx: 'time_duplicate' },
+      light5: { name: 'Chrono Rift Rend', sfx: 'chrono_barrage', duration: 0.38, activeStart: 0.07, activeEnd: 0.24, cancelStart: 0.15, damage: 22, reachX: 136, offsetX: 20, depthZ: 58, knockback: 130, launchZ: 430, lunge: 185, heavy: true, jumpCancelable: true, vfx: 'time_duplicate' },
+      // 3-Hit Heavy Chain (K x 3)
+      heavy1: { name: 'Ranged Blast', sfx: 'arcane_beam', duration: 0.34, activeStart: 0.07, activeEnd: 0.24, cancelStart: 0.14, damage: 20, reachX: 130, offsetX: 38, depthZ: 48, knockback: 110, lunge: -15, projectile: { kind: 'arcane_beam', speed: 800, range: 540, damage: 20, radius: 26, color: '#a78bfa' }, vfx: 'arcane_muzzle' },
+      heavy2: { name: 'Warp Rift Bolt', sfx: 'arcane_beam', duration: 0.36, activeStart: 0.07, activeEnd: 0.25, cancelStart: 0.15, damage: 24, reachX: 140, offsetX: 40, depthZ: 52, knockback: 135, lunge: -20, heavy: true, projectile: { kind: 'arcane_beam', speed: 880, range: 580, damage: 24, radius: 30, color: '#38bdf8' }, vfx: 'arcane_muzzle' },
+      heavy3: { name: 'Chrono Beam Finisher', sfx: 'chrono_barrage', duration: 0.44, activeStart: 0.08, activeEnd: 0.3, cancelStart: 0.18, damage: 32, reachX: 158, offsetX: 44, depthZ: 60, knockback: 290, launchZ: 340, lunge: -35, heavy: true, jumpCancelable: true, projectile: { kind: 'arcane_beam', speed: 960, range: 640, damage: 32, radius: 34, color: '#e879f9' }, vfx: 'time_barrage' },
+      // Air Moves
+      air1: { name: 'Air Chrono Slash', sfx: 'chrono_slash', duration: 0.24, activeStart: 0.04, activeEnd: 0.16, cancelStart: 0.1, damage: 12, reachX: 110, offsetX: 18, depthZ: 52, knockback: 75, juggleZ: 305, lunge: 110, vfx: 'time_duplicate' },
+      air2: { name: 'Rift Spike Blast', sfx: 'arcane_beam', duration: 0.34, activeStart: 0.06, activeEnd: 0.24, damage: 22, reachX: 126, offsetX: 26, depthZ: 56, knockback: 220, spike: true, heavy: true, diveVx: 240, diveVz: -460, vfx: 'arcane_muzzle' },
+      // Special
+      special: { name: 'Time Duplicate Barrage', sfx: 'chrono_barrage', duration: 0.68, activeStart: 0.1, activeEnd: 0.54, damage: 36, reachX: 175, offsetX: 0, depthZ: 88, knockback: 280, launchZ: 240, lunge: 0, heavy: true, barrage: 'chrono_spears', vfx: 'time_barrage' },
     },
   },
   {
     id: 'tj',
     name: 'TJ',
     role: 'Gnoll Investigator',
-    tagline: 'Tactical sleuth chaining bola snaps, trips & whirlwind finishers.',
-    bio: 'A trench-coated Gnoll Investigator who whips foes through snapping bola combos, trips them off their feet, and clears crowds in a golden whirlwind.',
+    tagline: 'Tactical sleuth chaining 5-hit bola whips & 3-hit heavy sweeps.',
+    bio: 'A trench-coated Gnoll Investigator who whips foes through 5-hit bola flurries, 3-hit heavy trips & slams, and clears crowds in a golden whirlwind.',
     accent: '#f59e0b',
     accentGlow: 'rgba(245, 158, 11, 0.45)',
     scale: 2.9,
@@ -1551,137 +1345,29 @@ window.FATED_HEROES = [
     moveLabel: 'WALK',
     stats: { power: 82, speed: 82, reach: 92, special: 88 },
     moves: {
-      attack1: {
-        name: 'Bolo Snap',
-        sfx: 'bolo_throw',
-        duration: 0.28,
-        activeStart: 0.06,
-        activeEnd: 0.18,
-        cancelStart: 0.11,
-        damage: 12,
-        reachX: 112,
-        offsetX: 25,
-        depthZ: 46,
-        knockback: 85,
-        lunge: 95,
-        vfx: 'bolo_arc',
-      },
-      combo2: {
-        name: 'Bolo Throw',
-        sfx: 'bolo_throw',
-        duration: 0.34,
-        activeStart: 0.07,
-        activeEnd: 0.22,
-        cancelStart: 0.14,
-        damage: 15,
-        reachX: 118,
-        offsetX: 25,
-        depthZ: 48,
-        knockback: 115,
-        lunge: 115,
-        projectile: {
-          kind: 'bolo',
-          speed: 640,
-          range: 390,
-          damage: 15,
-          radius: 22,
-          color: '#fbbf24',
-        },
-        vfx: 'bolo_arc',
-      },
-      combo3: {
-        name: 'Case Closed Whip',
-        sfx: 'bolo_spin',
-        duration: 0.42,
-        activeStart: 0.08,
-        activeEnd: 0.28,
-        cancelStart: 0.16,
-        damage: 23,
-        reachX: 136,
-        offsetX: 28,
-        depthZ: 56,
-        knockback: 145,
-        launchZ: 420,
-        lunge: 155,
-        heavy: true,
-        jumpCancelable: true,
-        vfx: 'bolo_sweep',
-      },
-      air1: {
-        name: 'Air Bolo Lash',
-        sfx: 'bolo_throw',
-        duration: 0.25,
-        activeStart: 0.05,
-        activeEnd: 0.18,
-        cancelStart: 0.1,
-        damage: 13,
-        reachX: 114,
-        offsetX: 22,
-        depthZ: 52,
-        knockback: 85,
-        juggleZ: 290,
-        lunge: 90,
-        vfx: 'bolo_arc',
-      },
-      air2: {
-        name: 'Gavel Drop',
-        sfx: 'bolo_trip',
-        duration: 0.35,
-        activeStart: 0.06,
-        activeEnd: 0.26,
-        damage: 24,
-        reachX: 120,
-        offsetX: 24,
-        depthZ: 56,
-        knockback: 230,
-        spike: true,
-        heavy: true,
-        diveVx: 260,
-        diveVz: -500,
-        vfx: 'bolo_sweep',
-      },
-      attack2: {
-        name: 'Bolo Trip',
-        sfx: 'bolo_trip',
-        duration: 0.42,
-        activeStart: 0.08,
-        activeEnd: 0.3,
-        cancelStart: 0.18,
-        damage: 20,
-        reachX: 130,
-        offsetX: 26,
-        depthZ: 52,
-        knockback: 210,
-        lunge: 280,
-        trip: true,
-        heavy: true,
-        vfx: 'bolo_sweep',
-      },
-      special: {
-        name: 'Whirlwind Bolas',
-        sfx: 'bolo_spin',
-        duration: 0.66,
-        activeStart: 0.08,
-        activeEnd: 0.56,
-        damage: 36,
-        reachX: 180,
-        offsetX: 0,
-        depthZ: 94,
-        knockback: 310,
-        launchZ: 250,
-        lunge: 75,
-        radial: true,
-        heavy: true,
-        vfx: 'bolo_whirlwind',
-      },
+      // 5-Hit Light Chain (J x 5)
+      light1: { name: 'Bolo Snap', sfx: 'bolo_throw', duration: 0.25, activeStart: 0.05, activeEnd: 0.16, cancelStart: 0.09, damage: 10, reachX: 112, offsetX: 25, depthZ: 46, knockback: 65, lunge: 95, vfx: 'bolo_arc' },
+      light2: { name: 'Backhand Lash', sfx: 'bolo_throw', duration: 0.26, activeStart: 0.05, activeEnd: 0.17, cancelStart: 0.1, damage: 12, reachX: 118, offsetX: 26, depthZ: 48, knockback: 70, lunge: 115, vfx: 'bolo_arc' },
+      light3: { name: 'Bolo Throw', sfx: 'bolo_throw', duration: 0.29, activeStart: 0.06, activeEnd: 0.19, cancelStart: 0.11, damage: 14, reachX: 122, offsetX: 26, depthZ: 50, knockback: 80, lunge: 125, projectile: { kind: 'bolo', speed: 640, range: 390, damage: 14, radius: 22, color: '#fbbf24' }, vfx: 'bolo_arc' },
+      light4: { name: 'Snare Whip', sfx: 'bolo_spin', duration: 0.3, activeStart: 0.06, activeEnd: 0.2, cancelStart: 0.12, damage: 16, reachX: 130, offsetX: 28, depthZ: 54, knockback: 90, lunge: 145, vfx: 'bolo_sweep' },
+      light5: { name: 'Case Closed Uppercut', sfx: 'bolo_spin', duration: 0.4, activeStart: 0.08, activeEnd: 0.26, cancelStart: 0.15, damage: 23, reachX: 138, offsetX: 28, depthZ: 56, knockback: 130, launchZ: 430, lunge: 165, heavy: true, jumpCancelable: true, vfx: 'bolo_sweep' },
+      // 3-Hit Heavy Chain (K x 3)
+      heavy1: { name: 'Bolo Trip', sfx: 'bolo_trip', duration: 0.36, activeStart: 0.07, activeEnd: 0.25, cancelStart: 0.15, damage: 20, reachX: 132, offsetX: 26, depthZ: 54, knockback: 110, lunge: 230, trip: true, heavy: true, vfx: 'bolo_sweep' },
+      heavy2: { name: 'Weighted Bola Smash', sfx: 'bolo_spin', duration: 0.38, activeStart: 0.08, activeEnd: 0.27, cancelStart: 0.16, damage: 25, reachX: 142, offsetX: 28, depthZ: 58, knockback: 135, launchZ: 240, lunge: 240, heavy: true, vfx: 'bolo_sweep' },
+      heavy3: { name: "Detective's Verdict", sfx: 'bolo_spin', duration: 0.46, activeStart: 0.09, activeEnd: 0.32, cancelStart: 0.2, damage: 32, reachX: 158, offsetX: 30, depthZ: 66, knockback: 295, launchZ: 380, lunge: 210, heavy: true, jumpCancelable: true, vfx: 'bolo_whirlwind' },
+      // Air Moves
+      air1: { name: 'Air Bolo Lash', sfx: 'bolo_throw', duration: 0.25, activeStart: 0.05, activeEnd: 0.18, cancelStart: 0.1, damage: 13, reachX: 114, offsetX: 22, depthZ: 52, knockback: 80, juggleZ: 295, lunge: 90, vfx: 'bolo_arc' },
+      air2: { name: 'Gavel Drop', sfx: 'bolo_trip', duration: 0.35, activeStart: 0.06, activeEnd: 0.26, damage: 24, reachX: 120, offsetX: 24, depthZ: 56, knockback: 230, spike: true, heavy: true, diveVx: 260, diveVz: -500, vfx: 'bolo_sweep' },
+      // Special
+      special: { name: 'Whirlwind Bolas', sfx: 'bolo_spin', duration: 0.66, activeStart: 0.08, activeEnd: 0.56, damage: 36, reachX: 180, offsetX: 0, depthZ: 94, knockback: 310, launchZ: 250, lunge: 75, radial: true, heavy: true, vfx: 'bolo_whirlwind' },
     },
   },
   {
     id: 'bodie',
     name: 'BODIE',
     role: 'Turtle-Man Chef',
-    tagline: 'Stalwart culinary brawler chaining spoon slams, vines & shell spins.',
-    bio: 'A cheerful Turtle-Man Chef with iron-shell toughness—serving heavy spoon combo slams, entangling briar roots, and spinning through waves in a Shell Tornado.',
+    tagline: 'Culinary brawler chaining 5-hit spoon smashes & 3-hit vine slams.',
+    bio: 'A cheerful Turtle-Man Chef with iron-shell toughness—serving 5-hit spoon flurries, 3-hit Briar Vine slams, and spinning through waves in a Shell Tornado.',
     accent: '#4ade80',
     accentGlow: 'rgba(74, 222, 128, 0.45)',
     scale: 2.95,
@@ -1692,130 +1378,29 @@ window.FATED_HEROES = [
     moveLabel: 'WALK',
     stats: { power: 92, speed: 66, reach: 80, special: 90 },
     moves: {
-      attack1: {
-        name: 'Ladle Smack',
-        sfx: 'spoon_smash',
-        duration: 0.3,
-        activeStart: 0.07,
-        activeEnd: 0.2,
-        cancelStart: 0.12,
-        damage: 14,
-        reachX: 100,
-        offsetX: 24,
-        depthZ: 48,
-        knockback: 90,
-        lunge: 100,
-        vfx: 'spoon_impact',
-      },
-      combo2: {
-        name: 'Wok Toss',
-        sfx: 'spoon_smash',
-        duration: 0.34,
-        activeStart: 0.08,
-        activeEnd: 0.22,
-        cancelStart: 0.14,
-        damage: 18,
-        reachX: 112,
-        offsetX: 26,
-        depthZ: 52,
-        knockback: 110,
-        lunge: 140,
-        vfx: 'spoon_impact',
-      },
-      combo3: {
-        name: "Chef's Grand Slam",
-        sfx: 'vine_slam',
-        duration: 0.44,
-        activeStart: 0.09,
-        activeEnd: 0.28,
-        cancelStart: 0.18,
-        damage: 26,
-        reachX: 124,
-        offsetX: 30,
-        depthZ: 58,
-        knockback: 145,
-        launchZ: 440,
-        lunge: 160,
-        heavy: true,
-        jumpCancelable: true,
-        vfx: 'spoon_impact',
-      },
-      air1: {
-        name: 'Air Spoon Bonk',
-        sfx: 'spoon_smash',
-        duration: 0.27,
-        activeStart: 0.05,
-        activeEnd: 0.18,
-        cancelStart: 0.11,
-        damage: 15,
-        reachX: 104,
-        offsetX: 22,
-        depthZ: 52,
-        knockback: 90,
-        juggleZ: 280,
-        lunge: 80,
-        vfx: 'spoon_impact',
-      },
-      air2: {
-        name: 'Shell Press Drop',
-        sfx: 'vine_slam',
-        duration: 0.38,
-        activeStart: 0.06,
-        activeEnd: 0.28,
-        damage: 28,
-        reachX: 126,
-        offsetX: 22,
-        depthZ: 64,
-        knockback: 260,
-        spike: true,
-        heavy: true,
-        diveVx: 220,
-        diveVz: -540,
-        vfx: 'spoon_impact',
-      },
-      attack2: {
-        name: 'Briar Slam',
-        sfx: 'vine_slam',
-        duration: 0.48,
-        activeStart: 0.11,
-        activeEnd: 0.36,
-        cancelStart: 0.2,
-        damage: 25,
-        reachX: 178,
-        offsetX: 46,
-        depthZ: 68,
-        knockback: 250,
-        launchZ: 280,
-        lunge: 50,
-        trip: true,
-        heavy: true,
-        vfx: 'vine_eruption',
-      },
-      special: {
-        name: 'Shell Tornado',
-        sfx: 'shell_tornado',
-        duration: 0.72,
-        activeStart: 0.08,
-        activeEnd: 0.62,
-        damage: 40,
-        reachX: 162,
-        offsetX: 10,
-        depthZ: 84,
-        knockback: 320,
-        launchZ: 240,
-        lunge: 390,
-        radial: true,
-        heavy: true,
-        vfx: 'shell_cyclone',
-      },
+      // 5-Hit Light Chain (J x 5)
+      light1: { name: 'Ladle Smack', sfx: 'spoon_smash', duration: 0.27, activeStart: 0.06, activeEnd: 0.17, cancelStart: 0.1, damage: 12, reachX: 102, offsetX: 24, depthZ: 48, knockback: 65, lunge: 95, vfx: 'spoon_impact' },
+      light2: { name: 'Spoon Chop', sfx: 'spoon_smash', duration: 0.28, activeStart: 0.06, activeEnd: 0.18, cancelStart: 0.11, damage: 14, reachX: 108, offsetX: 25, depthZ: 50, knockback: 70, lunge: 115, vfx: 'spoon_impact' },
+      light3: { name: 'Wok Toss', sfx: 'spoon_smash', duration: 0.29, activeStart: 0.06, activeEnd: 0.19, cancelStart: 0.11, damage: 16, reachX: 114, offsetX: 26, depthZ: 52, knockback: 80, lunge: 130, vfx: 'spoon_impact' },
+      light4: { name: 'Searing Backhand', sfx: 'vine_slam', duration: 0.31, activeStart: 0.07, activeEnd: 0.21, cancelStart: 0.13, damage: 19, reachX: 120, offsetX: 28, depthZ: 54, knockback: 95, lunge: 145, vfx: 'spoon_impact' },
+      light5: { name: "Chef's Grand Slam", sfx: 'vine_slam', duration: 0.42, activeStart: 0.08, activeEnd: 0.27, cancelStart: 0.16, damage: 26, reachX: 128, offsetX: 30, depthZ: 58, knockback: 135, launchZ: 450, lunge: 165, heavy: true, jumpCancelable: true, vfx: 'spoon_impact' },
+      // 3-Hit Heavy Chain (K x 3)
+      heavy1: { name: 'Briar Slam', sfx: 'vine_slam', duration: 0.4, activeStart: 0.09, activeEnd: 0.28, cancelStart: 0.17, damage: 23, reachX: 170, offsetX: 42, depthZ: 64, knockback: 115, lunge: 60, trip: true, heavy: true, vfx: 'vine_eruption' },
+      heavy2: { name: 'Thorn Surge', sfx: 'vine_slam', duration: 0.42, activeStart: 0.09, activeEnd: 0.3, cancelStart: 0.18, damage: 27, reachX: 184, offsetX: 46, depthZ: 70, knockback: 135, launchZ: 270, lunge: 95, heavy: true, vfx: 'vine_eruption' },
+      heavy3: { name: 'Iron Shell Crash', sfx: 'shell_tornado', duration: 0.48, activeStart: 0.1, activeEnd: 0.34, cancelStart: 0.2, damage: 35, reachX: 192, offsetX: 44, depthZ: 74, knockback: 315, launchZ: 400, lunge: 210, heavy: true, jumpCancelable: true, vfx: 'shell_cyclone' },
+      // Air Moves
+      air1: { name: 'Air Spoon Bonk', sfx: 'spoon_smash', duration: 0.26, activeStart: 0.05, activeEnd: 0.18, cancelStart: 0.11, damage: 15, reachX: 106, offsetX: 22, depthZ: 52, knockback: 85, juggleZ: 285, lunge: 80, vfx: 'spoon_impact' },
+      air2: { name: 'Shell Press Drop', sfx: 'vine_slam', duration: 0.38, activeStart: 0.06, activeEnd: 0.28, damage: 28, reachX: 126, offsetX: 22, depthZ: 64, knockback: 260, spike: true, heavy: true, diveVx: 220, diveVz: -540, vfx: 'spoon_impact' },
+      // Special
+      special: { name: 'Shell Tornado', sfx: 'shell_tornado', duration: 0.72, activeStart: 0.08, activeEnd: 0.62, damage: 40, reachX: 162, offsetX: 10, depthZ: 84, knockback: 320, launchZ: 240, lunge: 390, radial: true, heavy: true, vfx: 'shell_cyclone' },
     },
   },
   {
     id: 'remy',
     name: 'REMY',
     role: 'Halfling Marshal',
-    tagline: 'Quick-draw marshal chaining rapid saber thrusts & deadeye shots.',
-    bio: 'A fearless Halfling Marshal swift on his feet—chaining rapid rapier flurries into flintlock blasts and lighting up the street with Golden Deadeye.',
+    tagline: 'Quick-draw marshal chaining 5-hit saber flurries & 3-hit gunplay.',
+    bio: 'A fearless Halfling Marshal swift on his feet—chaining 5-hit rapier flurries into 3-hit flintlock volleys and lighting up the street with Golden Deadeye.',
     accent: '#fbbf24',
     accentGlow: 'rgba(251, 191, 36, 0.48)',
     scale: 2.75,
@@ -1826,127 +1411,21 @@ window.FATED_HEROES = [
     moveLabel: 'RUN',
     stats: { power: 80, speed: 96, reach: 95, special: 92 },
     moves: {
-      attack1: {
-        name: 'Quick Thrust',
-        sfx: 'saber',
-        duration: 0.24,
-        activeStart: 0.04,
-        activeEnd: 0.16,
-        cancelStart: 0.09,
-        damage: 10,
-        reachX: 106,
-        offsetX: 32,
-        depthZ: 44,
-        knockback: 75,
-        lunge: 155,
-        vfx: 'saber_flash',
-      },
-      combo2: {
-        name: 'Cross Cut',
-        sfx: 'saber',
-        duration: 0.27,
-        activeStart: 0.05,
-        activeEnd: 0.18,
-        cancelStart: 0.11,
-        damage: 14,
-        reachX: 116,
-        offsetX: 34,
-        depthZ: 46,
-        knockback: 95,
-        lunge: 185,
-        vfx: 'saber_flash',
-      },
-      combo3: {
-        name: "Marshal's Flourish",
-        sfx: 'pistol',
-        duration: 0.38,
-        activeStart: 0.07,
-        activeEnd: 0.24,
-        cancelStart: 0.15,
-        damage: 22,
-        reachX: 126,
-        offsetX: 34,
-        depthZ: 52,
-        knockback: 135,
-        launchZ: 430,
-        lunge: 210,
-        heavy: true,
-        jumpCancelable: true,
-        vfx: 'saber_flash',
-      },
-      air1: {
-        name: 'Air Saber Flick',
-        sfx: 'saber',
-        duration: 0.22,
-        activeStart: 0.04,
-        activeEnd: 0.15,
-        cancelStart: 0.09,
-        damage: 12,
-        reachX: 110,
-        offsetX: 28,
-        depthZ: 48,
-        knockback: 80,
-        juggleZ: 305,
-        lunge: 115,
-        vfx: 'saber_flash',
-      },
-      air2: {
-        name: 'Skyline Shot',
-        sfx: 'pistol',
-        duration: 0.32,
-        activeStart: 0.05,
-        activeEnd: 0.22,
-        damage: 22,
-        reachX: 118,
-        offsetX: 28,
-        depthZ: 54,
-        knockback: 230,
-        spike: true,
-        heavy: true,
-        diveVx: 240,
-        diveVz: -470,
-        vfx: 'muzzle_smoke',
-      },
-      attack2: {
-        name: 'Flintlock Shot',
-        sfx: 'pistol',
-        duration: 0.34,
-        activeStart: 0.06,
-        activeEnd: 0.2,
-        cancelStart: 0.15,
-        damage: 20,
-        reachX: 90,
-        offsetX: 32,
-        depthZ: 42,
-        knockback: 210,
-        lunge: -50,
-        projectile: {
-          kind: 'bullet',
-          speed: 960,
-          range: 620,
-          damage: 21,
-          radius: 16,
-          color: '#fde047',
-        },
-        vfx: 'muzzle_smoke',
-      },
-      special: {
-        name: 'Golden Deadeye',
-        sfx: 'deadeye',
-        duration: 0.64,
-        activeStart: 0.08,
-        activeEnd: 0.52,
-        damage: 38,
-        reachX: 138,
-        offsetX: 40,
-        depthZ: 70,
-        knockback: 290,
-        launchZ: 240,
-        lunge: -25,
-        heavy: true,
-        barrage: 'golden_bullets',
-        vfx: 'golden_aura',
-      },
+      // 5-Hit Light Chain (J x 5)
+      light1: { name: 'Quick Thrust', sfx: 'saber', duration: 0.22, activeStart: 0.04, activeEnd: 0.14, cancelStart: 0.08, damage: 9, reachX: 108, offsetX: 32, depthZ: 44, knockback: 55, lunge: 135, vfx: 'saber_flash' },
+      light2: { name: 'Cross Cut', sfx: 'saber', duration: 0.23, activeStart: 0.04, activeEnd: 0.15, cancelStart: 0.08, damage: 11, reachX: 114, offsetX: 32, depthZ: 46, knockback: 60, lunge: 150, vfx: 'saber_flash' },
+      light3: { name: 'Pommel Bash', sfx: 'saber', duration: 0.25, activeStart: 0.05, activeEnd: 0.16, cancelStart: 0.09, damage: 13, reachX: 118, offsetX: 34, depthZ: 48, knockback: 70, lunge: 165, vfx: 'saber_flash' },
+      light4: { name: 'Flurry Feint', sfx: 'saber', duration: 0.26, activeStart: 0.05, activeEnd: 0.17, cancelStart: 0.1, damage: 15, reachX: 124, offsetX: 34, depthZ: 50, knockback: 85, lunge: 185, vfx: 'saber_flash' },
+      light5: { name: "Marshal's Flourish", sfx: 'pistol', duration: 0.36, activeStart: 0.07, activeEnd: 0.23, cancelStart: 0.14, damage: 22, reachX: 132, offsetX: 34, depthZ: 54, knockback: 125, launchZ: 440, lunge: 205, heavy: true, jumpCancelable: true, vfx: 'saber_flash' },
+      // 3-Hit Heavy Chain (K x 3)
+      heavy1: { name: 'Flintlock Shot', sfx: 'pistol', duration: 0.3, activeStart: 0.05, activeEnd: 0.19, cancelStart: 0.13, damage: 19, reachX: 95, offsetX: 32, depthZ: 44, knockback: 105, lunge: -25, projectile: { kind: 'bullet', speed: 960, range: 620, damage: 19, radius: 16, color: '#fde047' }, vfx: 'muzzle_smoke' },
+      heavy2: { name: 'Double-Tap Shot', sfx: 'pistol', duration: 0.32, activeStart: 0.06, activeEnd: 0.21, cancelStart: 0.14, damage: 23, reachX: 105, offsetX: 34, depthZ: 48, knockback: 130, lunge: -30, heavy: true, projectile: { kind: 'bullet', speed: 1020, range: 640, damage: 23, radius: 19, color: '#fbbf24' }, vfx: 'muzzle_smoke' },
+      heavy3: { name: 'High Noon Blast', sfx: 'deadeye', duration: 0.4, activeStart: 0.07, activeEnd: 0.27, cancelStart: 0.17, damage: 30, reachX: 124, offsetX: 36, depthZ: 56, knockback: 290, launchZ: 340, lunge: -50, heavy: true, jumpCancelable: true, projectile: { kind: 'bullet', speed: 1080, range: 680, damage: 30, radius: 24, color: '#fde047' }, vfx: 'golden_aura' },
+      // Air Moves
+      air1: { name: 'Air Saber Flick', sfx: 'saber', duration: 0.22, activeStart: 0.04, activeEnd: 0.15, cancelStart: 0.09, damage: 12, reachX: 110, offsetX: 28, depthZ: 48, knockback: 75, juggleZ: 310, lunge: 115, vfx: 'saber_flash' },
+      air2: { name: 'Skyline Shot', sfx: 'pistol', duration: 0.32, activeStart: 0.05, activeEnd: 0.22, damage: 22, reachX: 118, offsetX: 28, depthZ: 54, knockback: 230, spike: true, heavy: true, diveVx: 240, diveVz: -470, vfx: 'muzzle_smoke' },
+      // Special
+      special: { name: 'Golden Deadeye', sfx: 'deadeye', duration: 0.64, activeStart: 0.08, activeEnd: 0.52, damage: 38, reachX: 138, offsetX: 40, depthZ: 70, knockback: 290, launchZ: 240, lunge: -25, heavy: true, barrage: 'golden_bullets', vfx: 'golden_aura' },
     },
   },
 ];
@@ -2068,10 +1547,12 @@ window.FATED_HEROES = [
     dy: 0,
   };
 
-  // Attack move state keys (all supported moves)
-  const ATTACK_STATES = new Set(['attack1', 'combo2', 'combo3', 'air1', 'air2', 'attack2', 'special']);
+  // Attack move state keys (5-hit light, 3-hit heavy, air, special)
+  const LIGHT_CHAIN = ['light1', 'light2', 'light3', 'light4', 'light5'];
+  const HEAVY_CHAIN = ['heavy1', 'heavy2', 'heavy3'];
+  const ATTACK_STATES = new Set([...LIGHT_CHAIN, ...HEAVY_CHAIN, 'air1', 'air2', 'special']);
 
-  // Player Entity (with full combo, cancel, buffer & air-juggle state!)
+  // Player Entity (5-hit light chain, 3-hit heavy chain, cancel & air-juggle state)
   const player = {
     heroIdx: 0,
     x: 260,
@@ -2093,8 +1574,9 @@ window.FATED_HEROES = [
     barrageFired: false,
     combo: 0,
     comboTimer: 0,
-    comboStep: 0,         // 0, 1, 2 for 3-hit ground light chain
-    chainWindow: 0,       // Grace window after Hit 1 / Hit 2 finishes to continue chain
+    lightStep: 0,         // 0..4 for 5-hit ground light chain
+    heavyStep: 0,         // 0..2 for 3-hit ground heavy chain
+    chainWindow: 0,       // Grace window after move finishes to continue chain
     airHitsUsed: 0,       // Up to 2 air1 hits per jump
     airDiveUsed: false,   // 1 air2 meteor dive per jump
     bufferedAction: null, // { action, timer }
@@ -2250,12 +1732,12 @@ window.FATED_HEROES = [
 
     detailMoves.innerHTML = `
       <div class="move-pill">
-        <div class="move-pill-key">J×3 · Combo Chain</div>
-        <div class="move-pill-name">${hero.moves.attack1.name} → ${hero.moves.combo3.name}</div>
+        <div class="move-pill-key">J×5 · Light Chain</div>
+        <div class="move-pill-name">${hero.moves.light1.name} → ${hero.moves.light5.name}</div>
       </div>
       <div class="move-pill">
-        <div class="move-pill-key">K · Link / Air Dive</div>
-        <div class="move-pill-name">${hero.moves.attack2.name}</div>
+        <div class="move-pill-key">K×3 · Heavy Chain</div>
+        <div class="move-pill-name">${hero.moves.heavy1.name} → ${hero.moves.heavy3.name}</div>
       </div>
       <div class="move-pill">
         <div class="move-pill-key">L · Super Cancel</div>
@@ -2286,14 +1768,22 @@ window.FATED_HEROES = [
       lblAtk1.textContent = hero.moves.air1.name;
       lblAtk2.textContent = hero.moves.air2.name;
     } else {
-      const nextLight =
-        player.state === 'attack1' || (player.chainWindow > 0 && player.comboStep === 1)
-          ? hero.moves.combo2.name
-          : player.state === 'combo2' || (player.chainWindow > 0 && player.comboStep === 2)
-          ? hero.moves.combo3.name
-          : hero.moves.attack1.name;
-      lblAtk1.textContent = nextLight;
-      lblAtk2.textContent = hero.moves.attack2.name;
+      const lIdx = LIGHT_CHAIN.indexOf(player.state);
+      const nextL =
+        lIdx >= 0 && lIdx < LIGHT_CHAIN.length - 1
+          ? LIGHT_CHAIN[lIdx + 1]
+          : player.chainWindow > 0 && player.lightStep > 0 && player.lightStep < LIGHT_CHAIN.length
+          ? LIGHT_CHAIN[player.lightStep]
+          : 'light1';
+      const hIdx = HEAVY_CHAIN.indexOf(player.state);
+      const nextH =
+        hIdx >= 0 && hIdx < HEAVY_CHAIN.length - 1
+          ? HEAVY_CHAIN[hIdx + 1]
+          : player.chainWindow > 0 && player.heavyStep > 0 && player.heavyStep < HEAVY_CHAIN.length
+          ? HEAVY_CHAIN[player.heavyStep]
+          : 'heavy1';
+      lblAtk1.textContent = hero.moves[nextL].name;
+      lblAtk2.textContent = hero.moves[nextH].name;
     }
     lblSpc.textContent = hero.moves.special.name;
   }
@@ -2322,7 +1812,7 @@ window.FATED_HEROES = [
 
   function updateComboChainUI() {
     if (player.chainHistory.length > 0 && player.comboTimer > 0) {
-      comboChainEl.textContent = player.chainHistory.slice(-4).join('  →  ');
+      comboChainEl.textContent = player.chainHistory.slice(-5).join('  →  ');
       comboChainEl.classList.remove('hidden');
     } else {
       comboChainEl.classList.add('hidden');
@@ -2391,7 +1881,8 @@ window.FATED_HEROES = [
     player.stateTime = 0;
     player.combo = 0;
     player.comboTimer = 0;
-    player.comboStep = 0;
+    player.lightStep = 0;
+    player.heavyStep = 0;
     player.chainWindow = 0;
     player.airHitsUsed = 0;
     player.airDiveUsed = false;
@@ -2410,7 +1901,7 @@ window.FATED_HEROES = [
     selectScreen.classList.remove('active');
     gameScreen.classList.add('active');
     mode = 'play';
-    showCallout(`${hero.name} — READY! TRY J → J → J → K!`, hero.accent);
+    showCallout(`${hero.name} — READY! J×5 LIGHT · K×3 HEAVY!`, hero.accent);
   }
 
   function returnToRoster() {
@@ -2431,7 +1922,8 @@ window.FATED_HEROES = [
     player.sp = Math.max(player.sp, 60);
     player.state = 'idle';
     player.stateTime = 0;
-    player.comboStep = 0;
+    player.lightStep = 0;
+    player.heavyStep = 0;
     player.chainWindow = 0;
     player.bufferedAction = null;
     player.swapFlash = 0.28;
@@ -2502,7 +1994,7 @@ window.FATED_HEROES = [
   stageViewport.addEventListener('pointerup', endJoystick);
   stageViewport.addEventListener('pointercancel', endJoystick);
 
-  // ===== COMBO, CANCEL & INPUT BUFFER ENGINE =====
+  // ===== COMBO, CANCEL & INPUT BUFFER ENGINE (5-HIT LIGHT, 3-HIT HEAVY) =====
   function resolveCancelMove(action) {
     const hero = currentHero();
     const st = player.state;
@@ -2512,7 +2004,7 @@ window.FATED_HEROES = [
 
     if (st === 'hurt' || st === 'ko') return null;
 
-    // JUMP / JUMP CANCEL from Launcher (combo3)!
+    // JUMP / JUMP CANCEL from Launchers (light5 or heavy3)!
     if (action === 'jump') {
       if (player.z > 0.5) return null;
       if (!isAttacking) return { moveKey: 'jump', cancelType: null };
@@ -2522,7 +2014,7 @@ window.FATED_HEROES = [
       return null;
     }
 
-    // SPECIAL / SUPER CANCEL from any light, chain, air, or attack2 move!
+    // SPECIAL / SUPER CANCEL from any light, heavy, or air move!
     if (action === 'special') {
       if (player.sp < 25) return { blockedReason: 'CHARGING...' };
       if (!isAttacking) return { moveKey: 'special', cancelType: null };
@@ -2549,31 +2041,37 @@ window.FATED_HEROES = [
       return null;
     }
 
-    // GROUND ATTACK 1 -> 3-HIT LIGHT COMBO CHAIN (attack1 -> combo2 -> combo3)
+    // GROUND LIGHT ATTACK -> 5-HIT LIGHT COMBO CHAIN (light1 -> light2 -> light3 -> light4 -> light5)
     if (action === 'attack1') {
       if (!isAttacking) {
-        if (player.chainWindow > 0 && player.comboStep === 1) {
-          return { moveKey: 'combo2', cancelType: null };
+        if (player.chainWindow > 0 && player.lightStep > 0 && player.lightStep < LIGHT_CHAIN.length) {
+          return { moveKey: LIGHT_CHAIN[player.lightStep], cancelType: null };
         }
-        if (player.chainWindow > 0 && player.comboStep === 2) {
-          return { moveKey: 'combo3', cancelType: null };
-        }
-        return { moveKey: 'attack1', cancelType: null };
+        return { moveKey: 'light1', cancelType: null };
       }
-      if (st === 'attack1' && pastCancel) {
-        return { moveKey: 'combo2', cancelType: 'CHAIN' };
-      }
-      if (st === 'combo2' && pastCancel) {
-        return { moveKey: 'combo3', cancelType: 'LAUNCHER' };
+      const lIdx = LIGHT_CHAIN.indexOf(st);
+      if (lIdx >= 0 && lIdx < LIGHT_CHAIN.length - 1 && pastCancel) {
+        const nextKey = LIGHT_CHAIN[lIdx + 1];
+        return { moveKey: nextKey, cancelType: nextKey === 'light5' ? 'LAUNCHER' : 'CHAIN' };
       }
       return null;
     }
 
-    // GROUND ATTACK 2 -> LINK CANCEL from any light chain hit (attack1 / combo2 / combo3 -> attack2)
+    // GROUND HEAVY ATTACK -> 3-HIT HEAVY COMBO CHAIN (heavy1 -> heavy2 -> heavy3) + LINK CANCEL from ANY light1..light5!
     if (action === 'attack2') {
-      if (!isAttacking) return { moveKey: 'attack2', cancelType: null };
-      if ((st === 'attack1' || st === 'combo2' || st === 'combo3') && pastCancel) {
-        return { moveKey: 'attack2', cancelType: 'LINK CANCEL' };
+      if (!isAttacking) {
+        if (player.chainWindow > 0 && player.heavyStep > 0 && player.heavyStep < HEAVY_CHAIN.length) {
+          return { moveKey: HEAVY_CHAIN[player.heavyStep], cancelType: null };
+        }
+        return { moveKey: 'heavy1', cancelType: null };
+      }
+      if (LIGHT_CHAIN.includes(st) && pastCancel) {
+        return { moveKey: 'heavy1', cancelType: 'LINK CANCEL' };
+      }
+      const hIdx = HEAVY_CHAIN.indexOf(st);
+      if (hIdx >= 0 && hIdx < HEAVY_CHAIN.length - 1 && pastCancel) {
+        const nextKey = HEAVY_CHAIN[hIdx + 1];
+        return { moveKey: nextKey, cancelType: nextKey === 'heavy3' ? 'HEAVY FINISHER' : 'HEAVY CHAIN' };
       }
       return null;
     }
@@ -2615,29 +2113,41 @@ window.FATED_HEROES = [
       player.sp = Math.max(0, player.sp - 25);
     }
 
-    // Track 3-hit chain step and air counts
-    if (moveKey === 'attack1') {
-      player.comboStep = 1;
-      player.chainWindow = 0.44;
-    } else if (moveKey === 'combo2') {
-      player.comboStep = 2;
-      player.chainWindow = 0.44;
-    } else if (moveKey === 'combo3') {
-      player.comboStep = 0;
-      player.chainWindow = 0;
+    // Track 5-hit light step, 3-hit heavy step, and air counts
+    const lIdx = LIGHT_CHAIN.indexOf(moveKey);
+    const hIdx = HEAVY_CHAIN.indexOf(moveKey);
+    if (lIdx >= 0) {
+      player.heavyStep = 0;
+      if (lIdx < LIGHT_CHAIN.length - 1) {
+        player.lightStep = lIdx + 1;
+        player.chainWindow = 0.46;
+      } else {
+        player.lightStep = 0;
+        player.chainWindow = 0;
+      }
+    } else if (hIdx >= 0) {
+      player.lightStep = 0;
+      if (hIdx < HEAVY_CHAIN.length - 1) {
+        player.heavyStep = hIdx + 1;
+        player.chainWindow = 0.48;
+      } else {
+        player.heavyStep = 0;
+        player.chainWindow = 0;
+      }
     } else if (moveKey === 'air1') {
       player.airHitsUsed++;
-      player.vz = Math.max(player.vz, 250); // Air-hang boost to juggle cleanly!
+      player.vz = Math.max(player.vz, 250);
     } else if (moveKey === 'air2') {
       player.airDiveUsed = true;
       if (move.diveVx) player.vx = player.facing * move.diveVx;
       if (move.diveVz) player.vz = move.diveVz;
     } else {
-      player.comboStep = 0;
+      player.lightStep = 0;
+      player.heavyStep = 0;
       player.chainWindow = 0;
     }
 
-    // Cancel bonus & flashy anime cancel feedback
+    // Cancel bonus & anime cancel feedback
     if (cancelType === 'SUPER CANCEL') {
       player.cancelBonus = 1.25;
       audio.cancelFlash(true);
@@ -2649,16 +2159,18 @@ window.FATED_HEROES = [
       audio.cancelFlash(false);
       effects.push({ kind: 'ring', x: player.x, y: player.y - player.z - 55, r: 10, maxR: 68, color: '#38bdf8', life: 0.24, maxLife: 0.24 });
       addFloatText(player.x, player.y - player.z - 120, `${cancelType}!`, '#38bdf8');
+    } else if (cancelType === 'HEAVY FINISHER') {
+      player.cancelBonus = 1.15;
+      audio.cancelFlash(false);
     } else {
       player.cancelBonus = 1;
     }
 
-    // Update live combo breadcrumb
     if (player.comboTimer <= 0) {
       player.chainHistory = [];
     }
     player.chainHistory.push(move.name);
-    if (player.chainHistory.length > 6) player.chainHistory.shift();
+    if (player.chainHistory.length > 8) player.chainHistory.shift();
 
     flashDiamondBtn(action);
     player.state = moveKey;
@@ -2675,8 +2187,9 @@ window.FATED_HEROES = [
 
     audio.attack(move.sfx);
     spawnMoveVfx(hero, move);
+    const stepTag = lIdx >= 0 ? ` [${lIdx + 1}/5]` : hIdx >= 0 ? ` [${hIdx + 1}/3]` : '';
     const prefix = cancelType === 'SUPER CANCEL' ? 'SUPER CANCEL · ' : cancelType === 'LINK CANCEL' ? 'LINK · ' : '';
-    showCallout(`${prefix}${hero.name}: ${move.name.toUpperCase()}!`, hero.accent);
+    showCallout(`${prefix}${hero.name}: ${move.name.toUpperCase()}${stepTag}!`, hero.accent);
     updateHudBars();
   }
 
@@ -2688,7 +2201,8 @@ window.FATED_HEROES = [
       player.state = 'hurt';
       player.stateTime = 0;
       player.stateDuration = 0.48;
-      player.comboStep = 0;
+      player.lightStep = 0;
+      player.heavyStep = 0;
       player.chainWindow = 0;
       player.bufferedAction = null;
       player.vx = -player.facing * 170;
@@ -2706,7 +2220,8 @@ window.FATED_HEROES = [
       player.state = 'ko';
       player.stateTime = 0;
       player.stateDuration = 1.6;
-      player.comboStep = 0;
+      player.lightStep = 0;
+      player.heavyStep = 0;
       player.chainWindow = 0;
       player.bufferedAction = null;
       player.vx = -player.facing * 220;
@@ -3032,7 +2547,10 @@ window.FATED_HEROES = [
     if (player.landSquash > 0) player.landSquash = Math.max(0, player.landSquash - dt);
     if (player.chainWindow > 0 && !ATTACK_STATES.has(player.state)) {
       player.chainWindow = Math.max(0, player.chainWindow - dt);
-      if (player.chainWindow <= 0) player.comboStep = 0;
+      if (player.chainWindow <= 0) {
+        player.lightStep = 0;
+        player.heavyStep = 0;
+      }
     }
 
     if (hitstop > 0) {
@@ -3547,12 +3065,14 @@ window.FATED_HEROES = [
 
     if (st === 'hurt') return 'hurt';
     if (st === 'ko') return 'ko';
-    if (st === 'attack1') return p < 0.22 ? 'attack1_windup' : 'attack1';
-    if (st === 'combo2') return p < 0.18 ? 'attack1_windup' : 'attack1';
-    if (st === 'combo3') return p < 0.2 ? 'attack1_windup' : 'attack2';
+    if (st === 'light1' || st === 'light2' || st === 'light3' || st === 'light4') {
+      return p < 0.2 ? 'attack1_windup' : 'attack1';
+    }
+    if (st === 'light5') return p < 0.18 ? 'attack1_windup' : 'attack2';
+    if (st === 'heavy1' || st === 'heavy2') return p < 0.16 ? 'attack1_windup' : 'attack2';
+    if (st === 'heavy3') return p < 0.16 ? 'attack1_windup' : 'attack2';
     if (st === 'air1') return 'attack1';
     if (st === 'air2') return 'attack2';
-    if (st === 'attack2') return 'attack2';
     if (st === 'special') return 'special';
     if (player.z > 2) return player.vz > 40 ? 'jump' : 'fall';
     if (st === 'walk') return Math.floor(player.walkCycle / Math.PI) % 2 === 0 ? 'walk1' : 'walk2';
@@ -3589,11 +3109,15 @@ window.FATED_HEROES = [
       tilt = 0.28;
       scaleX = 1.06;
       scaleY = 0.94;
-    } else if (player.state === 'combo3') {
+    } else if (player.state === 'light5' || player.state === 'heavy3') {
       const p = player.stateDuration > 0 ? player.stateTime / player.stateDuration : 0;
       tilt = p > 0.18 ? -0.14 : 0.1;
-      scaleX = p > 0.18 && p < 0.55 ? 1.12 : 1;
-      scaleY = p > 0.18 && p < 0.55 ? 1.06 : 1;
+      scaleX = p > 0.18 && p < 0.58 ? 1.14 : 1;
+      scaleY = p > 0.18 && p < 0.58 ? 1.06 : 1;
+    } else if (player.state === 'light2' || player.state === 'light4') {
+      const p = player.stateDuration > 0 ? player.stateTime / player.stateDuration : 0;
+      tilt = p > 0.18 ? 0.08 : -0.06;
+      scaleX = p > 0.18 && p < 0.5 ? 1.09 : 1;
     } else if (player.z > 2 && !ATTACK_STATES.has(player.state)) {
       scaleX = 0.96;
       scaleY = 1.05;

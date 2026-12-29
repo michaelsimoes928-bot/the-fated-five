@@ -113,10 +113,12 @@
     dy: 0,
   };
 
-  // Attack move state keys (all supported moves)
-  const ATTACK_STATES = new Set(['attack1', 'combo2', 'combo3', 'air1', 'air2', 'attack2', 'special']);
+  // Attack move state keys (5-hit light, 3-hit heavy, air, special)
+  const LIGHT_CHAIN = ['light1', 'light2', 'light3', 'light4', 'light5'];
+  const HEAVY_CHAIN = ['heavy1', 'heavy2', 'heavy3'];
+  const ATTACK_STATES = new Set([...LIGHT_CHAIN, ...HEAVY_CHAIN, 'air1', 'air2', 'special']);
 
-  // Player Entity (with full combo, cancel, buffer & air-juggle state!)
+  // Player Entity (5-hit light chain, 3-hit heavy chain, cancel & air-juggle state)
   const player = {
     heroIdx: 0,
     x: 260,
@@ -138,8 +140,9 @@
     barrageFired: false,
     combo: 0,
     comboTimer: 0,
-    comboStep: 0,         // 0, 1, 2 for 3-hit ground light chain
-    chainWindow: 0,       // Grace window after Hit 1 / Hit 2 finishes to continue chain
+    lightStep: 0,         // 0..4 for 5-hit ground light chain
+    heavyStep: 0,         // 0..2 for 3-hit ground heavy chain
+    chainWindow: 0,       // Grace window after move finishes to continue chain
     airHitsUsed: 0,       // Up to 2 air1 hits per jump
     airDiveUsed: false,   // 1 air2 meteor dive per jump
     bufferedAction: null, // { action, timer }
@@ -295,12 +298,12 @@
 
     detailMoves.innerHTML = `
       <div class="move-pill">
-        <div class="move-pill-key">J×3 · Combo Chain</div>
-        <div class="move-pill-name">${hero.moves.attack1.name} → ${hero.moves.combo3.name}</div>
+        <div class="move-pill-key">J×5 · Light Chain</div>
+        <div class="move-pill-name">${hero.moves.light1.name} → ${hero.moves.light5.name}</div>
       </div>
       <div class="move-pill">
-        <div class="move-pill-key">K · Link / Air Dive</div>
-        <div class="move-pill-name">${hero.moves.attack2.name}</div>
+        <div class="move-pill-key">K×3 · Heavy Chain</div>
+        <div class="move-pill-name">${hero.moves.heavy1.name} → ${hero.moves.heavy3.name}</div>
       </div>
       <div class="move-pill">
         <div class="move-pill-key">L · Super Cancel</div>
@@ -331,14 +334,22 @@
       lblAtk1.textContent = hero.moves.air1.name;
       lblAtk2.textContent = hero.moves.air2.name;
     } else {
-      const nextLight =
-        player.state === 'attack1' || (player.chainWindow > 0 && player.comboStep === 1)
-          ? hero.moves.combo2.name
-          : player.state === 'combo2' || (player.chainWindow > 0 && player.comboStep === 2)
-          ? hero.moves.combo3.name
-          : hero.moves.attack1.name;
-      lblAtk1.textContent = nextLight;
-      lblAtk2.textContent = hero.moves.attack2.name;
+      const lIdx = LIGHT_CHAIN.indexOf(player.state);
+      const nextL =
+        lIdx >= 0 && lIdx < LIGHT_CHAIN.length - 1
+          ? LIGHT_CHAIN[lIdx + 1]
+          : player.chainWindow > 0 && player.lightStep > 0 && player.lightStep < LIGHT_CHAIN.length
+          ? LIGHT_CHAIN[player.lightStep]
+          : 'light1';
+      const hIdx = HEAVY_CHAIN.indexOf(player.state);
+      const nextH =
+        hIdx >= 0 && hIdx < HEAVY_CHAIN.length - 1
+          ? HEAVY_CHAIN[hIdx + 1]
+          : player.chainWindow > 0 && player.heavyStep > 0 && player.heavyStep < HEAVY_CHAIN.length
+          ? HEAVY_CHAIN[player.heavyStep]
+          : 'heavy1';
+      lblAtk1.textContent = hero.moves[nextL].name;
+      lblAtk2.textContent = hero.moves[nextH].name;
     }
     lblSpc.textContent = hero.moves.special.name;
   }
@@ -367,7 +378,7 @@
 
   function updateComboChainUI() {
     if (player.chainHistory.length > 0 && player.comboTimer > 0) {
-      comboChainEl.textContent = player.chainHistory.slice(-4).join('  →  ');
+      comboChainEl.textContent = player.chainHistory.slice(-5).join('  →  ');
       comboChainEl.classList.remove('hidden');
     } else {
       comboChainEl.classList.add('hidden');
@@ -436,7 +447,8 @@
     player.stateTime = 0;
     player.combo = 0;
     player.comboTimer = 0;
-    player.comboStep = 0;
+    player.lightStep = 0;
+    player.heavyStep = 0;
     player.chainWindow = 0;
     player.airHitsUsed = 0;
     player.airDiveUsed = false;
@@ -455,7 +467,7 @@
     selectScreen.classList.remove('active');
     gameScreen.classList.add('active');
     mode = 'play';
-    showCallout(`${hero.name} — READY! TRY J → J → J → K!`, hero.accent);
+    showCallout(`${hero.name} — READY! J×5 LIGHT · K×3 HEAVY!`, hero.accent);
   }
 
   function returnToRoster() {
@@ -476,7 +488,8 @@
     player.sp = Math.max(player.sp, 60);
     player.state = 'idle';
     player.stateTime = 0;
-    player.comboStep = 0;
+    player.lightStep = 0;
+    player.heavyStep = 0;
     player.chainWindow = 0;
     player.bufferedAction = null;
     player.swapFlash = 0.28;
@@ -547,7 +560,7 @@
   stageViewport.addEventListener('pointerup', endJoystick);
   stageViewport.addEventListener('pointercancel', endJoystick);
 
-  // ===== COMBO, CANCEL & INPUT BUFFER ENGINE =====
+  // ===== COMBO, CANCEL & INPUT BUFFER ENGINE (5-HIT LIGHT, 3-HIT HEAVY) =====
   function resolveCancelMove(action) {
     const hero = currentHero();
     const st = player.state;
@@ -557,7 +570,7 @@
 
     if (st === 'hurt' || st === 'ko') return null;
 
-    // JUMP / JUMP CANCEL from Launcher (combo3)!
+    // JUMP / JUMP CANCEL from Launchers (light5 or heavy3)!
     if (action === 'jump') {
       if (player.z > 0.5) return null;
       if (!isAttacking) return { moveKey: 'jump', cancelType: null };
@@ -567,7 +580,7 @@
       return null;
     }
 
-    // SPECIAL / SUPER CANCEL from any light, chain, air, or attack2 move!
+    // SPECIAL / SUPER CANCEL from any light, heavy, or air move!
     if (action === 'special') {
       if (player.sp < 25) return { blockedReason: 'CHARGING...' };
       if (!isAttacking) return { moveKey: 'special', cancelType: null };
@@ -594,31 +607,37 @@
       return null;
     }
 
-    // GROUND ATTACK 1 -> 3-HIT LIGHT COMBO CHAIN (attack1 -> combo2 -> combo3)
+    // GROUND LIGHT ATTACK -> 5-HIT LIGHT COMBO CHAIN (light1 -> light2 -> light3 -> light4 -> light5)
     if (action === 'attack1') {
       if (!isAttacking) {
-        if (player.chainWindow > 0 && player.comboStep === 1) {
-          return { moveKey: 'combo2', cancelType: null };
+        if (player.chainWindow > 0 && player.lightStep > 0 && player.lightStep < LIGHT_CHAIN.length) {
+          return { moveKey: LIGHT_CHAIN[player.lightStep], cancelType: null };
         }
-        if (player.chainWindow > 0 && player.comboStep === 2) {
-          return { moveKey: 'combo3', cancelType: null };
-        }
-        return { moveKey: 'attack1', cancelType: null };
+        return { moveKey: 'light1', cancelType: null };
       }
-      if (st === 'attack1' && pastCancel) {
-        return { moveKey: 'combo2', cancelType: 'CHAIN' };
-      }
-      if (st === 'combo2' && pastCancel) {
-        return { moveKey: 'combo3', cancelType: 'LAUNCHER' };
+      const lIdx = LIGHT_CHAIN.indexOf(st);
+      if (lIdx >= 0 && lIdx < LIGHT_CHAIN.length - 1 && pastCancel) {
+        const nextKey = LIGHT_CHAIN[lIdx + 1];
+        return { moveKey: nextKey, cancelType: nextKey === 'light5' ? 'LAUNCHER' : 'CHAIN' };
       }
       return null;
     }
 
-    // GROUND ATTACK 2 -> LINK CANCEL from any light chain hit (attack1 / combo2 / combo3 -> attack2)
+    // GROUND HEAVY ATTACK -> 3-HIT HEAVY COMBO CHAIN (heavy1 -> heavy2 -> heavy3) + LINK CANCEL from ANY light1..light5!
     if (action === 'attack2') {
-      if (!isAttacking) return { moveKey: 'attack2', cancelType: null };
-      if ((st === 'attack1' || st === 'combo2' || st === 'combo3') && pastCancel) {
-        return { moveKey: 'attack2', cancelType: 'LINK CANCEL' };
+      if (!isAttacking) {
+        if (player.chainWindow > 0 && player.heavyStep > 0 && player.heavyStep < HEAVY_CHAIN.length) {
+          return { moveKey: HEAVY_CHAIN[player.heavyStep], cancelType: null };
+        }
+        return { moveKey: 'heavy1', cancelType: null };
+      }
+      if (LIGHT_CHAIN.includes(st) && pastCancel) {
+        return { moveKey: 'heavy1', cancelType: 'LINK CANCEL' };
+      }
+      const hIdx = HEAVY_CHAIN.indexOf(st);
+      if (hIdx >= 0 && hIdx < HEAVY_CHAIN.length - 1 && pastCancel) {
+        const nextKey = HEAVY_CHAIN[hIdx + 1];
+        return { moveKey: nextKey, cancelType: nextKey === 'heavy3' ? 'HEAVY FINISHER' : 'HEAVY CHAIN' };
       }
       return null;
     }
@@ -660,29 +679,41 @@
       player.sp = Math.max(0, player.sp - 25);
     }
 
-    // Track 3-hit chain step and air counts
-    if (moveKey === 'attack1') {
-      player.comboStep = 1;
-      player.chainWindow = 0.44;
-    } else if (moveKey === 'combo2') {
-      player.comboStep = 2;
-      player.chainWindow = 0.44;
-    } else if (moveKey === 'combo3') {
-      player.comboStep = 0;
-      player.chainWindow = 0;
+    // Track 5-hit light step, 3-hit heavy step, and air counts
+    const lIdx = LIGHT_CHAIN.indexOf(moveKey);
+    const hIdx = HEAVY_CHAIN.indexOf(moveKey);
+    if (lIdx >= 0) {
+      player.heavyStep = 0;
+      if (lIdx < LIGHT_CHAIN.length - 1) {
+        player.lightStep = lIdx + 1;
+        player.chainWindow = 0.46;
+      } else {
+        player.lightStep = 0;
+        player.chainWindow = 0;
+      }
+    } else if (hIdx >= 0) {
+      player.lightStep = 0;
+      if (hIdx < HEAVY_CHAIN.length - 1) {
+        player.heavyStep = hIdx + 1;
+        player.chainWindow = 0.48;
+      } else {
+        player.heavyStep = 0;
+        player.chainWindow = 0;
+      }
     } else if (moveKey === 'air1') {
       player.airHitsUsed++;
-      player.vz = Math.max(player.vz, 250); // Air-hang boost to juggle cleanly!
+      player.vz = Math.max(player.vz, 250);
     } else if (moveKey === 'air2') {
       player.airDiveUsed = true;
       if (move.diveVx) player.vx = player.facing * move.diveVx;
       if (move.diveVz) player.vz = move.diveVz;
     } else {
-      player.comboStep = 0;
+      player.lightStep = 0;
+      player.heavyStep = 0;
       player.chainWindow = 0;
     }
 
-    // Cancel bonus & flashy anime cancel feedback
+    // Cancel bonus & anime cancel feedback
     if (cancelType === 'SUPER CANCEL') {
       player.cancelBonus = 1.25;
       audio.cancelFlash(true);
@@ -694,16 +725,18 @@
       audio.cancelFlash(false);
       effects.push({ kind: 'ring', x: player.x, y: player.y - player.z - 55, r: 10, maxR: 68, color: '#38bdf8', life: 0.24, maxLife: 0.24 });
       addFloatText(player.x, player.y - player.z - 120, `${cancelType}!`, '#38bdf8');
+    } else if (cancelType === 'HEAVY FINISHER') {
+      player.cancelBonus = 1.15;
+      audio.cancelFlash(false);
     } else {
       player.cancelBonus = 1;
     }
 
-    // Update live combo breadcrumb
     if (player.comboTimer <= 0) {
       player.chainHistory = [];
     }
     player.chainHistory.push(move.name);
-    if (player.chainHistory.length > 6) player.chainHistory.shift();
+    if (player.chainHistory.length > 8) player.chainHistory.shift();
 
     flashDiamondBtn(action);
     player.state = moveKey;
@@ -720,8 +753,9 @@
 
     audio.attack(move.sfx);
     spawnMoveVfx(hero, move);
+    const stepTag = lIdx >= 0 ? ` [${lIdx + 1}/5]` : hIdx >= 0 ? ` [${hIdx + 1}/3]` : '';
     const prefix = cancelType === 'SUPER CANCEL' ? 'SUPER CANCEL · ' : cancelType === 'LINK CANCEL' ? 'LINK · ' : '';
-    showCallout(`${prefix}${hero.name}: ${move.name.toUpperCase()}!`, hero.accent);
+    showCallout(`${prefix}${hero.name}: ${move.name.toUpperCase()}${stepTag}!`, hero.accent);
     updateHudBars();
   }
 
@@ -733,7 +767,8 @@
       player.state = 'hurt';
       player.stateTime = 0;
       player.stateDuration = 0.48;
-      player.comboStep = 0;
+      player.lightStep = 0;
+      player.heavyStep = 0;
       player.chainWindow = 0;
       player.bufferedAction = null;
       player.vx = -player.facing * 170;
@@ -751,7 +786,8 @@
       player.state = 'ko';
       player.stateTime = 0;
       player.stateDuration = 1.6;
-      player.comboStep = 0;
+      player.lightStep = 0;
+      player.heavyStep = 0;
       player.chainWindow = 0;
       player.bufferedAction = null;
       player.vx = -player.facing * 220;
@@ -1077,7 +1113,10 @@
     if (player.landSquash > 0) player.landSquash = Math.max(0, player.landSquash - dt);
     if (player.chainWindow > 0 && !ATTACK_STATES.has(player.state)) {
       player.chainWindow = Math.max(0, player.chainWindow - dt);
-      if (player.chainWindow <= 0) player.comboStep = 0;
+      if (player.chainWindow <= 0) {
+        player.lightStep = 0;
+        player.heavyStep = 0;
+      }
     }
 
     if (hitstop > 0) {
@@ -1592,12 +1631,14 @@
 
     if (st === 'hurt') return 'hurt';
     if (st === 'ko') return 'ko';
-    if (st === 'attack1') return p < 0.22 ? 'attack1_windup' : 'attack1';
-    if (st === 'combo2') return p < 0.18 ? 'attack1_windup' : 'attack1';
-    if (st === 'combo3') return p < 0.2 ? 'attack1_windup' : 'attack2';
+    if (st === 'light1' || st === 'light2' || st === 'light3' || st === 'light4') {
+      return p < 0.2 ? 'attack1_windup' : 'attack1';
+    }
+    if (st === 'light5') return p < 0.18 ? 'attack1_windup' : 'attack2';
+    if (st === 'heavy1' || st === 'heavy2') return p < 0.16 ? 'attack1_windup' : 'attack2';
+    if (st === 'heavy3') return p < 0.16 ? 'attack1_windup' : 'attack2';
     if (st === 'air1') return 'attack1';
     if (st === 'air2') return 'attack2';
-    if (st === 'attack2') return 'attack2';
     if (st === 'special') return 'special';
     if (player.z > 2) return player.vz > 40 ? 'jump' : 'fall';
     if (st === 'walk') return Math.floor(player.walkCycle / Math.PI) % 2 === 0 ? 'walk1' : 'walk2';
@@ -1634,11 +1675,15 @@
       tilt = 0.28;
       scaleX = 1.06;
       scaleY = 0.94;
-    } else if (player.state === 'combo3') {
+    } else if (player.state === 'light5' || player.state === 'heavy3') {
       const p = player.stateDuration > 0 ? player.stateTime / player.stateDuration : 0;
       tilt = p > 0.18 ? -0.14 : 0.1;
-      scaleX = p > 0.18 && p < 0.55 ? 1.12 : 1;
-      scaleY = p > 0.18 && p < 0.55 ? 1.06 : 1;
+      scaleX = p > 0.18 && p < 0.58 ? 1.14 : 1;
+      scaleY = p > 0.18 && p < 0.58 ? 1.06 : 1;
+    } else if (player.state === 'light2' || player.state === 'light4') {
+      const p = player.stateDuration > 0 ? player.stateTime / player.stateDuration : 0;
+      tilt = p > 0.18 ? 0.08 : -0.06;
+      scaleX = p > 0.18 && p < 0.5 ? 1.09 : 1;
     } else if (player.z > 2 && !ATTACK_STATES.has(player.state)) {
       scaleX = 0.96;
       scaleY = 1.05;
