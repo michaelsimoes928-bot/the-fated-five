@@ -1345,10 +1345,10 @@ window.FATED_HEROES = [
       light3: { name: 'Hoof Kick', sfx: 'solar_punch', duration: 0.38, activeStart: 0.07, activeEnd: 0.24, cancelStart: 0.27, damage: 14, reachX: 112, offsetX: 30, depthZ: 50, knockback: 80, lunge: 150, vfx: 'solar_orb' },
       light4: { name: 'Radiant Palm', sfx: 'solar_dash', duration: 0.5, activeStart: 0.09, activeEnd: 0.3, cancelStart: 0.4, damage: 18, reachX: 120, offsetX: 30, depthZ: 54, knockback: 95, lunge: 170, vfx: 'solar_flare' },
       light5: { name: 'Solar Uppercut', sfx: 'solar_dash', duration: 0.66, activeStart: 0.17, activeEnd: 0.44, cancelStart: 0.48, damage: 30, reachX: 134, offsetX: 34, depthZ: 60, knockback: 165, launchZ: 485, lunge: 205, heavy: true, finisher: true, jumpCancelable: true, vfx: 'solar_flare' },
-      // 3-Hit Heavy Chain (K x 3) — dramatic stagger & colossal Supernova Impact!
-      heavy1: { name: 'Solar Flare Charge', sfx: 'solar_dash', duration: 0.48, activeStart: 0.08, activeEnd: 0.31, cancelStart: 0.33, damage: 22, reachX: 138, offsetX: 34, depthZ: 54, knockback: 115, lunge: 310, heavy: true, vfx: 'solar_flare' },
-      heavy2: { name: 'Blazing Horn Gore', sfx: 'solar_dash', duration: 0.62, activeStart: 0.11, activeEnd: 0.38, cancelStart: 0.48, damage: 28, reachX: 148, offsetX: 36, depthZ: 58, knockback: 140, launchZ: 250, lunge: 345, heavy: true, vfx: 'solar_flare' },
-      heavy3: { name: 'Supernova Impact', sfx: 'black_hole', duration: 0.78, activeStart: 0.21, activeEnd: 0.54, cancelStart: 0.56, damage: 42, reachX: 176, offsetX: 42, depthZ: 74, knockback: 365, launchZ: 445, lunge: 280, heavy: true, finisher: true, jumpCancelable: true, vfx: 'solar_flare' },
+      // 3-Hit Heavy Chain (K x 3) — surging forward solar charges & colossal Supernova Impact!
+      heavy1: { name: 'Solar Flare Charge', sfx: 'solar_dash', duration: 0.48, activeStart: 0.06, activeEnd: 0.32, cancelStart: 0.34, damage: 22, reachX: 142, offsetX: 34, depthZ: 54, knockback: 115, lunge: 320, chargeSpeed: 560, chargeStart: 0.04, chargeEnd: 0.3, heavy: true, vfx: 'solar_flare' },
+      heavy2: { name: 'Blazing Horn Gore', sfx: 'solar_dash', duration: 0.62, activeStart: 0.09, activeEnd: 0.38, cancelStart: 0.48, damage: 28, reachX: 152, offsetX: 36, depthZ: 58, knockback: 140, launchZ: 250, lunge: 360, chargeSpeed: 620, chargeStart: 0.06, chargeEnd: 0.36, heavy: true, vfx: 'solar_flare' },
+      heavy3: { name: 'Supernova Impact', sfx: 'black_hole', duration: 0.78, activeStart: 0.18, activeEnd: 0.54, cancelStart: 0.56, damage: 42, reachX: 178, offsetX: 42, depthZ: 74, knockback: 365, launchZ: 445, lunge: 120, chargeSpeed: 680, chargeStart: 0.13, chargeEnd: 0.44, heavy: true, finisher: true, jumpCancelable: true, vfx: 'solar_flare' },
       // Air Moves
       air1: { name: 'Air Solar Knee', sfx: 'solar_punch', duration: 0.32, activeStart: 0.05, activeEnd: 0.2, cancelStart: 0.21, damage: 14, reachX: 104, offsetX: 24, depthZ: 52, knockback: 80, juggleZ: 290, lunge: 95, vfx: 'solar_orb' },
       air2: { name: 'Meteor Hoof Dive', sfx: 'solar_dash', duration: 0.44, activeStart: 0.07, activeEnd: 0.34, damage: 28, reachX: 124, offsetX: 26, depthZ: 58, knockback: 255, spike: true, heavy: true, finisher: true, diveVx: 290, diveVz: -520, vfx: 'solar_flare' },
@@ -3610,7 +3610,33 @@ window.FATED_HEROES = [
       }
     } else if (isLocked) {
       player.stateTime += dt;
-      if (player.state !== 'air2') {
+      const activeMove = isAttacking ? hero.moves[player.state] : null;
+      if (activeMove && activeMove.chargeSpeed) {
+        const cStart = activeMove.chargeStart ?? 0;
+        const cEnd = activeMove.chargeEnd ?? activeMove.activeEnd;
+        if (player.stateTime >= cStart && player.stateTime <= cEnd) {
+          player.vx = player.facing * activeMove.chargeSpeed;
+          player.vy *= Math.pow(0.02, dt);
+          if (Math.random() < 0.7) {
+            particles.push({
+              x: player.x - player.facing * (28 + Math.random() * 24),
+              y: player.y - player.z - 20 - Math.random() * 68,
+              vx: -player.facing * (120 + Math.random() * 150),
+              vy: (Math.random() - 0.5) * 48,
+              size: 3.4 + Math.random() * 3.6,
+              color: Math.random() < 0.45 ? '#fef08a' : '#f59e0b',
+              life: 0.22 + Math.random() * 0.14,
+              maxLife: 0.36,
+            });
+          }
+          if (player.z <= 2 && Math.random() < 0.4) {
+            spawnDust(player.x - player.facing * 28, player.y, 1);
+          }
+        } else {
+          player.vx *= Math.pow(0.018, dt);
+          player.vy *= Math.pow(0.02, dt);
+        }
+      } else if (player.state !== 'air2') {
         player.vx *= Math.pow(0.03, dt);
         player.vy *= Math.pow(0.02, dt);
       }

@@ -2113,7 +2113,33 @@
       }
     } else if (isLocked) {
       player.stateTime += dt;
-      if (player.state !== 'air2') {
+      const activeMove = isAttacking ? hero.moves[player.state] : null;
+      if (activeMove && activeMove.chargeSpeed) {
+        const cStart = activeMove.chargeStart ?? 0;
+        const cEnd = activeMove.chargeEnd ?? activeMove.activeEnd;
+        if (player.stateTime >= cStart && player.stateTime <= cEnd) {
+          player.vx = player.facing * activeMove.chargeSpeed;
+          player.vy *= Math.pow(0.02, dt);
+          if (Math.random() < 0.7) {
+            particles.push({
+              x: player.x - player.facing * (28 + Math.random() * 24),
+              y: player.y - player.z - 20 - Math.random() * 68,
+              vx: -player.facing * (120 + Math.random() * 150),
+              vy: (Math.random() - 0.5) * 48,
+              size: 3.4 + Math.random() * 3.6,
+              color: Math.random() < 0.45 ? '#fef08a' : '#f59e0b',
+              life: 0.22 + Math.random() * 0.14,
+              maxLife: 0.36,
+            });
+          }
+          if (player.z <= 2 && Math.random() < 0.4) {
+            spawnDust(player.x - player.facing * 28, player.y, 1);
+          }
+        } else {
+          player.vx *= Math.pow(0.018, dt);
+          player.vy *= Math.pow(0.02, dt);
+        }
+      } else if (player.state !== 'air2') {
         player.vx *= Math.pow(0.03, dt);
         player.vy *= Math.pow(0.02, dt);
       }
