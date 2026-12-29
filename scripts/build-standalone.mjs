@@ -20,9 +20,10 @@ html = html.replace(
   }
 );
 
-// 2. Embed all 60 sprite PNGs as base64 data URIs inside manifest
+// 2. Embed all sprite PNGs as base64 data URIs inside manifest
 const rawManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 const embeddedManifest = {};
+let spriteCount = 0;
 for (const [heroId, anims] of Object.entries(rawManifest)) {
   embeddedManifest[heroId] = {};
   for (const [anim, meta] of Object.entries(anims)) {
@@ -37,6 +38,7 @@ for (const [heroId, anims] of Object.entries(rawManifest)) {
       ...meta,
       src: `data:image/png;base64,${b64}`,
     };
+    spriteCount++;
   }
 }
 
@@ -62,4 +64,4 @@ fs.writeFileSync(standalonePath, html, 'utf8');
 fs.writeFileSync(rootIndexPath, html, 'utf8');
 
 const kb = (Buffer.byteLength(html, 'utf8') / 1024).toFixed(1);
-console.log(`Wrote standalone arcade bundle with 60 embedded sprites: the-fated-five.html & index.html (${kb} KB)`);
+console.log(`Wrote standalone arcade bundle with ${spriteCount} embedded sprites: the-fated-five.html & index.html (${kb} KB)`);

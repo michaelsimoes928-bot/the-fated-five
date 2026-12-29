@@ -117,6 +117,27 @@
       this.tone(190, 55, 0.42, 'square', 0.1, 0.12);
     }
 
+    chargePulse(tier = 0) {
+      const base = 280 + tier * 175;
+      this.tone(base, base * 1.45, 0.16, 'triangle', 0.11);
+      this.tone(base * 1.5, base * 2.0, 0.14, 'sine', 0.08, 0.03);
+    }
+
+    hyperBeam(tier = 0) {
+      const dur = 0.28 + tier * 0.14;
+      this.noise(dur, 0.16 + tier * 0.03, 520 - tier * 110);
+      this.tone(860 + tier * 240, 210, dur, 'sawtooth', 0.13 + tier * 0.02);
+      this.tone(1320 + tier * 260, 420, dur * 0.85, 'sine', 0.09, 0.02);
+    }
+
+    multiverseSummon() {
+      const notes = [440, 554, 659, 880, 1108];
+      notes.forEach((f, i) => {
+        this.tone(f, f * 1.12, 0.16, 'triangle', 0.09, i * 0.045);
+      });
+      this.noise(0.2, 0.11, 1400, 0.05);
+    }
+
     attack(kind) {
       switch (kind) {
         case 'solar_punch':

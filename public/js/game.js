@@ -162,9 +162,20 @@
     dustTimer: 0,
     swapFlash: 0,
     landSquash: 0,
+    stackedDups: [],          // Live stacked multiverse duplicates during Doggins 5-hit light combo
+    stackedDupTimer: 0,
+    stackedFinisherDups: [],
+    pendingExtraHits: [],     // Scheduled multi-hit ticks (stacked finisher & Hyper Beam)
+    chargeActive: false,      // Chargeable Heavy state (Doggins Magic Beam)
+    chargeTime: 0,
+    chargeTier: 0,
+    heavyHeld: false,
+    summonFired: false,
   };
 
   let allies = [];
+  let summons = [];           // Autonomous fighting duplicates deployed by Doggins's Special
+  const holoSpriteCache = {}; // Cached colored holographic canvases for Doggins duplicates
   let dummies = [];
   let projectiles = [];
   let particles = [];
@@ -326,13 +337,14 @@
     detailRole.style.borderColor = hero.accentGlow;
     detailBio.textContent = hero.bio;
 
+    const heavyKeyLabel = hero.chargeableHeavy ? 'Hold K · Charge Beam' : 'K×3 · Heavy Chain';
     detailMoves.innerHTML = `
       <div class="move-pill">
         <div class="move-pill-key">J×5 · Light Chain</div>
         <div class="move-pill-name">${hero.moves.light1.name} → ${hero.moves.light5.name}</div>
       </div>
       <div class="move-pill">
-        <div class="move-pill-key">K×3 · Heavy Chain</div>
+        <div class="move-pill-key">${heavyKeyLabel}</div>
         <div class="move-pill-name">${hero.moves.heavy1.name} → ${hero.moves.heavy3.name}</div>
       </div>
       <div class="move-pill">
@@ -371,15 +383,25 @@
           : player.chainWindow > 0 && player.lightStep > 0 && player.lightStep < LIGHT_CHAIN.length
           ? LIGHT_CHAIN[player.lightStep]
           : 'light1';
-      const hIdx = HEAVY_CHAIN.indexOf(player.state);
-      const nextH =
-        hIdx >= 0 && hIdx < HEAVY_CHAIN.length - 1
-          ? HEAVY_CHAIN[hIdx + 1]
-          : player.chainWindow > 0 && player.heavyStep > 0 && player.heavyStep < HEAVY_CHAIN.length
-          ? HEAVY_CHAIN[player.heavyStep]
-          : 'heavy1';
       lblAtk1.textContent = hero.moves[nextL].name;
-      lblAtk2.textContent = hero.moves[nextH].name;
+
+      if (hero.chargeableHeavy) {
+        if (player.state === 'charging') {
+          lblAtk2.textContent =
+            player.chargeTier >= 2 ? 'MAX HYPER!' : player.chargeTier === 1 ? 'MEGA READY!' : 'CHARGING...';
+        } else {
+          lblAtk2.textContent = 'Hold: Magic Beam';
+        }
+      } else {
+        const hIdx = HEAVY_CHAIN.indexOf(player.state);
+        const nextH =
+          hIdx >= 0 && hIdx < HEAVY_CHAIN.length - 1
+            ? HEAVY_CHAIN[hIdx + 1]
+            : player.chainWindow > 0 && player.heavyStep > 0 && player.heavyStep < HEAVY_CHAIN.length
+            ? HEAVY_CHAIN[player.heavyStep]
+            : 'heavy1';
+        lblAtk2.textContent = hero.moves[nextH].name;
+      }
     }
     lblSpc.textContent = hero.moves.special.name;
   }
@@ -478,6 +500,20 @@
     }
   }
 
+  function clearChargeAndStack(withSparkle = false) {
+    if (withSparkle && player.stackedDups.length > 0) {
+      spawnBurst(player.x - player.facing * 28, player.y - player.z - 62, '#c084fc', 10, 130);
+    }
+    player.stackedDups = [];
+    player.stackedDupTimer = 0;
+    player.stackedFinisherDups = [];
+    player.chargeActive = false;
+    player.chargeTime = 0;
+    player.chargeTier = 0;
+    player.heavyHeld = false;
+    diamondButtons.attack2?.classList.remove('pressed');
+  }
+
   function startGame(idx) {
     audio.confirm();
     selectedIdx = idx;
@@ -505,7 +541,11 @@
     player.bufferedAction = null;
     player.chainHistory = [];
     player.landSquash = 0;
+    player.pendingExtraHits = [];
+    player.summonFired = false;
+    clearChargeAndStack(false);
     cameraX = 0;
+    summons = [];
     projectiles = [];
     particles = [];
     effects = [];
@@ -524,6 +564,7 @@
   function returnToRoster() {
     audio.select();
     resetJoystick();
+    clearChargeAndStack(false);
     mode = 'select';
     selectHeroCard(player.heroIdx);
     gameScreen.classList.remove('active');
@@ -564,6 +605,7 @@
     player.chainWindow = 0;
     player.bufferedAction = null;
     player.swapFlash = 0.28;
+    clearChargeAndStack(true);
     syncHudToHero();
     audio.select();
     spawnBurst(player.x, player.y - 52, hero.accent, 14, 150);
@@ -631,17 +673,18 @@
   stageViewport.addEventListener('pointerup', endJoystick);
   stageViewport.addEventListener('pointercancel', endJoystick);
 
-  // ===== COMBO, CANCEL & INPUT BUFFER ENGINE (5-HIT LIGHT, 3-HIT HEAVY) =====
+  // ===== COMBO, CANCEL & INPUT BUFFER ENGINE (5-HIT LIGHT, 3-HIT HEAVY / CHARGEABLE) =====
   function resolveCancelMove(action) {
     const hero = currentHero();
     const st = player.state;
     const isAttacking = ATTACK_STATES.has(st);
+    const isCharging = st === 'charging';
     const curMove = isAttacking ? hero.moves[st] : null;
     const pastCancel = !isAttacking || (curMove && player.stateTime >= (curMove.cancelStart ?? curMove.duration * 0.65));
 
     if (st === 'hurt' || st === 'ko') return null;
 
-    // JUMP / JUMP CANCEL from Launchers (light5 or heavy3)!
+    // JUMP / JUMP CANCEL from Launchers (light5 or heavy3) or out of charge!
     if (action === 'jump') {
       if (player.z > 0.5) return null;
       if (!isAttacking) return { moveKey: 'jump', cancelType: null };
@@ -651,7 +694,7 @@
       return null;
     }
 
-    // SPECIAL / SUPER CANCEL from any light, heavy, or air move!
+    // SPECIAL / SUPER CANCEL from any light, heavy, air move, or charge!
     if (action === 'special') {
       if (player.sp < 25) return { blockedReason: 'CHARGING...' };
       if (!isAttacking) return { moveKey: 'special', cancelType: null };
@@ -660,6 +703,8 @@
       }
       return null;
     }
+
+    if (isCharging) return null;
 
     // AIR ATTACKS (when airborne!)
     if (player.z > 6) {
@@ -694,8 +739,13 @@
       return null;
     }
 
-    // GROUND HEAVY ATTACK -> 3-HIT HEAVY COMBO CHAIN (heavy1 -> heavy2 -> heavy3) + LINK CANCEL from ANY light1..light5!
+    // GROUND HEAVY ATTACK -> Chargeable Heavy OR 3-HIT HEAVY COMBO CHAIN + LINK CANCEL from ANY light1..light5!
     if (action === 'attack2') {
+      if (hero.chargeableHeavy) {
+        if (!isAttacking) return { moveKey: 'charge_start', cancelType: null };
+        if (LIGHT_CHAIN.includes(st) && pastCancel) return { moveKey: 'charge_start', cancelType: 'LINK CANCEL' };
+        return null;
+      }
       if (!isAttacking) {
         if (player.chainWindow > 0 && player.heavyStep > 0 && player.heavyStep < HEAVY_CHAIN.length) {
           return { moveKey: HEAVY_CHAIN[player.heavyStep], cancelType: null };
@@ -716,9 +766,91 @@
     return null;
   }
 
+  function enterBeamCharge(cancelType = null) {
+    const hero = currentHero();
+    player.state = 'charging';
+    player.stateTime = 0;
+    player.stateDuration = 2.4;
+    player.chargeActive = true;
+    player.chargeTime = 0;
+    player.chargeTier = 0;
+    player.lightStep = 0;
+    player.heavyStep = 0;
+    player.chainWindow = 0;
+    player.vx *= 0.25;
+    player.vy = 0;
+    if (cancelType === 'LINK CANCEL') {
+      player.cancelBonus = 1.15;
+      audio.cancelFlash(false);
+      addFloatText(player.x, player.y - player.z - 122, 'LINK CHARGE!', '#38bdf8');
+    } else {
+      player.cancelBonus = 1;
+    }
+    diamondButtons.attack2?.classList.add('pressed');
+    audio.chargePulse(0);
+    effects.push({ kind: 'ring', x: player.x, y: player.y - 62, r: 44, maxR: 12, color: '#c084fc', life: 0.26, maxLife: 0.26 });
+    showCallout(`${hero.name}: CHARGING MAGIC BEAM...`, hero.accent);
+    updateHudBars();
+  }
+
+  function releaseChargedBeam() {
+    if (player.state !== 'charging') return;
+    const hero = currentHero();
+    const tier = player.chargeTime >= 0.92 ? 3 : player.chargeTime >= 0.42 ? 2 : 1;
+    const moveKey = tier === 3 ? 'heavy3' : tier === 2 ? 'heavy2' : 'heavy1';
+    const cancelType = tier === 3 ? 'MAX CHARGE' : tier === 2 ? 'CHARGED' : null;
+    player.chargeActive = false;
+    player.chargeTime = 0;
+    player.chargeTier = 0;
+    diamondButtons.attack2?.classList.remove('pressed');
+    audio.hyperBeam(tier - 1);
+    executeResolvedAction('attack2', { moveKey, cancelType });
+  }
+
+  function startHeavyHold() {
+    if (mode !== 'play') return;
+    const hero = currentHero();
+    if (hero.chargeableHeavy && player.z <= 6) {
+      player.heavyHeld = true;
+      const resolved = resolveCancelMove('attack2');
+      if (resolved?.moveKey === 'charge_start') {
+        player.bufferedAction = null;
+        enterBeamCharge(resolved.cancelType);
+      } else if (ATTACK_STATES.has(player.state)) {
+        player.bufferedAction = { action: 'attack2', timer: 0.24 };
+      }
+      return;
+    }
+    triggerAction('attack2');
+  }
+
+  function releaseHeavyHold() {
+    player.heavyHeld = false;
+    if (mode === 'play' && player.state === 'charging') {
+      releaseChargedBeam();
+    }
+  }
+
   function executeResolvedAction(action, resolved) {
     const hero = currentHero();
     const { moveKey, cancelType } = resolved;
+
+    if (moveKey === 'charge_start') {
+      if (player.heavyHeld) {
+        enterBeamCharge(cancelType);
+      } else {
+        audio.hyperBeam(0);
+        executeResolvedAction('attack2', { moveKey: 'heavy1', cancelType });
+      }
+      return;
+    }
+
+    if (player.state === 'charging') {
+      player.chargeActive = false;
+      player.chargeTime = 0;
+      player.chargeTier = 0;
+      diamondButtons.attack2?.classList.remove('pressed');
+    }
 
     if (moveKey === 'jump') {
       flashDiamondBtn('jump');
@@ -757,14 +889,14 @@
       player.heavyStep = 0;
       if (lIdx < LIGHT_CHAIN.length - 1) {
         player.lightStep = lIdx + 1;
-        player.chainWindow = 0.46;
+        player.chainWindow = 0.54;
       } else {
         player.lightStep = 0;
         player.chainWindow = 0;
       }
     } else if (hIdx >= 0) {
       player.lightStep = 0;
-      if (hIdx < HEAVY_CHAIN.length - 1) {
+      if (!hero.chargeableHeavy && hIdx < HEAVY_CHAIN.length - 1) {
         player.heavyStep = hIdx + 1;
         player.chainWindow = 0.48;
       } else {
@@ -784,6 +916,27 @@
       player.chainWindow = 0;
     }
 
+    // Doggins Stacked Multiverse Duplicate progression (Hits 2 -> 3 -> 4 -> 5!)
+    if (move.stackDup) {
+      if (!player.stackedDups.includes(move.stackDup)) {
+        player.stackedDups.push(move.stackDup);
+        const dupColor = move.stackDup === 'pirate' ? '#38bdf8' : '#f472b6';
+        const dupTag = move.stackDup === 'pirate' ? '+PIRATE STACKED!' : '+FLAME STACKED! ×2';
+        addFloatText(player.x - player.facing * 26, player.y - player.z - 124, dupTag, dupColor);
+        spawnBurst(player.x - player.facing * 22, player.y - player.z - 62, dupColor, 10, 140);
+      }
+      player.stackedDupTimer = 1.05;
+      player.stackedFinisherDups = [];
+    } else if (move.stackedFinisher) {
+      // Capture all stacked duplicates so ALL of them hit on the final blast!
+      player.stackedFinisherDups = [...player.stackedDups];
+      player.stackedDupTimer = move.duration + 0.05;
+    } else if (moveKey === 'light1') {
+      player.stackedDups = [];
+      player.stackedDupTimer = 0;
+      player.stackedFinisherDups = [];
+    }
+
     // Cancel bonus & anime cancel feedback
     if (cancelType === 'SUPER CANCEL') {
       player.cancelBonus = 1.25;
@@ -796,8 +949,12 @@
       audio.cancelFlash(false);
       effects.push({ kind: 'ring', x: player.x, y: player.y - player.z - 55, r: 10, maxR: 68, color: '#38bdf8', life: 0.24, maxLife: 0.24 });
       addFloatText(player.x, player.y - player.z - 120, `${cancelType}!`, '#38bdf8');
-    } else if (cancelType === 'HEAVY FINISHER') {
-      player.cancelBonus = 1.15;
+    } else if (cancelType === 'MAX CHARGE') {
+      player.cancelBonus = Math.max(player.cancelBonus, 1.25);
+      audio.cancelFlash(true);
+      addFloatText(player.x, player.y - player.z - 128, 'MAX HYPER BEAM!', '#f0abfc');
+    } else if (cancelType === 'CHARGED' || cancelType === 'HEAVY FINISHER') {
+      player.cancelBonus = Math.max(player.cancelBonus, 1.15);
       audio.cancelFlash(false);
     } else {
       player.cancelBonus = 1;
@@ -817,16 +974,20 @@
     player.hasHitThisMove = false;
     player.projectileFired = false;
     player.barrageFired = false;
+    player.summonFired = false;
 
     if (move.lunge && moveKey !== 'air2') {
       player.vx = player.facing * move.lunge;
     }
 
-    audio.attack(move.sfx);
+    if (!move.beamTier) {
+      audio.attack(move.sfx);
+    }
     spawnMoveVfx(hero, move);
-    const stepTag = lIdx >= 0 ? ` [${lIdx + 1}/5]` : hIdx >= 0 ? ` [${hIdx + 1}/3]` : '';
+    const stepTag = lIdx >= 0 ? ` [${lIdx + 1}/5]` : !hero.chargeableHeavy && hIdx >= 0 ? ` [${hIdx + 1}/3]` : '';
+    const stackTag = move.stackedFinisher && player.stackedFinisherDups.length > 0 ? ` (×${player.stackedFinisherDups.length + 1} STACKED!)` : '';
     const prefix = cancelType === 'SUPER CANCEL' ? 'SUPER CANCEL · ' : cancelType === 'LINK CANCEL' ? 'LINK · ' : '';
-    showCallout(`${prefix}${hero.name}: ${move.name.toUpperCase()}${stepTag}!`, hero.accent);
+    showCallout(`${prefix}${hero.name}: ${move.name.toUpperCase()}${stepTag}${stackTag}!`, hero.accent);
     updateHudBars();
   }
 
@@ -835,6 +996,7 @@
     const hero = currentHero();
 
     if (action === 'hurt') {
+      clearChargeAndStack(true);
       player.state = 'hurt';
       player.stateTime = 0;
       player.stateDuration = 0.48;
@@ -854,6 +1016,7 @@
     }
 
     if (action === 'ko') {
+      clearChargeAndStack(true);
       player.state = 'ko';
       player.stateTime = 0;
       player.stateDuration = 1.6;
@@ -952,6 +1115,70 @@
         effects.push({ kind: 'ring', x: player.x + f * 175, y: baseY - 12, r: 14, maxR: 155, color: '#c084fc', life: 0.56, maxLife: 0.56 });
         spawnBurst(player.x + f * 175, baseY - 12, '#c084fc', 24, 240);
         shake(0.36, 9);
+        break;
+      case 'doggins_punch':
+        effects.push({ kind: 'ring', x: player.x + f * 68, y: baseY - 2, r: 6, maxR: 38, color: '#e879f9', life: 0.2, maxLife: 0.2 });
+        spawnBurst(player.x + f * 66, baseY - 2, '#d946ef', 9, 155);
+        break;
+      case 'doggins_pirate':
+        effects.push({ kind: 'slash_arc', x: player.x + f * 92, y: baseY - 4, facing: f, color: '#38bdf8', life: 0.26, maxLife: 0.26 });
+        effects.push({ kind: 'pirate_wave', x: player.x + f * 72, y: baseY - 4, facing: f, len: 105, color: '#22d3ee', life: 0.25, maxLife: 0.25 });
+        spawnBurst(player.x + f * 88, baseY - 4, '#38bdf8', 12, 175);
+        break;
+      case 'doggins_pirate_wide':
+        effects.push({ kind: 'slash_arc', x: player.x + f * 102, y: baseY - 8, facing: f, color: '#67e8f9', life: 0.28, maxLife: 0.28 });
+        effects.push({ kind: 'pirate_wave', x: player.x + f * 80, y: baseY + 4, facing: f, len: 138, color: '#38bdf8', life: 0.28, maxLife: 0.28 });
+        spawnBurst(player.x + f * 98, baseY, '#22d3ee', 14, 195);
+        break;
+      case 'doggins_flame':
+        effects.push({ kind: 'flame_pillar', x: player.x + f * 98, y: baseY - 2, facing: f, r: 58, color: '#f472b6', life: 0.3, maxLife: 0.3 });
+        effects.push({ kind: 'ring', x: player.x + f * 92, y: baseY - 2, r: 10, maxR: 56, color: '#e879f9', life: 0.26, maxLife: 0.26 });
+        spawnBurst(player.x + f * 94, baseY - 4, '#f472b6', 16, 200);
+        shake(0.11, 3.8);
+        break;
+      case 'doggins_stacked_blast': {
+        const hasPirate = player.stackedFinisherDups.includes('pirate');
+        const hasFlame = player.stackedFinisherDups.includes('flame');
+        effects.push({ kind: 'magic_beam', x: player.x + f * 62, y: baseY - 4, facing: f, width: 220, height: 34, tier: 1, color: '#d946ef', life: 0.34, maxLife: 0.34 });
+        effects.push({ kind: 'starburst', x: player.x + f * 112, y: baseY - 4, r: 18, maxR: 88, color: '#f0abfc', life: 0.36, maxLife: 0.36 });
+        if (hasPirate) {
+          effects.push({ kind: 'pirate_wave', x: player.x + f * 72, y: baseY - 18, facing: f, len: 175, color: '#22d3ee', life: 0.34, maxLife: 0.34 });
+          spawnBurst(player.x + f * 124, baseY - 12, '#38bdf8', 14, 230);
+        }
+        if (hasFlame) {
+          effects.push({ kind: 'flame_pillar', x: player.x + f * 118, y: baseY + 6, facing: f, r: 78, color: '#f472b6', life: 0.36, maxLife: 0.36 });
+          spawnBurst(player.x + f * 124, baseY + 6, '#f472b6', 16, 240);
+        }
+        spawnBurst(player.x + f * 110, baseY - 4, '#e879f9', 20, 250);
+        shake(0.22, 6.5);
+        break;
+      }
+      case 'magic_beam_std':
+        effects.push({ kind: 'magic_beam', x: player.x + f * 58, y: baseY - 6, facing: f, width: 420, height: 28, tier: 1, color: '#c084fc', life: 0.3, maxLife: 0.3 });
+        effects.push({ kind: 'ring', x: player.x + f * 58, y: baseY - 6, r: 8, maxR: 48, color: '#e879f9', life: 0.24, maxLife: 0.24 });
+        spawnBurst(player.x + f * 62, baseY - 6, '#c084fc', 12, 180);
+        shake(0.14, 4.5);
+        break;
+      case 'magic_beam_med':
+        effects.push({ kind: 'magic_beam', x: player.x + f * 58, y: baseY - 6, facing: f, width: 560, height: 46, tier: 2, color: '#d946ef', life: 0.38, maxLife: 0.38 });
+        effects.push({ kind: 'ring', x: player.x + f * 58, y: baseY - 6, r: 12, maxR: 72, color: '#38bdf8', life: 0.3, maxLife: 0.3 });
+        spawnBurst(player.x + f * 66, baseY - 6, '#e879f9', 18, 230);
+        shake(0.22, 6.5);
+        break;
+      case 'magic_beam_max':
+        effects.push({ kind: 'magic_beam', x: player.x + f * 58, y: baseY - 6, facing: f, width: 760, height: 74, tier: 3, color: '#f0abfc', life: 0.52, maxLife: 0.52 });
+        effects.push({ kind: 'ring', x: player.x + f * 58, y: baseY - 6, r: 16, maxR: 112, color: '#f0abfc', life: 0.4, maxLife: 0.4 });
+        effects.push({ kind: 'ring', x: player.x + f * 58, y: baseY - 6, r: 10, maxR: 88, color: '#38bdf8', life: 0.34, maxLife: 0.34 });
+        spawnBurst(player.x + f * 72, baseY - 6, '#f0abfc', 28, 300);
+        shake(0.36, 9.5);
+        break;
+      case 'multiverse_summon':
+        effects.push({ kind: 'rift_portal', x: player.x - 56, y: baseY, color: '#38bdf8', life: 0.65, maxLife: 0.65 });
+        effects.push({ kind: 'rift_portal', x: player.x + 56, y: baseY, color: '#f472b6', life: 0.65, maxLife: 0.65 });
+        effects.push({ kind: 'ring', x: player.x, y: baseY, r: 18, maxR: 145, color: '#d946ef', life: 0.5, maxLife: 0.5 });
+        spawnBurst(player.x, baseY, '#38bdf8', 14, 220);
+        spawnBurst(player.x, baseY, '#f472b6', 14, 220);
+        shake(0.26, 7);
         break;
       case 'time_duplicate':
         effects.push({ kind: 'slash_arc', x: player.x + f * 52, y: baseY, facing: f, color: '#38bdf8', life: 0.24, maxLife: 0.24 });
@@ -1082,6 +1309,166 @@
     }
   }
 
+  function spawnDogginsSquad() {
+    const f = player.facing;
+    audio.multiverseSummon();
+    // Replace any existing Doggins squad cleanly with a fresh 8-second deployment
+    summons = summons.filter((s) => s.owner !== 'doggins');
+    const clampX = (x) => Math.max(75, Math.min(STAGE_WIDTH - 75, x));
+    const clampY = (y) => Math.max(LANE_MIN_Y + 8, Math.min(LANE_MAX_Y - 8, y));
+
+    const squadDefs = [
+      { role: 'pirate', label: 'PIRATE', color: '#38bdf8', tint: '#22d3ee', ox: f * 66, oy: -28, cd: 0.22 },
+      { role: 'flame', label: 'FLAME', color: '#f472b6', tint: '#ec4899', ox: f * 52, oy: 30, cd: 0.38 },
+      { role: 'arcane', label: 'ARCANE', color: '#c084fc', tint: '#a855f7', ox: -f * 58, oy: -4, cd: 0.3 },
+    ];
+    for (const def of squadDefs) {
+      const sx = clampX(player.x + def.ox);
+      const sy = clampY(player.y + def.oy);
+      summons.push({
+        owner: 'doggins',
+        role: def.role,
+        label: def.label,
+        color: def.color,
+        tint: def.tint,
+        x: sx,
+        y: sy,
+        facing: f,
+        life: 8.0,
+        maxLife: 8.0,
+        state: 'idle',
+        stateTime: 0,
+        stateDuration: 0,
+        attackCd: def.cd,
+        walkCycle: Math.random() * Math.PI * 2,
+      });
+      effects.push({ kind: 'ring', x: sx, y: sy - 54, r: 10, maxR: 54, color: def.color, life: 0.34, maxLife: 0.34 });
+      spawnBurst(sx, sy - 54, def.color, 10, 160);
+    }
+    addFloatText(player.x, player.y - player.z - 134, 'DUPLICATES DEPLOYED! (8s)', '#38bdf8');
+  }
+
+  function updateSummons(dt) {
+    for (let i = summons.length - 1; i >= 0; i--) {
+      const s = summons[i];
+      s.life -= dt;
+      if (s.life <= 0) {
+        // Shatter into dimensional crystals!
+        spawnBurst(s.x, s.y - 54, s.color, 14, 175);
+        effects.push({ kind: 'ring', x: s.x, y: s.y - 54, r: 8, maxR: 48, color: s.color, life: 0.28, maxLife: 0.28 });
+        summons.splice(i, 1);
+        continue;
+      }
+
+      if (s.attackCd > 0) s.attackCd -= dt;
+
+      if (s.state === 'attack') {
+        s.stateTime += dt;
+        if (s.stateTime >= s.stateDuration) {
+          s.state = 'idle';
+          s.stateTime = 0;
+        }
+        continue;
+      }
+
+      // Find nearest active dummy to hunt
+      let target = null;
+      let bestDist = Infinity;
+      for (const d of dummies) {
+        if (d.respawnTimer > 0) continue;
+        const dist = Math.hypot(d.x - s.x, (d.y - s.y) * 1.35);
+        if (dist < bestDist) {
+          bestDist = dist;
+          target = d;
+        }
+      }
+
+      if (!target) {
+        // Orbit lightly near player while waiting for respawn
+        const homeX = player.x + (s.role === 'pirate' ? 68 : s.role === 'flame' ? -68 : 0);
+        const homeY = player.y + (s.role === 'arcane' ? -36 : 18);
+        const dx = homeX - s.x;
+        const dy = homeY - s.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 18) {
+          s.x += (dx / dist) * 260 * dt;
+          s.y += (dy / dist) * 190 * dt;
+          s.facing = dx >= 0 ? 1 : -1;
+          s.state = 'walk';
+          s.walkCycle += dt * 12;
+        } else {
+          s.state = 'idle';
+          s.facing = player.facing;
+        }
+        continue;
+      }
+
+      const side = s.role === 'flame' ? (target.x >= s.x ? 1 : -1) : (target.x >= s.x ? -1 : 1);
+      const desiredRange = s.role === 'arcane' ? 215 : s.role === 'pirate' ? 84 : 62;
+      const desiredX = Math.max(75, Math.min(STAGE_WIDTH - 75, target.x + side * desiredRange));
+      const desiredY = Math.max(LANE_MIN_Y + 8, Math.min(LANE_MAX_Y - 8, target.y + (s.role === 'pirate' ? -8 : s.role === 'flame' ? 8 : 0)));
+      const dx = desiredX - s.x;
+      const dy = desiredY - s.y;
+      const distToPos = Math.hypot(dx, dy);
+      const inAttackRange =
+        s.role === 'arcane'
+          ? Math.abs(target.x - s.x) <= 310 && Math.abs(target.y - s.y) <= 34
+          : Math.abs(target.x - s.x) <= desiredRange + 24 && Math.abs(target.y - s.y) <= 30;
+
+      if (inAttackRange && s.attackCd <= 0) {
+        s.facing = target.x >= s.x ? 1 : -1;
+        s.state = 'attack';
+        s.stateTime = 0;
+
+        if (s.role === 'pirate') {
+          s.stateDuration = 0.28;
+          s.attackCd = 0.62;
+          audio.attack('chrono_slash');
+          effects.push({ kind: 'slash_arc', x: s.x + s.facing * 52, y: s.y - 58, facing: s.facing, color: '#38bdf8', life: 0.24, maxLife: 0.24 });
+          effects.push({ kind: 'pirate_wave', x: s.x + s.facing * 42, y: s.y - 58, facing: s.facing, len: 92, color: '#22d3ee', life: 0.22, maxLife: 0.22 });
+          applyHitToDummy(target, 11, 75, s.facing, { color: '#38bdf8', fromSummon: true });
+        } else if (s.role === 'flame') {
+          s.stateDuration = 0.26;
+          s.attackCd = 0.54;
+          audio.attack('solar_punch');
+          effects.push({ kind: 'flame_pillar', x: s.x + s.facing * 48, y: s.y - 56, facing: s.facing, r: 44, color: '#f472b6', life: 0.24, maxLife: 0.24 });
+          applyHitToDummy(target, 10, 82, s.facing, { color: '#f472b6', fromSummon: true });
+        } else {
+          s.stateDuration = 0.3;
+          s.attackCd = 0.78;
+          audio.attack('arcane_beam');
+          effects.push({ kind: 'ring', x: s.x + s.facing * 46, y: s.y - 58, r: 6, maxR: 34, color: '#c084fc', life: 0.2, maxLife: 0.2 });
+          projectiles.push({
+            kind: 'arcane_beam',
+            x: s.x + s.facing * 48,
+            y: s.y,
+            z: 54,
+            vx: s.facing * 780,
+            vy: 0,
+            traveled: 0,
+            range: 460,
+            damage: 12,
+            radius: 24,
+            color: '#c084fc',
+            facing: s.facing,
+            hitSet: new Set(),
+            spin: 0,
+          });
+        }
+      } else if (distToPos > 14) {
+        const spd = s.role === 'flame' ? 350 : s.role === 'pirate' ? 330 : 285;
+        s.x = Math.max(70, Math.min(STAGE_WIDTH - 70, s.x + (dx / distToPos) * spd * dt));
+        s.y = Math.max(LANE_MIN_Y + 6, Math.min(LANE_MAX_Y - 6, s.y + (dy / distToPos) * (spd * 0.75) * dt));
+        if (Math.abs(dx) > 4) s.facing = dx >= 0 ? 1 : -1;
+        s.state = 'walk';
+        s.walkCycle += dt * 13;
+      } else {
+        s.facing = target.x >= s.x ? 1 : -1;
+        s.state = 'idle';
+      }
+    }
+  }
+
   // ===== COMBAT & HIT DETECTION =====
   function getActiveHitbox() {
     if (!ATTACK_STATES.has(player.state)) return null;
@@ -1151,17 +1538,19 @@
     player.combo++;
     player.comboTimer = COMBO_TIMEOUT;
     // Higher combo rank charges Special faster!
-    const spGain = 6 + Math.min(6, Math.floor(player.combo / 4));
+    const spGain = opts.fromSummon ? 2 : 6 + Math.min(6, Math.floor(player.combo / 4));
     player.sp = Math.min(100, player.sp + spGain);
 
-    hitstop = opts.heavy ? 0.052 : 0.028;
-    shake(opts.heavy ? 0.16 : 0.075, opts.heavy ? 5.5 : 2.6);
+    if (!opts.fromSummon) {
+      hitstop = opts.heavy ? 0.052 : 0.028;
+    }
+    shake(opts.heavy ? 0.16 : opts.fromSummon ? 0.04 : 0.075, opts.heavy ? 5.5 : opts.fromSummon ? 1.6 : 2.6);
     audio.hit(!!opts.heavy, player.combo);
     popComboBadge();
 
     const hitY = dummy.y - dummy.z - 54;
     spawnBurst(dummy.x, hitY, opts.color || '#ffe18d', opts.heavy ? 14 : 8, opts.heavy ? 210 : 140);
-    addFloatText(dummy.x + (Math.random() - 0.5) * 18, hitY - 22, `-${finalDmg}`, opts.heavy ? '#fde047' : '#ffffff');
+    addFloatText(dummy.x + (Math.random() - 0.5) * 18, hitY - 22, opts.tag ? `${opts.tag} -${finalDmg}` : `-${finalDmg}`, opts.color && opts.tag ? opts.color : opts.heavy ? '#fde047' : '#ffffff');
 
     if (dummy.hp <= 0) {
       dummy.downTimer = 1.1;
@@ -1190,6 +1579,16 @@
       }
     }
 
+    // Decay Doggins stacked combo duplicates cleanly if combo finishes or drops
+    if (player.stackedDupTimer > 0) {
+      player.stackedDupTimer -= dt;
+      if (player.stackedDupTimer <= 0 && player.stackedDups.length > 0) {
+        spawnBurst(player.x - player.facing * 26, player.y - player.z - 62, '#c084fc', 12, 145);
+        player.stackedDups = [];
+        player.stackedFinisherDups = [];
+      }
+    }
+
     if (hitstop > 0) {
       hitstop -= dt;
       return;
@@ -1198,6 +1597,18 @@
     const hero = currentHero();
     if (player.sp < 100) player.sp = Math.min(100, player.sp + dt * 16);
     if (player.swapFlash > 0) player.swapFlash = Math.max(0, player.swapFlash - dt);
+
+    // Fire scheduled extra multi-hit ticks (stacked duplicate finisher strikes & Hyper Beam ticks)
+    for (let i = player.pendingExtraHits.length - 1; i >= 0; i--) {
+      const h = player.pendingExtraHits[i];
+      h.delay -= dt;
+      if (h.delay <= 0) {
+        player.pendingExtraHits.splice(i, 1);
+        if (h.dummy && h.dummy.respawnTimer <= 0) {
+          applyHitToDummy(h.dummy, h.damage, h.knockback, h.dir, h.opts);
+        }
+      }
+    }
 
     if (player.comboTimer > 0) {
       player.comboTimer -= dt;
@@ -1223,10 +1634,52 @@
       }
     }
 
+    const isCharging = player.state === 'charging';
     const isAttacking = ATTACK_STATES.has(player.state);
-    const isLocked = isAttacking || player.state === 'hurt' || player.state === 'ko';
+    const isLocked = isCharging || isAttacking || player.state === 'hurt' || player.state === 'ko';
 
-    if (isLocked) {
+    if (isCharging) {
+      player.stateTime += dt;
+      player.chargeTime += dt;
+      player.vx *= Math.pow(0.02, dt);
+      player.vy *= Math.pow(0.02, dt);
+
+      // Allow aiming left/right while charging beam!
+      if (keys.ArrowLeft || keys.KeyA || (joystick.active && joystick.dx < -0.25)) player.facing = -1;
+      else if (keys.ArrowRight || keys.KeyD || (joystick.active && joystick.dx > 0.25)) player.facing = 1;
+
+      const newTier = player.chargeTime >= 0.92 ? 2 : player.chargeTime >= 0.42 ? 1 : 0;
+      if (newTier > player.chargeTier) {
+        player.chargeTier = newTier;
+        audio.chargePulse(newTier);
+        const tierColor = newTier === 2 ? '#f0abfc' : '#38bdf8';
+        effects.push({ kind: 'ring', x: player.x, y: player.y - 62, r: 58, maxR: 10, color: tierColor, life: 0.28, maxLife: 0.28 });
+        spawnBurst(player.x, player.y - 62, tierColor, 14, 175);
+        addFloatText(player.x, player.y - 126, newTier === 2 ? 'MAX HYPER READY!' : 'MEGA READY!', tierColor);
+        showCallout(`${hero.name}: ${newTier === 2 ? 'MAX HYPER BEAM READY!' : 'MEGA BEAM READY!'}`, tierColor);
+      }
+
+      // Draw inward crackling energy motes while charging
+      if (Math.random() < (player.chargeTier === 2 ? 0.55 : 0.3)) {
+        const ang = Math.random() * Math.PI * 2;
+        const dist = 36 + Math.random() * 28;
+        particles.push({
+          x: player.x + Math.cos(ang) * dist,
+          y: player.y - 62 + Math.sin(ang) * dist,
+          vx: -Math.cos(ang) * 140,
+          vy: -Math.sin(ang) * 140,
+          size: 3 + player.chargeTier,
+          color: player.chargeTier === 2 ? '#f0abfc' : player.chargeTier === 1 ? '#38bdf8' : '#c084fc',
+          life: 0.22,
+          maxLife: 0.22,
+        });
+      }
+
+      // Auto-release after max hold cap (2.2s) or if key/button released
+      if (!player.heavyHeld || player.chargeTime >= 2.2) {
+        releaseChargedBeam();
+      }
+    } else if (isLocked) {
       player.stateTime += dt;
       if (player.state !== 'air2') {
         player.vx *= Math.pow(0.03, dt);
@@ -1242,6 +1695,10 @@
         if (move.barrage && !player.barrageFired && player.stateTime >= move.activeStart) {
           player.barrageFired = true;
           fireBarrage(hero, move);
+        }
+        if (move.summonSquad && !player.summonFired && player.stateTime >= move.activeStart) {
+          player.summonFired = true;
+          spawnDogginsSquad();
         }
         const hb = getActiveHitbox();
         if (hb) {
@@ -1262,6 +1719,47 @@
                 mult: player.cancelBonus,
                 color: hero.accent,
               });
+
+              // Stacked Multiverse Finisher: ALL stacked duplicates hit the final hit simultaneously!
+              if (hb.move.stackedFinisher && player.stackedFinisherDups.length > 0) {
+                player.stackedFinisherDups.forEach((dup, idx) => {
+                  const isPirate = dup === 'pirate';
+                  player.pendingExtraHits.push({
+                    delay: 0.065 * (idx + 1),
+                    dummy: d,
+                    damage: isPirate ? 14 : 16,
+                    knockback: isPirate ? 110 : 140,
+                    dir,
+                    opts: {
+                      heavy: idx === player.stackedFinisherDups.length - 1,
+                      launchZ: idx === player.stackedFinisherDups.length - 1 ? 430 : 0,
+                      juggleZ: 280,
+                      mult: player.cancelBonus,
+                      color: isPirate ? '#38bdf8' : '#f472b6',
+                      tag: isPirate ? 'PIRATE' : 'FLAME',
+                    },
+                  });
+                });
+              }
+
+              // MAX Hyper Magic Beam multi-tick laser barrage!
+              if (hb.move.multiBeamTicks && hb.move.multiBeamTicks > 1) {
+                for (let tick = 1; tick < hb.move.multiBeamTicks; tick++) {
+                  player.pendingExtraHits.push({
+                    delay: 0.095 * tick,
+                    dummy: d,
+                    damage: hb.move.damage,
+                    knockback: tick === hb.move.multiBeamTicks - 1 ? hb.move.knockback : 90,
+                    dir,
+                    opts: {
+                      heavy: tick === hb.move.multiBeamTicks - 1,
+                      launchZ: tick === hb.move.multiBeamTicks - 1 ? hb.move.launchZ : 0,
+                      mult: player.cancelBonus,
+                      color: tick === 1 ? '#38bdf8' : '#f0abfc',
+                    },
+                  });
+                }
+              }
             }
           }
         }
@@ -1272,6 +1770,14 @@
           player.hp = player.maxHp;
           addFloatText(player.x, player.y - 108, 'REVIVED!', '#4ade80');
           updateHudBars();
+        }
+        if (player.state === 'light5' && player.stackedDups.length > 0) {
+          // Shatter stacked duplicates into glowing crystals right after final blast!
+          spawnBurst(player.x + player.facing * 24, player.y - 64, '#38bdf8', 10, 160);
+          spawnBurst(player.x - player.facing * 24, player.y - 64, '#f472b6', 10, 160);
+          player.stackedDups = [];
+          player.stackedDupTimer = 0;
+          player.stackedFinisherDups = [];
         }
         player.state = 'idle';
         player.stateTime = 0;
@@ -1340,6 +1846,9 @@
 
     const targetCam = Math.max(0, Math.min(STAGE_WIDTH - VIEW_W, player.x - VIEW_W * 0.42));
     cameraX += (targetCam - cameraX) * Math.min(1, dt * 8.5);
+
+    // Update autonomous Multiverse Duplicates deployed by Doggins's Special!
+    updateSummons(dt);
 
     // Update the 4 party allies on screen (follow in formation or hold position)
     for (const ally of allies) {
@@ -1729,13 +2238,25 @@
   }
 
   function pickSpriteFrameKey() {
-    const heroId = currentHero().id;
+    const hero = currentHero();
+    const heroId = hero.id;
     const st = player.state;
     const p = player.stateDuration > 0 ? Math.min(0.999, player.stateTime / player.stateDuration) : 0;
 
+    if (st === 'charging') {
+      const chargeSeq = getHeroSeq(heroId, 'charge');
+      return chargeSeq[Math.min(chargeSeq.length - 1, player.chargeTier)];
+    }
     if (st === 'hurt') return pickFrameFromSeq(getHeroSeq(heroId, 'hurt'), p);
     if (st === 'ko') return pickFrameFromSeq(getHeroSeq(heroId, 'ko'), Math.min(0.999, p * 2.2));
     if (st === 'special') return pickFrameFromSeq(getHeroSeq(heroId, 'special'), p);
+
+    // Per-move custom animation sequence (e.g., Doggins light1..light5, beam_std/med/max)
+    const move = ATTACK_STATES.has(st) ? hero.moves[st] : null;
+    if (move?.seq && manifest?.[heroId]?._seqs?.[move.seq]) {
+      return pickFrameFromSeq(manifest[heroId]._seqs[move.seq], p);
+    }
+
     if (st === 'light1' || st === 'light2' || st === 'light3' || st === 'light4') {
       return pickFrameFromSeq(getHeroSeq(heroId, 'atk1'), p);
     }
@@ -1764,6 +2285,252 @@
     return idleSeq[Math.floor(worldTime * idleFps) % idleSeq.length];
   }
 
+  function getHoloSprite(heroId, frameKey, tintHex) {
+    const cacheKey = `${heroId}:${frameKey}:${tintHex}`;
+    if (holoSpriteCache[cacheKey]) return holoSpriteCache[cacheKey];
+    const srcImg = spriteImages[heroId]?.[frameKey];
+    if (!srcImg || !srcImg.complete || !srcImg.naturalWidth) return null;
+    const off = document.createElement('canvas');
+    off.width = srcImg.naturalWidth;
+    off.height = srcImg.naturalHeight;
+    const octx = off.getContext('2d');
+    octx.drawImage(srcImg, 0, 0);
+    octx.globalCompositeOperation = 'source-atop';
+    octx.fillStyle = tintHex;
+    octx.globalAlpha = 0.62;
+    octx.fillRect(0, 0, off.width, off.height);
+    octx.globalCompositeOperation = 'lighter';
+    octx.globalAlpha = 0.18;
+    octx.drawImage(srcImg, 0, 0);
+    holoSpriteCache[cacheKey] = off;
+    return off;
+  }
+
+  function drawDuplicateAccent(role, drawH, attacking) {
+    // Crisp anime role visual signature on top of holographic duplicate (in local sprite coords: origin = feet, facing right)
+    if (role === 'pirate') {
+      // Glowing cyan futuristic Pirate tricorn hat silhouette
+      ctx.save();
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.92)';
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 1.6;
+      const hy = -drawH + 14;
+      ctx.beginPath();
+      ctx.moveTo(-22, hy + 5);
+      ctx.quadraticCurveTo(-2, hy - 14, 24, hy + 4);
+      ctx.lineTo(14, hy + 9);
+      ctx.lineTo(-15, hy + 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Glowing energy rapier blade
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 10;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(16, -drawH * 0.48);
+      ctx.lineTo(attacking ? 68 : 48, attacking ? -drawH * 0.56 : -drawH * 0.68);
+      ctx.stroke();
+      ctx.restore();
+    } else if (role === 'flame') {
+      // Blazing magenta psychic flame aura around fists
+      ctx.save();
+      const fx = attacking ? 42 : 24;
+      const fy = -drawH * 0.56;
+      const g = ctx.createRadialGradient(fx, fy, 3, fx, fy, attacking ? 26 : 18);
+      g.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+      g.addColorStop(0.45, 'rgba(244, 114, 182, 0.85)');
+      g.addColorStop(1, 'rgba(217, 70, 239, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(fx, fy, attacking ? 26 : 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (role === 'arcane') {
+      // Floating orbiting violet arcane rune halo behind shoulders
+      ctx.save();
+      ctx.strokeStyle = 'rgba(216, 180, 254, 0.85)';
+      ctx.lineWidth = 2;
+      ctx.shadowColor = '#c084fc';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.ellipse(0, -drawH * 0.62, 28, 10, Math.sin(worldTime * 4) * 0.25, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawStackedComboDups() {
+    const hero = currentHero();
+    if (hero.id !== 'doggins' || player.stackedDups.length === 0) return;
+    // Skip redundant hover silhouette on light5 (which already shows the full squad in special_4!)
+    if (player.state === 'light5' && player.stateTime < player.stateDuration * 0.45) return;
+
+    const baseScale = HERO_DRAW_SCALE.doggins || 0.94;
+    const isFinisher = player.state === 'light5';
+
+    player.stackedDups.forEach((dup, idx) => {
+      // On light2/light3, Pirate is already drawn right inside the sprite frame; show Pirate hovering behind on light4 & idle chain grace!
+      if ((player.state === 'light2' || player.state === 'light3') && dup === 'pirate') return;
+      if (player.state === 'light4' && dup === 'flame') return;
+
+      const isPirate = dup === 'pirate';
+      const tint = isPirate ? '#22d3ee' : '#ec4899';
+      const frameKey = isFinisher ? 'light5_0' : 'idle_0';
+      const holo = getHoloSprite('doggins', frameKey, tint);
+      const meta = manifest?.doggins?.[frameKey];
+      if (!holo || !meta) return;
+
+      const bob = Math.sin(worldTime * 9 + idx * 2.1) * 5;
+      const ox = -player.facing * (44 + idx * 22);
+      const oy = (isPirate ? -12 : 10) + bob;
+      const drawW = meta.w * baseScale * 0.94;
+      const drawH = meta.h * baseScale * 0.94;
+      const anchorX = meta.anchorX * baseScale * 0.94;
+
+      ctx.save();
+      ctx.globalAlpha = 0.78;
+      ctx.shadowColor = isPirate ? '#38bdf8' : '#f472b6';
+      ctx.shadowBlur = 16;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.translate(Math.round(player.x + ox), Math.round(player.y - player.z + oy));
+      ctx.scale(player.facing, 1);
+      ctx.drawImage(holo, -anchorX, -drawH, drawW, drawH);
+      drawDuplicateAccent(dup, drawH, isFinisher);
+      ctx.restore();
+    });
+
+    // Sleek compact stack counter pill above Doggins
+    ctx.save();
+    const label = `STACKED ×${player.stackedDups.length}`;
+    ctx.font = '900 10.5px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    const tw = ctx.measureText(label).width + 14;
+    const lx = player.x;
+    const ly = player.y - player.z - 144;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+    ctx.strokeStyle = player.stackedDups.length >= 2 ? '#f472b6' : '#38bdf8';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(lx - tw / 2, ly - 11, tw, 16, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(label, lx, ly + 1);
+    ctx.restore();
+  }
+
+  function drawChargeGauge() {
+    if (player.state !== 'charging') return;
+    const pct = Math.min(1, player.chargeTime / 0.92);
+    const tier = player.chargeTier;
+    const barW = 76;
+    const barH = 8;
+    const bx = player.x - barW / 2;
+    const by = player.y - player.z - 148;
+    const col = tier >= 2 ? '#f0abfc' : tier === 1 ? '#38bdf8' : '#c084fc';
+
+    ctx.save();
+    // Pulsing charge aura ring around Doggins
+    const r = 34 + tier * 10 + Math.sin(worldTime * 24) * 4;
+    ctx.strokeStyle = col;
+    ctx.globalAlpha = 0.55 + tier * 0.15;
+    ctx.lineWidth = 2.5 + tier;
+    ctx.beginPath();
+    ctx.arc(player.x, player.y - player.z - 62, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(10, 15, 30, 0.88)';
+    ctx.beginPath();
+    ctx.roundRect(bx - 3, by - 3, barW + 6, barH + 6, 5);
+    ctx.fill();
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, barW * pct, barH, 3);
+    ctx.fill();
+
+    // Tier tick mark at Tier 2 threshold (45%)
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.fillRect(bx + barW * 0.45, by, 1.5, barH);
+
+    ctx.font = '900 10px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = col;
+    ctx.fillText(tier >= 2 ? 'MAX HYPER!' : tier === 1 ? 'MEGA BEAM' : 'CHARGING', player.x, by - 6);
+    ctx.restore();
+  }
+
+  function drawSummon(s) {
+    const seqName = s.state === 'attack' ? (s.role === 'arcane' ? 'beam_std' : 'light1') : s.state === 'walk' ? 'walk' : 'idle';
+    const seq = getHeroSeq('doggins', seqName);
+    let frameKey = seq[0];
+    if (s.state === 'attack') {
+      const p = s.stateDuration > 0 ? Math.min(0.999, s.stateTime / s.stateDuration) : 0;
+      frameKey = pickFrameFromSeq(seq, p);
+    } else if (s.state === 'walk') {
+      frameKey = seq[Math.floor((s.walkCycle / Math.PI) * 2.2) % seq.length];
+    } else {
+      frameKey = seq[Math.floor(worldTime * 4.5) % seq.length];
+    }
+
+    const holo = getHoloSprite('doggins', frameKey, s.tint);
+    const meta = manifest?.doggins?.[frameKey] || manifest?.doggins?.idle_0;
+    if (!holo || !meta) return;
+
+    const baseScale = (HERO_DRAW_SCALE.doggins || 0.94) * 0.94;
+    const drawW = meta.w * baseScale;
+    const drawH = meta.h * baseScale;
+    const anchorX = meta.anchorX * baseScale;
+    const bobY = s.state === 'walk' ? -Math.abs(Math.sin(s.walkCycle)) * 6 : Math.sin(worldTime * 7 + s.x) * 3;
+    const lifePct = Math.max(0, s.life / s.maxLife);
+    const fadeAlpha = s.life < 0.7 ? (0.45 + 0.45 * Math.abs(Math.sin(worldTime * 22))) : 0.86;
+
+    // Glowing holographic duration ring beneath feet
+    ctx.save();
+    ctx.fillStyle = 'rgba(5, 8, 18, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(s.x, s.y + 2, 28, 9.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = 2.4;
+    ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    ctx.ellipse(s.x, s.y + 2, 32, 11, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * lifePct);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.globalAlpha = fadeAlpha;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.shadowColor = s.color;
+    ctx.shadowBlur = 16;
+    ctx.translate(Math.round(s.x), Math.round(s.y + bobY));
+    ctx.scale(s.facing, 1);
+    ctx.drawImage(holo, -anchorX, -drawH, drawW, drawH);
+    drawDuplicateAccent(s.role, drawH, s.state === 'attack');
+    ctx.restore();
+
+    // Miniature duplicate role badge + timer
+    ctx.save();
+    ctx.font = 'bold 9.5px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    const tag = `${s.label} ${s.life.toFixed(1)}s`;
+    const tw = ctx.measureText(tag).width + 10;
+    const ly = s.y - drawH - 12;
+    ctx.fillStyle = 'rgba(11, 16, 32, 0.78)';
+    ctx.beginPath();
+    ctx.roundRect(s.x - tw / 2, ly - 10, tw, 13, 4);
+    ctx.fill();
+    ctx.fillStyle = s.color;
+    ctx.fillText(tag, s.x, ly);
+    ctx.restore();
+  }
+
   function drawPlayer() {
     const hero = currentHero();
     const frameKey = pickSpriteFrameKey();
@@ -1771,6 +2538,9 @@
     const img = spriteImages[hero.id]?.[frameKey] || spriteImages[hero.id]?.[fallbackKey];
     const meta = manifest?.[hero.id]?.[frameKey] || manifest?.[hero.id]?.[fallbackKey];
     if (!img || !meta) return;
+
+    // Render any stacked combo duplicates hovering behind Doggins first
+    drawStackedComboDups();
 
     const x = player.x;
     const y = player.y;
@@ -1801,19 +2571,23 @@
       const k = Math.sin((player.landSquash / 0.16) * Math.PI);
       scaleX = 1 + k * 0.14;
       scaleY = 1 - k * 0.12;
+    } else if (player.state === 'charging') {
+      const pulse = Math.sin(worldTime * (16 + player.chargeTier * 10));
+      scaleX = 1 + pulse * (0.02 + player.chargeTier * 0.015);
+      scaleY = 1 - pulse * (0.02 + player.chargeTier * 0.015);
     } else if (player.state === 'air2') {
       tilt = 0.28;
       scaleX = 1.06;
       scaleY = 0.94;
     } else if (player.state === 'light5' || player.state === 'heavy3') {
       const p = player.stateDuration > 0 ? player.stateTime / player.stateDuration : 0;
-      tilt = p > 0.18 ? -0.14 : 0.1;
-      scaleX = p > 0.18 && p < 0.58 ? 1.14 : 1;
-      scaleY = p > 0.18 && p < 0.58 ? 1.06 : 1;
+      tilt = hero.id === 'doggins' ? 0 : (p > 0.18 ? -0.14 : 0.1);
+      scaleX = p > 0.18 && p < 0.58 ? (hero.id === 'doggins' ? 1.05 : 1.14) : 1;
+      scaleY = p > 0.18 && p < 0.58 ? 1.04 : 1;
     } else if (player.state === 'light2' || player.state === 'light4') {
       const p = player.stateDuration > 0 ? player.stateTime / player.stateDuration : 0;
-      tilt = p > 0.18 ? 0.08 : -0.06;
-      scaleX = p > 0.18 && p < 0.5 ? 1.09 : 1;
+      tilt = hero.id === 'doggins' ? 0 : (p > 0.18 ? 0.08 : -0.06);
+      scaleX = p > 0.18 && p < 0.5 ? 1.06 : 1;
     } else if (player.z > 2 && !ATTACK_STATES.has(player.state)) {
       scaleX = 0.96;
       scaleY = 1.05;
@@ -1824,11 +2598,11 @@
     } else if (ATTACK_STATES.has(player.state)) {
       const p = player.stateDuration > 0 ? player.stateTime / player.stateDuration : 0;
       if (p < 0.22) {
-        scaleX = 0.95;
-        scaleY = 1.05;
+        scaleX = 0.96;
+        scaleY = 1.04;
       } else if (p < 0.55) {
-        scaleX = 1.09;
-        scaleY = 0.95;
+        scaleX = 1.06;
+        scaleY = 0.96;
       }
       if (hero.id === 'bodie' && player.state === 'special') {
         bobY = -10 - Math.sin(worldTime * 28) * 5;
@@ -1845,19 +2619,22 @@
     const anchorX = meta.anchorX * baseScale;
 
     ctx.save();
-    ctx.imageSmoothingEnabled = hero.id === 'spree' || hero.id === 'tj';
+    ctx.imageSmoothingEnabled = hero.id === 'spree' || hero.id === 'doggins' || hero.id === 'tj';
     ctx.imageSmoothingQuality = 'high';
     ctx.translate(Math.round(x), Math.round(y - z + bobY));
     ctx.rotate(tilt * player.facing);
     ctx.scale(player.facing * scaleX, scaleY);
 
-    if (player.swapFlash > 0 || player.state === 'special' || player.cancelBonus > 1) {
-      ctx.shadowColor = player.cancelBonus > 1.2 ? '#f0abfc' : hero.accent;
-      ctx.shadowBlur = player.state === 'special' ? 20 : 16;
+    if (player.swapFlash > 0 || player.state === 'special' || player.state === 'charging' || player.cancelBonus > 1) {
+      ctx.shadowColor = player.state === 'charging' ? (player.chargeTier >= 2 ? '#f0abfc' : '#38bdf8') : player.cancelBonus > 1.2 ? '#f0abfc' : hero.accent;
+      ctx.shadowBlur = player.state === 'special' || player.chargeTier >= 2 ? 22 : 16;
     }
 
     ctx.drawImage(img, -anchorX, -drawH, drawW, drawH);
     ctx.restore();
+
+    // Render live beam charge gauge if charging
+    drawChargeGauge();
 
     if (showHitboxes) {
       ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)';
@@ -1955,6 +2732,95 @@
           ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
           ctx.stroke();
         }
+      } else if (ef.kind === 'magic_beam') {
+        const f = ef.facing;
+        const grow = Math.min(1, t * 5.2);
+        const w = ef.width * grow;
+        const pulse = 1 + Math.sin(worldTime * 48) * 0.12;
+        const h = ef.height * (1 - t * 0.35) * pulse;
+        const x0 = f === 1 ? ef.x : ef.x - w;
+
+        // Outer neon aura
+        ctx.globalAlpha = Math.min(1, alpha * 1.35);
+        ctx.shadowColor = ef.color;
+        ctx.shadowBlur = 18 + ef.tier * 8;
+        const outerGrad = ctx.createLinearGradient(0, ef.y - h / 2, 0, ef.y + h / 2);
+        outerGrad.addColorStop(0, 'rgba(168, 85, 247, 0)');
+        outerGrad.addColorStop(0.25, ef.tier >= 3 ? '#d946ef' : '#a855f7');
+        outerGrad.addColorStop(0.5, '#ffffff');
+        outerGrad.addColorStop(0.75, ef.tier >= 3 ? '#38bdf8' : '#a855f7');
+        outerGrad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+        ctx.fillStyle = outerGrad;
+        ctx.beginPath();
+        ctx.roundRect(x0, ef.y - h / 2, w, h, h / 2);
+        ctx.fill();
+
+        // Blazing white inner beam core
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(x0, ef.y - h * 0.22, w, h * 0.44, h * 0.22);
+        ctx.fill();
+
+        // Anime shockwave muzzle ring at Doggins's hands
+        ctx.strokeStyle = '#f5d0fe';
+        ctx.lineWidth = 3 + ef.tier;
+        ctx.beginPath();
+        ctx.ellipse(ef.x + f * 10, ef.y, 10 + ef.tier * 4, h * 0.72, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Crackling lightning arcs along Tier 2 & 3 beams
+        if (ef.tier >= 2) {
+          ctx.strokeStyle = '#e0f2fe';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          const segs = 10;
+          for (let s = 0; s <= segs; s++) {
+            const lx = ef.x + f * ((w * s) / segs);
+            const ly = ef.y + (s === 0 || s === segs ? 0 : (Math.sin(worldTime * 40 + s * 2.7) * h * 0.55));
+            if (s === 0) ctx.moveTo(lx, ly);
+            else ctx.lineTo(lx, ly);
+          }
+          ctx.stroke();
+        }
+      } else if (ef.kind === 'pirate_wave') {
+        const f = ef.facing;
+        const travel = ef.len * t;
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = ef.color;
+        ctx.shadowColor = '#22d3ee';
+        ctx.shadowBlur = 12;
+        ctx.lineWidth = 6 * (1 - t * 0.5);
+        ctx.beginPath();
+        const cx = ef.x + f * travel;
+        const start = f === 1 ? -1.05 : Math.PI - 1.05;
+        ctx.arc(cx, ef.y, 34 + t * 22, start, start + 2.1);
+        ctx.stroke();
+      } else if (ef.kind === 'flame_pillar') {
+        const r = ef.r * (0.4 + t * 0.85);
+        ctx.globalAlpha = alpha;
+        const g = ctx.createRadialGradient(ef.x, ef.y, r * 0.15, ef.x, ef.y, r);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.4, '#f472b6');
+        g.addColorStop(0.75, '#d946ef');
+        g.addColorStop(1, 'rgba(217, 70, 239, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(ef.x, ef.y, r, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (ef.kind === 'rift_portal') {
+        const pulse = Math.sin(t * Math.PI);
+        const rx = 20 * pulse;
+        const ry = 54 * pulse;
+        ctx.globalAlpha = Math.min(1, pulse * 1.4);
+        ctx.fillStyle = 'rgba(20, 8, 42, 0.88)';
+        ctx.strokeStyle = ef.color;
+        ctx.lineWidth = 4;
+        ctx.shadowColor = ef.color;
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        ctx.ellipse(ef.x, ef.y, Math.max(2, rx), Math.max(6, ry), 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
       } else if (ef.kind === 'blackhole') {
         const pulse = Math.sin(t * Math.PI);
         const r = 24 + ef.maxR * pulse;
@@ -2106,7 +2972,7 @@
     ctx.fill();
 
     ctx.save();
-    ctx.imageSmoothingEnabled = hero.id === 'spree' || hero.id === 'tj';
+    ctx.imageSmoothingEnabled = hero.id === 'spree' || hero.id === 'doggins' || hero.id === 'tj';
     ctx.imageSmoothingQuality = 'high';
     ctx.translate(Math.round(x), Math.round(y + bobY));
     ctx.scale(ally.facing, 1);
@@ -2148,6 +3014,7 @@
     const drawables = [
       { y: player.y, draw: drawPlayer },
       ...allies.map((a) => ({ y: a.y, draw: () => drawAlly(a) })),
+      ...summons.map((s) => ({ y: s.y, draw: () => drawSummon(s) })),
       ...dummies.map((d) => ({ y: d.y, draw: () => drawDummy(d) })),
     ];
     drawables.sort((a, b) => a.y - b.y);
@@ -2179,6 +3046,11 @@
       ctx.fillStyle = HEROES[a.heroIdx].accent;
       ctx.globalAlpha = 0.65;
       ctx.fillRect(mx + (a.x / STAGE_WIDTH) * mapW - 2, my + 1, 4, mapH - 2);
+    }
+    for (const s of summons) {
+      ctx.fillStyle = s.color;
+      ctx.globalAlpha = 0.92;
+      ctx.fillRect(mx + (s.x / STAGE_WIDTH) * mapW - 2, my, 4, mapH);
     }
     ctx.globalAlpha = 1;
     ctx.fillStyle = currentHero().accent;
@@ -2226,7 +3098,7 @@
 
     if (e.code === 'Space') triggerJump();
     else if (e.code === 'KeyJ' || e.code === 'KeyZ') triggerAction('attack1');
-    else if (e.code === 'KeyK' || e.code === 'KeyX') triggerAction('attack2');
+    else if (e.code === 'KeyK' || e.code === 'KeyX') startHeavyHold();
     else if (e.code === 'KeyL' || e.code === 'KeyC' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') triggerAction('special');
     else if (e.code === 'KeyH') triggerAction('hurt');
     else if (e.code === 'KeyO') triggerAction('ko');
@@ -2240,6 +3112,13 @@
 
   window.addEventListener('keyup', (e) => {
     keys[e.code] = false;
+    if (e.code === 'KeyK' || e.code === 'KeyX') {
+      releaseHeavyHold();
+    }
+  });
+
+  window.addEventListener('blur', () => {
+    releaseHeavyHold();
   });
 
   function togglePartyFollow() {
@@ -2276,12 +3155,27 @@
   btnRoster.addEventListener('click', returnToRoster);
 
   diamondPad.querySelectorAll('.diamond-btn').forEach((btn) => {
+    const act = btn.getAttribute('data-action');
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      const act = btn.getAttribute('data-action');
-      triggerAction(act);
+      if (act === 'attack2') {
+        if (btn.setPointerCapture) {
+          try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+        startHeavyHold();
+      } else {
+        triggerAction(act);
+      }
     });
+    if (act === 'attack2') {
+      const endHeavy = (e) => {
+        e.preventDefault();
+        releaseHeavyHold();
+      };
+      btn.addEventListener('pointerup', endHeavy);
+      btn.addEventListener('pointercancel', endHeavy);
+    }
   });
 
   // Boot
