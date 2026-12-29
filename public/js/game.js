@@ -98,6 +98,47 @@
   configureHiDpiCanvas();
   window.addEventListener('resize', configureHiDpiCanvas);
 
+  // ===== FORCED LANDSCAPE =====
+  // Must match the CSS rule in styles.css that rotates #app 90deg on portrait touch devices.
+  const FORCED_LANDSCAPE_MQ = window.matchMedia
+    ? window.matchMedia('(orientation: portrait) and (pointer: coarse) and (max-width: 960px)')
+    : null;
+  function isForcedLandscape() {
+    return !!(FORCED_LANDSCAPE_MQ && FORCED_LANDSCAPE_MQ.matches);
+  }
+  // Converts a pointer event into un-rotated stage-local coordinates.
+  function stagePointFromEvent(e) {
+    const rect = stageViewport.getBoundingClientRect();
+    if (isForcedLandscape()) {
+      // #app is rotated +90deg: stage x runs down the screen, stage y runs right-to-left.
+      return { x: e.clientY - rect.top, y: rect.right - e.clientX };
+    }
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+  // Real orientation lock where the browser allows it (Android Chrome etc. — requires fullscreen
+  // and a user gesture). iOS Safari has no lock API, so the CSS rotation fallback handles it.
+  function requestLandscape() {
+    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    if (!coarse) return;
+    const lock = () => {
+      try {
+        if (screen.orientation && typeof screen.orientation.lock === 'function') {
+          const p = screen.orientation.lock('landscape');
+          if (p && p.catch) p.catch(() => {});
+        }
+      } catch (_) {}
+    };
+    try {
+      const el = document.documentElement;
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (!document.fullscreenElement && !document.webkitFullscreenElement && req) {
+        const p = req.call(el, { navigationUI: 'hide' });
+        if (p && p.then) { p.then(lock, lock); return; }
+      }
+    } catch (_) {}
+    lock();
+  }
+
   // Sprite Store
   let manifest = null;
   const spriteImages = {};
@@ -661,6 +702,7 @@
   }
 
   function startGame(idx) {
+    requestLandscape();
     audio.confirm();
     selectedIdx = idx;
     player.heroIdx = idx;
@@ -771,9 +813,7 @@
   }
 
   function updateJoystickFromEvent(e) {
-    const rect = stageViewport.getBoundingClientRect();
-    const px = e.clientX - rect.left;
-    const py = e.clientY - rect.top;
+    const { x: px, y: py } = stagePointFromEvent(e);
     let dx = px - joystick.originX;
     let dy = py - joystick.originY;
     const dist = Math.hypot(dx, dy);
@@ -791,11 +831,11 @@
     if (e.target.closest('.diamond-pad')) return;
     if (joystick.active) return;
 
-    const rect = stageViewport.getBoundingClientRect();
+    const pt = stagePointFromEvent(e);
     joystick.active = true;
     joystick.pointerId = e.pointerId;
-    joystick.originX = e.clientX - rect.left;
-    joystick.originY = e.clientY - rect.top;
+    joystick.originX = pt.x;
+    joystick.originY = pt.y;
     joystick.dx = 0;
     joystick.dy = 0;
 
@@ -5171,7 +5211,7 @@
     drawParticlesAndTexts();
     ctx.restore();
 
-    const isMobileLandscape = window.innerHeight <= 540 && window.innerWidth > window.innerHeight;
+    const isMobileLandscape = isForcedLandscape() || (window.innerHeight <= 540 && window.innerWidth > window.innerHeight);
     const mapW = 192;
     const mapH = 7.5;
     const mx = VIEW_W - mapW - 16;

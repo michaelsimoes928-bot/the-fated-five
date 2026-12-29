@@ -894,7 +894,7 @@ html, body {
 }
 
 /* ===== MOBILE PORTRAIT & COMPACT TABLET ===== */
-@media (max-width: 960px) and (orientation: portrait) {
+@media (max-width: 960px) and (orientation: portrait) and (pointer: fine), (max-width: 960px) and (orientation: portrait) and (pointer: none) {
   .roster-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -924,7 +924,7 @@ html, body {
 }
 
 /* ===== MOBILE LANDSCAPE (HORIZONTAL PHONE) FULL-BLEED ARCADE LAYOUT ===== */
-@media (max-height: 540px) and (orientation: landscape), (max-width: 960px) and (orientation: landscape) {
+@media (max-height: 540px) and (orientation: landscape), (max-width: 960px) and (orientation: landscape), (orientation: portrait) and (pointer: coarse) and (max-width: 960px) {
   /* Full-bleed edge-to-edge gameplay stage with floating translucent HUD */
   #game-screen {
     position: fixed;
@@ -1265,7 +1265,7 @@ html, body {
 }
 
 /* Extra-narrow landscape phones (e.g. 667x375): tighten switcher slightly more */
-@media (max-width: 740px) and (orientation: landscape) {
+@media (max-width: 740px) and (orientation: landscape), (orientation: portrait) and (pointer: coarse) and (max-height: 740px) {
   .player-bars {
     min-width: 104px;
   }
@@ -1487,7 +1487,7 @@ html, body {
   border-radius: 10px;
 }
 
-@media (max-height: 540px) and (orientation: landscape), (max-width: 960px) and (orientation: landscape) {
+@media (max-height: 540px) and (orientation: landscape), (max-width: 960px) and (orientation: landscape), (orientation: portrait) and (pointer: coarse) and (max-width: 960px) {
   .boss-hud {
     left: max(12px, env(safe-area-inset-left));
     bottom: max(10px, env(safe-area-inset-bottom));
@@ -1512,5 +1512,30 @@ html, body {
   }
   .victory-stats {
     margin: 10px 0;
+  }
+}
+
+/* ===== FORCED LANDSCAPE: phones/tablets held in portrait render the game rotated 90deg =====
+   Content top faces the phone's right edge, so turning the phone left (counter-clockwise)
+   reads it naturally. Once the device is physically landscape this rule switches off. */
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 960px) {
+  html, body {
+    position: fixed;
+    inset: 0;
+  }
+  #app {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vh;
+    width: 100dvh;
+    height: 100vw;
+    height: 100dvw;
+    transform-origin: top left;
+    transform: rotate(90deg) translateY(-100%);
+  }
+  .boss-hud {
+    width: min(310px, 44vh);
+    width: min(310px, 44dvh);
   }
 }

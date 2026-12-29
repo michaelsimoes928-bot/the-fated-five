@@ -905,7 +905,7 @@ html, body {
 }
 
 /* ===== MOBILE PORTRAIT & COMPACT TABLET ===== */
-@media (max-width: 960px) and (orientation: portrait) {
+@media (max-width: 960px) and (orientation: portrait) and (pointer: fine), (max-width: 960px) and (orientation: portrait) and (pointer: none) {
   .roster-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -935,7 +935,7 @@ html, body {
 }
 
 /* ===== MOBILE LANDSCAPE (HORIZONTAL PHONE) FULL-BLEED ARCADE LAYOUT ===== */
-@media (max-height: 540px) and (orientation: landscape), (max-width: 960px) and (orientation: landscape) {
+@media (max-height: 540px) and (orientation: landscape), (max-width: 960px) and (orientation: landscape), (orientation: portrait) and (pointer: coarse) and (max-width: 960px) {
   /* Full-bleed edge-to-edge gameplay stage with floating translucent HUD */
   #game-screen {
     position: fixed;
@@ -1276,7 +1276,7 @@ html, body {
 }
 
 /* Extra-narrow landscape phones (e.g. 667x375): tighten switcher slightly more */
-@media (max-width: 740px) and (orientation: landscape) {
+@media (max-width: 740px) and (orientation: landscape), (orientation: portrait) and (pointer: coarse) and (max-height: 740px) {
   .player-bars {
     min-width: 104px;
   }
@@ -1498,7 +1498,7 @@ html, body {
   border-radius: 10px;
 }
 
-@media (max-height: 540px) and (orientation: landscape), (max-width: 960px) and (orientation: landscape) {
+@media (max-height: 540px) and (orientation: landscape), (max-width: 960px) and (orientation: landscape), (orientation: portrait) and (pointer: coarse) and (max-width: 960px) {
   .boss-hud {
     left: max(12px, env(safe-area-inset-left));
     bottom: max(10px, env(safe-area-inset-bottom));
@@ -1523,6 +1523,31 @@ html, body {
   }
   .victory-stats {
     margin: 10px 0;
+  }
+}
+
+/* ===== FORCED LANDSCAPE: phones/tablets held in portrait render the game rotated 90deg =====
+   Content top faces the phone's right edge, so turning the phone left (counter-clockwise)
+   reads it naturally. Once the device is physically landscape this rule switches off. */
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 960px) {
+  html, body {
+    position: fixed;
+    inset: 0;
+  }
+  #app {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vh;
+    width: 100dvh;
+    height: 100vw;
+    height: 100dvw;
+    transform-origin: top left;
+    transform: rotate(90deg) translateY(-100%);
+  }
+  .boss-hud {
+    width: min(310px, 44vh);
+    width: min(310px, 44dvh);
   }
 }
 
@@ -2314,6 +2339,47 @@ window.FATED_HEROES = [
   configureHiDpiCanvas();
   window.addEventListener('resize', configureHiDpiCanvas);
 
+  // ===== FORCED LANDSCAPE =====
+  // Must match the CSS rule in styles.css that rotates #app 90deg on portrait touch devices.
+  const FORCED_LANDSCAPE_MQ = window.matchMedia
+    ? window.matchMedia('(orientation: portrait) and (pointer: coarse) and (max-width: 960px)')
+    : null;
+  function isForcedLandscape() {
+    return !!(FORCED_LANDSCAPE_MQ && FORCED_LANDSCAPE_MQ.matches);
+  }
+  // Converts a pointer event into un-rotated stage-local coordinates.
+  function stagePointFromEvent(e) {
+    const rect = stageViewport.getBoundingClientRect();
+    if (isForcedLandscape()) {
+      // #app is rotated +90deg: stage x runs down the screen, stage y runs right-to-left.
+      return { x: e.clientY - rect.top, y: rect.right - e.clientX };
+    }
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+  // Real orientation lock where the browser allows it (Android Chrome etc. — requires fullscreen
+  // and a user gesture). iOS Safari has no lock API, so the CSS rotation fallback handles it.
+  function requestLandscape() {
+    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    if (!coarse) return;
+    const lock = () => {
+      try {
+        if (screen.orientation && typeof screen.orientation.lock === 'function') {
+          const p = screen.orientation.lock('landscape');
+          if (p && p.catch) p.catch(() => {});
+        }
+      } catch (_) {}
+    };
+    try {
+      const el = document.documentElement;
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (!document.fullscreenElement && !document.webkitFullscreenElement && req) {
+        const p = req.call(el, { navigationUI: 'hide' });
+        if (p && p.then) { p.then(lock, lock); return; }
+      }
+    } catch (_) {}
+    lock();
+  }
+
   // Sprite Store
   let manifest = null;
   const spriteImages = {};
@@ -2877,6 +2943,7 @@ window.FATED_HEROES = [
   }
 
   function startGame(idx) {
+    requestLandscape();
     audio.confirm();
     selectedIdx = idx;
     player.heroIdx = idx;
@@ -2987,9 +3054,7 @@ window.FATED_HEROES = [
   }
 
   function updateJoystickFromEvent(e) {
-    const rect = stageViewport.getBoundingClientRect();
-    const px = e.clientX - rect.left;
-    const py = e.clientY - rect.top;
+    const { x: px, y: py } = stagePointFromEvent(e);
     let dx = px - joystick.originX;
     let dy = py - joystick.originY;
     const dist = Math.hypot(dx, dy);
@@ -3007,11 +3072,11 @@ window.FATED_HEROES = [
     if (e.target.closest('.diamond-pad')) return;
     if (joystick.active) return;
 
-    const rect = stageViewport.getBoundingClientRect();
+    const pt = stagePointFromEvent(e);
     joystick.active = true;
     joystick.pointerId = e.pointerId;
-    joystick.originX = e.clientX - rect.left;
-    joystick.originY = e.clientY - rect.top;
+    joystick.originX = pt.x;
+    joystick.originY = pt.y;
     joystick.dx = 0;
     joystick.dy = 0;
 
@@ -7387,7 +7452,7 @@ window.FATED_HEROES = [
     drawParticlesAndTexts();
     ctx.restore();
 
-    const isMobileLandscape = window.innerHeight <= 540 && window.innerWidth > window.innerHeight;
+    const isMobileLandscape = isForcedLandscape() || (window.innerHeight <= 540 && window.innerWidth > window.innerHeight);
     const mapW = 192;
     const mapH = 7.5;
     const mx = VIEW_W - mapW - 16;
