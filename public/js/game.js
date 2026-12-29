@@ -1704,6 +1704,35 @@
         effects.push({ kind: 'ring', x: player.x + f * 60, y: baseY + 2, r: 5, maxR: 28, color: '#fde047', life: 0.16, maxLife: 0.16 });
         spawnDust(player.x + f * 64, baseY, 5);
         break;
+      case 'rifle_blast_vfx':
+        effects.push({ kind: 'starburst', x: player.x + f * 74, y: baseY, r: 12, maxR: 68, color: '#fb923c', life: 0.28, maxLife: 0.28 });
+        effects.push({ kind: 'ring', x: player.x + f * 72, y: baseY, r: 10, maxR: 58, color: '#fef08a', life: 0.24, maxLife: 0.24 });
+        spawnBurst(player.x + f * 76, baseY, '#fb923c', 16, 220);
+        spawnDust(player.x - f * 16, player.y, 8);
+        shake(0.18, 6.2);
+        break;
+      case 'sniper_flash':
+        effects.push({ kind: 'ring', x: player.x + f * 78, y: baseY + 4, r: 6, maxR: 46, color: '#38bdf8', life: 0.22, maxLife: 0.22 });
+        spawnBurst(player.x + f * 82, baseY + 4, '#e0f2fe', 10, 210);
+        shake(0.11, 3.8);
+        break;
+      case 'sniper_max_vfx':
+        effects.push({ kind: 'starburst', x: player.x + f * 84, y: baseY + 2, r: 14, maxR: 84, color: '#fef08a', life: 0.34, maxLife: 0.34 });
+        effects.push({ kind: 'ring', x: player.x + f * 82, y: baseY + 2, r: 10, maxR: 72, color: '#38bdf8', life: 0.3, maxLife: 0.3 });
+        spawnBurst(player.x + f * 84, baseY + 2, '#38bdf8', 16, 260);
+        spawnBurst(player.x + f * 84, baseY + 2, '#fde047', 16, 240);
+        shake(0.24, 7.6);
+        break;
+      case 'erratta_cone_vfx':
+        effects.push({ kind: 'starburst', x: player.x + f * 74, y: baseY, r: 18, maxR: 96, color: '#fef08a', life: 0.36, maxLife: 0.36 });
+        effects.push({ kind: 'ring', x: player.x + f * 70, y: baseY, r: 14, maxR: 82, color: '#f97316', life: 0.34, maxLife: 0.34 });
+        effects.push({ kind: 'ring', x: player.x + f * 70, y: baseY, r: 10, maxR: 68, color: '#38bdf8', life: 0.28, maxLife: 0.28 });
+        spawnBurst(player.x + f * 74, baseY, '#f97316', 12, 230);
+        spawnBurst(player.x + f * 74, baseY, '#38bdf8', 12, 230);
+        spawnBurst(player.x + f * 74, baseY, '#4ade80', 10, 220);
+        spawnBurst(player.x + f * 74, baseY, '#fde047', 10, 240);
+        shake(0.28, 8.2);
+        break;
       case 'golden_aura':
         effects.push({ kind: 'ring', x: player.x, y: baseY + 10, r: 14, maxR: 92, color: '#facc15', life: 0.45, maxLife: 0.45 });
         spawnBurst(player.x, baseY, '#fde047', 18, 220);
@@ -1715,16 +1744,16 @@
   function fireProjectile(hero, move) {
     const p = move.projectile;
     const f = player.facing;
-    const spreads = p.twin ? [-0.14, 0.14] : [0];
+    const spreads = p.twin ? [-0.08, 0.08] : [0];
     spreads.forEach((ang, idx) => {
       projectiles.push({
         kind: p.kind,
         ownerId: hero.id,
         x: player.x + f * (56 + idx * 10),
         y: player.y + ang * 26,
-        z: player.z + (hero.id === 'tj' ? 58 : 52),
+        z: player.z + (hero.id === 'tj' ? 58 : hero.id === 'remy' ? 46 : 52),
         vx: f * Math.cos(ang) * p.speed,
-        vy: p.vy ? p.vy * 0.45 : Math.sin(ang) * p.speed * 0.35,
+        vy: p.vy ? p.vy * 0.45 : Math.sin(ang) * p.speed * 0.28,
         vz: p.vy ? -p.vy * 0.55 : 0,
         traveled: 0,
         range: p.range,
@@ -1733,6 +1762,9 @@
         color: p.color,
         snare: p.snare || 0,
         pierce: !!p.pierce,
+        heavy: !!p.heavy,
+        finisher: !!p.finisher,
+        launchZ: p.launchZ || 0,
         facing: f,
         hitSet: new Set(),
         spin: 0,
@@ -1742,7 +1774,43 @@
 
   function fireBarrage(hero, move) {
     const f = player.facing;
-    if (move.barrage === 'chrono_spears') {
+    if (move.barrage === 'erratta_cone') {
+      // Remy's Erratta Cannon: wide chaotic cone of 9 varied elemental projectiles (Fire, Ice, Lightning, Acid, Arcane)!
+      const coneDefs = [
+        { ang: -0.40, kind: 'elem_fire', color: '#f97316', speed: 820, damage: 17, radius: 22 },
+        { ang: -0.30, kind: 'elem_ice', color: '#38bdf8', speed: 920, damage: 16, radius: 20 },
+        { ang: -0.20, kind: 'elem_lightning', color: '#fde047', speed: 1040, damage: 18, radius: 20 },
+        { ang: -0.10, kind: 'elem_acid', color: '#4ade80', speed: 780, damage: 17, radius: 22 },
+        { ang: 0.00, kind: 'elem_fire', color: '#ef4444', speed: 880, damage: 22, radius: 26, heavy: true, launchZ: 280 },
+        { ang: 0.10, kind: 'elem_arcane', color: '#c084fc', speed: 950, damage: 18, radius: 22 },
+        { ang: 0.20, kind: 'elem_ice', color: '#7dd3fc', speed: 900, damage: 16, radius: 20 },
+        { ang: 0.30, kind: 'elem_lightning', color: '#facc15', speed: 1020, damage: 18, radius: 20 },
+        { ang: 0.40, kind: 'elem_acid', color: '#22c55e', speed: 760, damage: 17, radius: 22 },
+      ];
+      coneDefs.forEach((c, i) => {
+        projectiles.push({
+          kind: c.kind,
+          ownerId: hero.id,
+          x: player.x + f * (62 + (i % 3) * 10),
+          y: player.y + c.ang * 32,
+          z: player.z + 46 + ((i % 3) - 1) * 8,
+          vx: f * Math.cos(c.ang) * c.speed,
+          vy: Math.sin(c.ang) * (c.speed * 0.46),
+          vz: 0,
+          traveled: 0,
+          range: 590,
+          damage: Math.round(c.damage * player.cancelBonus),
+          radius: c.radius,
+          color: c.color,
+          pierce: c.kind === 'elem_lightning' || c.kind === 'elem_ice',
+          heavy: !!c.heavy,
+          launchZ: c.launchZ || 0,
+          facing: f,
+          hitSet: new Set(),
+          spin: i * 0.7,
+        });
+      });
+    } else if (move.barrage === 'chrono_spears') {
       const angles = [-0.36, -0.14, 0, 0.14, 0.36, Math.PI - 0.18, Math.PI + 0.18];
       angles.forEach((ang) => {
         const dir = f === 1 ? ang : Math.PI - ang;
@@ -2686,13 +2754,19 @@
         if (d.respawnTimer > 0 || p.hitSet.has(d.id)) continue;
         if (Math.abs(d.x - p.x) < p.radius + 26 && Math.abs(d.y - p.y) < 46) {
           p.hitSet.add(d.id);
-          applyHitToDummy(d, p.damage, p.snare ? 35 : 195, p.facing, {
+          applyHitToDummy(d, p.damage, p.snare ? 35 : p.finisher ? 290 : p.heavy ? 220 : 145, p.facing, {
             color: p.color,
             snare: p.snare || 0,
             heroId: p.ownerId || null,
-            heavy: p.kind === 'bolo_heavy',
+            heavy: !!p.heavy || p.kind === 'bolo_heavy',
+            finisher: !!p.finisher,
+            launchZ: p.launchZ || 0,
           });
-          if (!p.pierce && (p.kind === 'bullet' || p.kind === 'bolo')) {
+          if (p.kind.startsWith('elem_')) {
+            effects.push({ kind: 'ring', x: d.x, y: d.y - d.z - 52, r: 8, maxR: 46, color: p.color, life: 0.24, maxLife: 0.24 });
+            spawnBurst(d.x, d.y - d.z - 52, p.color, 9, 175);
+          }
+          if (!p.pierce && (p.kind === 'bullet' || p.kind === 'bolo' || p.kind.startsWith('elem_'))) {
             consumed = true;
             break;
           }
@@ -3629,7 +3703,7 @@
     const anchorX = meta.anchorX * baseScale;
 
     ctx.save();
-    ctx.imageSmoothingEnabled = hero.id === 'spree' || hero.id === 'doggins' || hero.id === 'tj' || hero.id === 'bodie';
+    ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.translate(Math.round(x), Math.round(y - z + bobY));
     ctx.rotate(tilt * player.facing);
@@ -3811,6 +3885,133 @@
           ctx.ellipse(0, 0, rad * 0.88, rad * 0.44, Math.sin(p.spin * 0.35) * 0.6, 0, Math.PI * 1.65);
           ctx.stroke();
         }
+      } else if (p.kind === 'rifle_blast') {
+        const tail = 82;
+        const g = ctx.createLinearGradient(p.x - p.facing * tail, py, p.x + p.facing * 26, py);
+        g.addColorStop(0, 'rgba(249, 115, 22, 0)');
+        g.addColorStop(0.55, '#fb923c');
+        g.addColorStop(0.85, '#fef08a');
+        g.addColorStop(1, '#ffffff');
+        ctx.shadowColor = '#f97316';
+        ctx.shadowBlur = 16;
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.roundRect(p.facing === 1 ? p.x - tail : p.x - 26, py - 9, tail + 26, 18, 9);
+        ctx.fill();
+        ctx.strokeStyle = '#fef9c3';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(p.x - p.facing * 12, py, 6, 16, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (p.kind === 'sniper_round' || p.kind === 'sniper_max') {
+        const isMax = p.kind === 'sniper_max';
+        const tail = isMax ? 220 : 150;
+        const thick = isMax ? 14 : 8.5;
+        const g = ctx.createLinearGradient(p.x - p.facing * tail, py, p.x + p.facing * 32, py);
+        g.addColorStop(0, 'rgba(56, 189, 248, 0)');
+        g.addColorStop(0.4, isMax ? '#fde047' : p.color);
+        g.addColorStop(0.82, '#e0f2fe');
+        g.addColorStop(1, '#ffffff');
+        ctx.shadowColor = isMax ? '#fde047' : p.color;
+        ctx.shadowBlur = isMax ? 22 : 14;
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.roundRect(p.facing === 1 ? p.x - tail : p.x - 32, py - thick / 2, tail + 32, thick, thick / 2);
+        ctx.fill();
+        // Supersonic white core + Mach shockwave rings!
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(p.facing === 1 ? p.x - tail * 0.72 : p.x - 26, py - thick * 0.22, tail * 0.72 + 26, thick * 0.44, thick * 0.22);
+        ctx.fill();
+        ctx.strokeStyle = isMax ? '#fef08a' : '#bae6fd';
+        ctx.lineWidth = isMax ? 3 : 2;
+        for (let k = 0; k < (isMax ? 2 : 1); k++) {
+          ctx.beginPath();
+          ctx.ellipse(p.x - p.facing * (18 + k * 34), py, 5 + k * 2, isMax ? 22 - k * 4 : 14, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      } else if (p.kind === 'elem_fire') {
+        // Blazing Erratta Cannon Fireball!
+        ctx.translate(p.x, py);
+        ctx.rotate(Math.atan2(p.vy, p.vx));
+        ctx.shadowColor = '#f97316';
+        ctx.shadowBlur = 16;
+        const g = ctx.createRadialGradient(4, 0, 2, -4, 0, p.radius * 0.9);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.35, '#fde047');
+        g.addColorStop(0.7, '#f97316');
+        g.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(-4, 0, p.radius * 1.15, p.radius * 0.72, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.kind === 'elem_ice') {
+        // Razor Crystalline Erratta Frost Shard!
+        ctx.translate(p.x, py);
+        ctx.rotate(Math.atan2(p.vy, p.vx));
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = '#e0f2fe';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(22, 0);
+        ctx.lineTo(2, -9);
+        ctx.lineTo(-18, 0);
+        ctx.lineTo(2, 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (p.kind === 'elem_lightning') {
+        // Crackling Zig-Zag Golden Lightning Bolt!
+        ctx.translate(p.x, py);
+        ctx.rotate(Math.atan2(p.vy, p.vx));
+        ctx.shadowColor = '#fde047';
+        ctx.shadowBlur = 16;
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-26, -3);
+        ctx.lineTo(-10, 6);
+        ctx.lineTo(4, -7);
+        ctx.lineTo(22, 2);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      } else if (p.kind === 'elem_acid') {
+        // Bubbling Emerald Toxic Acid Orb!
+        ctx.translate(p.x, py);
+        ctx.shadowColor = '#22c55e';
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = '#4ade80';
+        ctx.beginPath();
+        ctx.arc(0, 0, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#dcfce7';
+        ctx.beginPath();
+        ctx.arc(3, -3, 4.2, 0, Math.PI * 2);
+        ctx.arc(-8, 5, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.kind === 'elem_arcane') {
+        // Spinning Radiant Arcane Star Shard!
+        ctx.translate(p.x, py);
+        ctx.rotate(p.spin * 0.45);
+        ctx.shadowColor = '#c084fc';
+        ctx.shadowBlur = 16;
+        ctx.fillStyle = '#f3e8ff';
+        ctx.strokeStyle = '#c084fc';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const r = k % 2 === 0 ? 15 : 6;
+          const a = (k / 8) * Math.PI * 2;
+          if (k === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
       } else {
         ctx.fillStyle = '#fef08a';
         ctx.shadowColor = '#f59e0b';
@@ -4128,7 +4329,7 @@
     ctx.fill();
 
     ctx.save();
-    ctx.imageSmoothingEnabled = hero.id === 'spree' || hero.id === 'doggins' || hero.id === 'tj' || hero.id === 'bodie';
+    ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.translate(Math.round(x), Math.round(y + bobY));
     ctx.scale(ally.facing, 1);

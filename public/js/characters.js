@@ -143,8 +143,8 @@ window.FATED_HEROES = [
     id: 'remy',
     name: 'REMY',
     role: 'Halfling Marshal',
-    tagline: 'Quick-draw marshal chaining 5-hit saber flurries & 3-hit gunplay.',
-    bio: 'A fearless Halfling Marshal swift on his feet—chaining 5-hit rapier flurries into 3-hit flintlock volleys and lighting up the street with Golden Deadeye.',
+    tagline: 'Quick-draw marshal chaining pistols into Rifle Blast, sniper shots & Erratta Cannon.',
+    bio: 'A fearless female Halfling Marshal wearing a chest bandolier and twin back rifles—quick-drawing pistol into dual crossfire and a Rifle Blast, landing piercing sniper rifle shots, and unleashing an elemental cone from her Erratta Cannon.',
     accent: '#fbbf24',
     accentGlow: 'rgba(251, 191, 36, 0.48)',
     scale: 2.75,
@@ -153,23 +153,23 @@ window.FATED_HEROES = [
     jumpPower: 590,
     maxHp: 95,
     moveLabel: 'RUN',
-    stats: { power: 80, speed: 96, reach: 95, special: 92 },
+    stats: { power: 84, speed: 96, reach: 98, special: 95 },
     moves: {
-      // 5-Hit Light Chain (J x 5)
-      light1: { name: 'Quick Thrust', sfx: 'saber', duration: 0.32, activeStart: 0.05, activeEnd: 0.19, cancelStart: 0.22, damage: 9, reachX: 108, offsetX: 32, depthZ: 44, knockback: 55, lunge: 135, vfx: 'saber_flash' },
-      light2: { name: 'Cross Cut', sfx: 'saber', duration: 0.34, activeStart: 0.05, activeEnd: 0.21, cancelStart: 0.23, damage: 11, reachX: 114, offsetX: 32, depthZ: 46, knockback: 60, lunge: 150, vfx: 'saber_flash' },
-      light3: { name: 'Pommel Bash', sfx: 'saber', duration: 0.36, activeStart: 0.06, activeEnd: 0.22, cancelStart: 0.25, damage: 13, reachX: 118, offsetX: 34, depthZ: 48, knockback: 70, lunge: 165, vfx: 'saber_flash' },
-      light4: { name: 'Flurry Feint', sfx: 'saber', duration: 0.45, activeStart: 0.07, activeEnd: 0.27, cancelStart: 0.35, damage: 16, reachX: 126, offsetX: 34, depthZ: 50, knockback: 88, lunge: 185, vfx: 'saber_flash' },
-      light5: { name: "Marshal's Flourish", sfx: 'pistol', duration: 0.58, activeStart: 0.14, activeEnd: 0.38, cancelStart: 0.42, damage: 27, reachX: 136, offsetX: 34, depthZ: 56, knockback: 155, launchZ: 465, lunge: 215, heavy: true, finisher: true, jumpCancelable: true, vfx: 'saber_flash' },
-      // 3-Hit Heavy Chain (K x 3)
-      heavy1: { name: 'Flintlock Shot', sfx: 'pistol', duration: 0.42, activeStart: 0.06, activeEnd: 0.26, cancelStart: 0.29, damage: 19, reachX: 95, offsetX: 32, depthZ: 44, knockback: 105, lunge: -25, projectile: { kind: 'bullet', speed: 960, range: 620, damage: 19, radius: 16, color: '#fde047' }, vfx: 'muzzle_smoke' },
-      heavy2: { name: 'Double-Tap Shot', sfx: 'pistol', duration: 0.52, activeStart: 0.08, activeEnd: 0.32, cancelStart: 0.4, damage: 24, reachX: 105, offsetX: 34, depthZ: 48, knockback: 135, lunge: -30, heavy: true, projectile: { kind: 'bullet', speed: 1020, range: 640, damage: 24, radius: 19, color: '#fbbf24' }, vfx: 'muzzle_smoke' },
-      heavy3: { name: 'High Noon Blast', sfx: 'deadeye', duration: 0.68, activeStart: 0.16, activeEnd: 0.44, cancelStart: 0.48, damage: 35, reachX: 128, offsetX: 36, depthZ: 58, knockback: 320, launchZ: 365, lunge: -55, heavy: true, finisher: true, jumpCancelable: true, projectile: { kind: 'bullet', speed: 1080, range: 680, damage: 35, radius: 24, color: '#fde047' }, vfx: 'golden_aura' },
+      // 5-Hit Light Chain (J x 5) — 1st Pistol -> 2nd Pistol -> Shoot Both -> Shoot Both -> Rifle Blast!
+      light1: { name: '1st Pistol Draw', seq: 'light1', sfx: 'pistol', duration: 0.32, activeStart: 0.05, activeEnd: 0.19, cancelStart: 0.22, damage: 11, reachX: 90, offsetX: 28, depthZ: 44, knockback: 55, lunge: -12, projectileOnly: true, projectile: { kind: 'bullet', speed: 940, range: 540, damage: 11, radius: 15, color: '#fde047' }, vfx: 'muzzle_smoke' },
+      light2: { name: '2nd Pistol Shot', seq: 'light2', sfx: 'pistol', duration: 0.34, activeStart: 0.05, activeEnd: 0.21, cancelStart: 0.23, damage: 13, reachX: 92, offsetX: 28, depthZ: 46, knockback: 60, lunge: -12, projectileOnly: true, projectile: { kind: 'bullet', speed: 960, range: 560, damage: 13, radius: 16, color: '#fde047' }, vfx: 'muzzle_smoke' },
+      light3: { name: 'Dual Pistol Volley', seq: 'light3', sfx: 'pistol', duration: 0.36, activeStart: 0.06, activeEnd: 0.22, cancelStart: 0.25, damage: 10, reachX: 96, offsetX: 30, depthZ: 48, knockback: 68, lunge: -18, projectileOnly: true, projectile: { kind: 'bullet', speed: 980, range: 580, damage: 10, radius: 16, color: '#fbbf24', twin: true }, vfx: 'muzzle_smoke' },
+      light4: { name: 'Akimbo Crossfire', seq: 'light4', sfx: 'pistol', duration: 0.46, activeStart: 0.07, activeEnd: 0.27, cancelStart: 0.36, damage: 12, reachX: 100, offsetX: 30, depthZ: 50, knockback: 82, lunge: -24, projectileOnly: true, projectile: { kind: 'bullet', speed: 1020, range: 600, damage: 12, radius: 17, color: '#fb923c', twin: true }, vfx: 'muzzle_smoke' },
+      light5: { name: 'Rifle Blast', seq: 'light5', sfx: 'rifle_blast', duration: 0.64, activeStart: 0.16, activeEnd: 0.42, cancelStart: 0.46, damage: 32, reachX: 120, offsetX: 34, depthZ: 56, knockback: 225, launchZ: 420, lunge: -68, heavy: true, finisher: true, jumpCancelable: true, projectileOnly: true, projectile: { kind: 'rifle_blast', speed: 1220, range: 720, damage: 32, radius: 28, color: '#fb923c', pierce: true, heavy: true, finisher: true, launchZ: 420 }, vfx: 'rifle_blast_vfx' },
+      // 3-Hit Heavy Chain (K x 3) — Piercing Sniper Rifle Shots!
+      heavy1: { name: 'Kneeling Sniper Shot', seq: 'heavy1', sfx: 'sniper_shot', duration: 0.48, activeStart: 0.11, activeEnd: 0.3, cancelStart: 0.33, damage: 24, reachX: 104, offsetX: 32, depthZ: 46, knockback: 145, lunge: -30, heavy: true, projectileOnly: true, projectile: { kind: 'sniper_round', speed: 1720, range: 960, damage: 24, radius: 22, color: '#38bdf8', pierce: true, heavy: true }, vfx: 'sniper_flash' },
+      heavy2: { name: 'Marksman Pierce Shot', seq: 'heavy2', sfx: 'sniper_shot', duration: 0.58, activeStart: 0.13, activeEnd: 0.36, cancelStart: 0.45, damage: 29, reachX: 108, offsetX: 34, depthZ: 48, knockback: 185, lunge: -40, heavy: true, projectileOnly: true, projectile: { kind: 'sniper_round', speed: 1840, range: 1000, damage: 29, radius: 24, color: '#fde047', pierce: true, heavy: true }, vfx: 'sniper_flash' },
+      heavy3: { name: 'High-Caliber Snipe', seq: 'heavy3', sfx: 'sniper_shot', duration: 0.74, activeStart: 0.21, activeEnd: 0.5, cancelStart: 0.52, damage: 42, reachX: 128, offsetX: 36, depthZ: 58, knockback: 350, launchZ: 390, lunge: -72, heavy: true, finisher: true, jumpCancelable: true, projectileOnly: true, projectile: { kind: 'sniper_max', speed: 2100, range: 1150, damage: 42, radius: 30, color: '#fef08a', pierce: true, heavy: true, finisher: true, launchZ: 390 }, vfx: 'sniper_max_vfx' },
       // Air Moves
-      air1: { name: 'Air Saber Flick', sfx: 'saber', duration: 0.3, activeStart: 0.05, activeEnd: 0.19, cancelStart: 0.2, damage: 12, reachX: 110, offsetX: 28, depthZ: 48, knockback: 75, juggleZ: 310, lunge: 115, vfx: 'saber_flash' },
-      air2: { name: 'Skyline Shot', sfx: 'pistol', duration: 0.38, activeStart: 0.06, activeEnd: 0.26, damage: 22, reachX: 118, offsetX: 28, depthZ: 54, knockback: 230, spike: true, heavy: true, diveVx: 240, diveVz: -470, vfx: 'muzzle_smoke' },
-      // Special
-      special: { name: 'Golden Deadeye', sfx: 'deadeye', duration: 0.7, activeStart: 0.08, activeEnd: 0.54, damage: 38, reachX: 138, offsetX: 40, depthZ: 70, knockback: 290, launchZ: 240, lunge: -25, heavy: true, barrage: 'golden_bullets', vfx: 'golden_aura' },
+      air1: { name: 'Air Dual Shot', seq: 'air1', sfx: 'pistol', duration: 0.3, activeStart: 0.05, activeEnd: 0.19, cancelStart: 0.2, damage: 11, reachX: 92, offsetX: 26, depthZ: 48, knockback: 75, juggleZ: 280, lunge: -20, projectileOnly: true, projectile: { kind: 'bullet', speed: 920, vy: 220, range: 500, damage: 11, radius: 16, color: '#fde047', twin: true }, vfx: 'muzzle_smoke' },
+      air2: { name: 'Aerial Rifle Recoil', seq: 'air2', sfx: 'rifle_blast', duration: 0.4, activeStart: 0.06, activeEnd: 0.28, damage: 24, reachX: 114, offsetX: 28, depthZ: 54, knockback: 230, heavy: true, projectileOnly: true, projectile: { kind: 'rifle_blast', speed: 1080, vy: 280, range: 560, damage: 24, radius: 24, color: '#fb923c', pierce: true, heavy: true }, diveVx: -135, diveVz: 190, vfx: 'rifle_blast_vfx' },
+      // Special: Erratta Cannon — wide cone of mixed elemental projectiles!
+      special: { name: 'Erratta Cannon', seq: 'special', sfx: 'erratta_cannon', duration: 0.74, activeStart: 0.14, activeEnd: 0.56, damage: 34, reachX: 120, offsetX: 40, depthZ: 74, knockback: 290, launchZ: 270, lunge: -78, heavy: true, finisher: true, projectileOnly: true, barrage: 'erratta_cone', vfx: 'erratta_cone_vfx' },
     },
   },
 ];

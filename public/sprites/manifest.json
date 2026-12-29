@@ -1428,75 +1428,173 @@
     }
   },
   "remy": {
-    "idle1": {
-      "w": 92,
-      "h": 110,
-      "anchorX": 35.0,
-      "anchorY": 110,
-      "src": "./sprites/remy/idle1.png"
-    },
-    "idle2": {
-      "w": 94,
-      "h": 106,
-      "anchorX": 35.6,
-      "anchorY": 106,
-      "src": "./sprites/remy/idle2.png"
-    },
-    "walk1": {
-      "w": 89,
-      "h": 101,
-      "anchorX": 47.7,
-      "anchorY": 101,
-      "src": "./sprites/remy/walk1.png"
-    },
-    "walk2": {
-      "w": 89,
-      "h": 100,
-      "anchorX": 52.0,
-      "anchorY": 100,
-      "src": "./sprites/remy/walk2.png"
-    },
-    "jump": {
-      "w": 87,
-      "h": 109,
-      "anchorX": 44.8,
-      "anchorY": 109,
-      "src": "./sprites/remy/jump.png"
-    },
-    "fall": {
+    "idle_0": {
       "w": 91,
-      "h": 112,
-      "anchorX": 37.3,
-      "anchorY": 112,
-      "src": "./sprites/remy/fall.png"
+      "h": 128,
+      "anchorX": 43,
+      "anchorY": 128,
+      "src": "./sprites/remy/idle_0.png"
     },
-    "attack1_windup": {
+    "idle_1": {
+      "w": 91,
+      "h": 128,
+      "anchorX": 43,
+      "anchorY": 128,
+      "src": "./sprites/remy/idle_1.png"
+    },
+    "idle_2": {
+      "w": 91,
+      "h": 128,
+      "anchorX": 43,
+      "anchorY": 128,
+      "src": "./sprites/remy/idle_2.png"
+    },
+    "idle_3": {
+      "w": 91,
+      "h": 128,
+      "anchorX": 42,
+      "anchorY": 128,
+      "src": "./sprites/remy/idle_3.png"
+    },
+    "walk_0": {
+      "w": 100,
+      "h": 127,
+      "anchorX": 42,
+      "anchorY": 127,
+      "src": "./sprites/remy/walk_0.png"
+    },
+    "walk_1": {
+      "w": 103,
+      "h": 129,
+      "anchorX": 46,
+      "anchorY": 129,
+      "src": "./sprites/remy/walk_1.png"
+    },
+    "walk_2": {
       "w": 99,
-      "h": 113,
-      "anchorX": 38.3,
-      "anchorY": 113,
-      "src": "./sprites/remy/attack1_windup.png"
+      "h": 128,
+      "anchorX": 42,
+      "anchorY": 128,
+      "src": "./sprites/remy/walk_2.png"
     },
-    "attack1": {
+    "walk_3": {
+      "w": 104,
+      "h": 127,
+      "anchorX": 46,
+      "anchorY": 127,
+      "src": "./sprites/remy/walk_3.png"
+    },
+    "walk_4": {
+      "w": 104,
+      "h": 129,
+      "anchorX": 47,
+      "anchorY": 129,
+      "src": "./sprites/remy/walk_4.png"
+    },
+    "walk_5": {
+      "w": 101,
+      "h": 128,
+      "anchorX": 45,
+      "anchorY": 128,
+      "src": "./sprites/remy/walk_5.png"
+    },
+    "jump_0": {
+      "w": 97,
+      "h": 138,
+      "anchorX": 40,
+      "anchorY": 138,
+      "src": "./sprites/remy/jump_0.png"
+    },
+    "fall_0": {
+      "w": 105,
+      "h": 129,
+      "anchorX": 40,
+      "anchorY": 129,
+      "src": "./sprites/remy/fall_0.png"
+    },
+    "pistol1_shot": {
+      "w": 129,
+      "h": 128,
+      "anchorX": 47,
+      "anchorY": 128,
+      "src": "./sprites/remy/pistol1_shot.png"
+    },
+    "pistol2_shot": {
+      "w": 136,
+      "h": 129,
+      "anchorX": 50,
+      "anchorY": 129,
+      "src": "./sprites/remy/pistol2_shot.png"
+    },
+    "dual_shot_1": {
+      "w": 135,
+      "h": 129,
+      "anchorX": 54,
+      "anchorY": 129,
+      "src": "./sprites/remy/dual_shot_1.png"
+    },
+    "dual_shot_2": {
+      "w": 146,
+      "h": 126,
+      "anchorX": 60,
+      "anchorY": 126,
+      "src": "./sprites/remy/dual_shot_2.png"
+    },
+    "rifle_draw": {
+      "w": 118,
+      "h": 128,
+      "anchorX": 43,
+      "anchorY": 128,
+      "src": "./sprites/remy/rifle_draw.png"
+    },
+    "rifle_blast": {
+      "w": 145,
+      "h": 128,
+      "anchorX": 46,
+      "anchorY": 128,
+      "src": "./sprites/remy/rifle_blast.png"
+    },
+    "sniper_aim_1": {
+      "w": 136,
+      "h": 111,
+      "anchorX": 47,
+      "anchorY": 111,
+      "src": "./sprites/remy/sniper_aim_1.png"
+    },
+    "sniper_shot_1": {
+      "w": 147,
+      "h": 111,
+      "anchorX": 47,
+      "anchorY": 111,
+      "src": "./sprites/remy/sniper_shot_1.png"
+    },
+    "sniper_aim_2": {
+      "w": 137,
+      "h": 128,
+      "anchorX": 46,
+      "anchorY": 128,
+      "src": "./sprites/remy/sniper_aim_2.png"
+    },
+    "sniper_shot_2": {
       "w": 149,
-      "h": 104,
-      "anchorX": 40.6,
-      "anchorY": 104,
-      "src": "./sprites/remy/attack1.png"
+      "h": 128,
+      "anchorX": 47,
+      "anchorY": 128,
+      "src": "./sprites/remy/sniper_shot_2.png"
     },
-    "attack2": {
-      "w": 155,
-      "h": 107,
-      "anchorX": 43.7,
-      "anchorY": 107,
-      "src": "./sprites/remy/attack2.png"
+    "sniper_max_aim": {
+      "w": 135,
+      "h": 110,
+      "anchorX": 48,
+      "anchorY": 110,
+      "src": "./sprites/remy/sniper_max_aim.png"
     },
-    "special": {
-      "w": 191,
-      "h": 125,
-      "anchorX": 54.2,
-      "anchorY": 125,
-      "src": "./sprites/remy/special.png"
+    "sniper_max_shot": {
+      "w": 156,
+      "h": 120,
+      "anchorX": 49,
+      "anchorY": 120,
+      "src": "./sprites/remy/sniper_max_shot.png"
     },
     "hurt": {
       "w": 89,
@@ -1511,6 +1609,116 @@
       "anchorX": 83.4,
       "anchorY": 53,
       "src": "./sprites/remy/ko.png"
+    },
+    "_seqs": {
+      "idle": [
+        "idle_0",
+        "idle_3"
+      ],
+      "walk": [
+        "walk_0",
+        "walk_1",
+        "walk_2",
+        "walk_3",
+        "walk_4",
+        "walk_5"
+      ],
+      "jump": [
+        "jump_0"
+      ],
+      "fall": [
+        "fall_0"
+      ],
+      "light1": [
+        "idle_0",
+        "pistol1_shot",
+        "pistol1_shot",
+        "idle_0"
+      ],
+      "light2": [
+        "pistol1_shot",
+        "pistol2_shot",
+        "pistol2_shot",
+        "idle_0"
+      ],
+      "light3": [
+        "pistol2_shot",
+        "dual_shot_1",
+        "dual_shot_1",
+        "idle_0"
+      ],
+      "light4": [
+        "dual_shot_1",
+        "dual_shot_2",
+        "dual_shot_2",
+        "idle_0"
+      ],
+      "light5": [
+        "rifle_draw",
+        "rifle_draw",
+        "rifle_blast",
+        "rifle_blast",
+        "rifle_blast",
+        "idle_0"
+      ],
+      "heavy1": [
+        "sniper_aim_1",
+        "sniper_aim_1",
+        "sniper_shot_1",
+        "sniper_shot_1",
+        "idle_0"
+      ],
+      "heavy2": [
+        "sniper_aim_2",
+        "sniper_aim_2",
+        "sniper_shot_2",
+        "sniper_shot_2",
+        "idle_0"
+      ],
+      "heavy3": [
+        "sniper_max_aim",
+        "sniper_max_aim",
+        "sniper_max_shot",
+        "sniper_max_shot",
+        "sniper_max_shot",
+        "idle_0"
+      ],
+      "air1": [
+        "dual_shot_1"
+      ],
+      "air2": [
+        "rifle_blast"
+      ],
+      "special": [
+        "rifle_draw",
+        "sniper_max_aim",
+        "rifle_blast",
+        "sniper_max_shot",
+        "sniper_max_shot",
+        "rifle_draw"
+      ],
+      "atk1": [
+        "pistol1_shot",
+        "pistol2_shot",
+        "dual_shot_1",
+        "dual_shot_2",
+        "rifle_draw",
+        "rifle_blast"
+      ],
+      "atk2": [
+        "sniper_aim_1",
+        "sniper_shot_1",
+        "sniper_aim_2",
+        "sniper_shot_2",
+        "sniper_max_aim",
+        "sniper_max_shot"
+      ],
+      "hurt": [
+        "hurt"
+      ],
+      "ko": [
+        "ko"
+      ]
     }
   }
 }

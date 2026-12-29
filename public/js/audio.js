@@ -269,6 +269,25 @@
           this.noise(0.11, 0.2, 900);
           this.tone(540, 95, 0.11, 'square', 0.14);
           break;
+        case 'rifle_blast':
+          this.noise(0.22, 0.26, 420);
+          this.tone(320, 48, 0.24, 'sawtooth', 0.19);
+          this.tone(720, 140, 0.14, 'square', 0.12, 0.01);
+          break;
+        case 'sniper_shot':
+          // Supersonic crack + rail-fast piercing metallic ring!
+          this.noise(0.16, 0.24, 1500);
+          this.tone(1480, 220, 0.18, 'sawtooth', 0.15);
+          this.tone(920, 110, 0.22, 'triangle', 0.14, 0.02);
+          break;
+        case 'erratta_cannon':
+          // Chaotic booming elemental cannon volley (boom + crackle + frost chime + fire whoosh!)
+          this.noise(0.32, 0.28, 280);
+          this.tone(190, 38, 0.34, 'sawtooth', 0.2);
+          this.tone(1180, 460, 0.16, 'square', 0.11, 0.03);
+          this.tone(680, 1360, 0.18, 'triangle', 0.1, 0.06);
+          this.tone(520, 240, 0.2, 'sine', 0.1, 0.1);
+          break;
         case 'deadeye':
           for (let i = 0; i < 4; i++) {
             this.noise(0.07, 0.16, 1000, i * 0.075);
