@@ -22,10 +22,10 @@
       "src": "./sprites/spree/idle_2.png"
     },
     "idle_3": {
-      "w": 131,
-      "h": 147,
-      "anchorX": 63.6,
-      "anchorY": 147,
+      "w": 129,
+      "h": 148,
+      "anchorX": 61.6,
+      "anchorY": 148,
       "src": "./sprites/spree/idle_3.png"
     },
     "walk_0": {
@@ -330,10 +330,10 @@
       "src": "./sprites/doggins/idle_2.png"
     },
     "idle_3": {
-      "w": 103,
-      "h": 134,
+      "w": 101,
+      "h": 137,
       "anchorX": 52.8,
-      "anchorY": 134,
+      "anchorY": 137,
       "src": "./sprites/doggins/idle_3.png"
     },
     "walk_0": {
@@ -692,9 +692,9 @@
       "src": "./sprites/tj/idle_2.png"
     },
     "idle_3": {
-      "w": 94,
+      "w": 90,
       "h": 146,
-      "anchorX": 52.3,
+      "anchorX": 51.3,
       "anchorY": 146,
       "src": "./sprites/tj/idle_3.png"
     },
