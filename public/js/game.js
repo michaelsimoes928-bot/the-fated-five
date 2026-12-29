@@ -877,9 +877,9 @@
         shake(0.14, 5);
         break;
       case 'black_hole':
-        effects.push({ kind: 'blackhole', x: player.x + f * 104, y: baseY - 14, r: 22, maxR: 126, color: '#a855f7', life: 0.82, maxLife: 0.82 });
-        effects.push({ kind: 'ring', x: player.x + f * 104, y: baseY - 14, r: 14, maxR: 155, color: '#c084fc', life: 0.56, maxLife: 0.56 });
-        spawnBurst(player.x + f * 104, baseY - 14, '#c084fc', 24, 240);
+        effects.push({ kind: 'blackhole', x: player.x + f * 175, y: baseY - 12, r: 22, maxR: 126, color: '#a855f7', life: 0.82, maxLife: 0.82 });
+        effects.push({ kind: 'ring', x: player.x + f * 175, y: baseY - 12, r: 14, maxR: 155, color: '#c084fc', life: 0.56, maxLife: 0.56 });
+        spawnBurst(player.x + f * 175, baseY - 12, '#c084fc', 24, 240);
         shake(0.36, 9);
         break;
       case 'time_duplicate':
@@ -1050,7 +1050,7 @@
     player.hasHitThisMove = true;
 
     if (opts.pull) {
-      const pullTargetX = player.x + player.facing * 92;
+      const pullTargetX = player.x + player.facing * 175;
       dummy.vx = (pullTargetX - dummy.x) * 3.8;
     } else {
       dummy.vx = dir * knockback;

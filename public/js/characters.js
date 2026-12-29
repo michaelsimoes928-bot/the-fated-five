@@ -31,7 +31,7 @@ window.FATED_HEROES = [
       air1: { name: 'Air Solar Knee', sfx: 'solar_punch', duration: 0.25, activeStart: 0.05, activeEnd: 0.17, cancelStart: 0.1, damage: 14, reachX: 104, offsetX: 24, depthZ: 52, knockback: 80, juggleZ: 290, lunge: 95, vfx: 'solar_orb' },
       air2: { name: 'Meteor Hoof Dive', sfx: 'solar_dash', duration: 0.36, activeStart: 0.06, activeEnd: 0.28, damage: 26, reachX: 122, offsetX: 26, depthZ: 58, knockback: 240, spike: true, heavy: true, diveVx: 290, diveVz: -520, vfx: 'solar_flare' },
       // Special
-      special: { name: 'Black Hole Crush', sfx: 'black_hole', duration: 0.84, activeStart: 0.14, activeEnd: 0.72, damage: 48, reachX: 290, offsetX: 95, depthZ: 135, knockback: 280, launchZ: 260, lunge: 45, heavy: true, pull: true, vfx: 'black_hole' },
+      special: { name: 'Black Hole Crush', sfx: 'black_hole', duration: 0.84, activeStart: 0.14, activeEnd: 0.72, damage: 48, reachX: 290, offsetX: 155, depthZ: 135, knockback: 280, launchZ: 260, lunge: 45, heavy: true, pull: true, vfx: 'black_hole' },
     },
   },
   {

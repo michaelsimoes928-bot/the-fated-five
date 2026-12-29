@@ -1293,7 +1293,7 @@ window.FATED_HEROES = [
       air1: { name: 'Air Solar Knee', sfx: 'solar_punch', duration: 0.25, activeStart: 0.05, activeEnd: 0.17, cancelStart: 0.1, damage: 14, reachX: 104, offsetX: 24, depthZ: 52, knockback: 80, juggleZ: 290, lunge: 95, vfx: 'solar_orb' },
       air2: { name: 'Meteor Hoof Dive', sfx: 'solar_dash', duration: 0.36, activeStart: 0.06, activeEnd: 0.28, damage: 26, reachX: 122, offsetX: 26, depthZ: 58, knockback: 240, spike: true, heavy: true, diveVx: 290, diveVz: -520, vfx: 'solar_flare' },
       // Special
-      special: { name: 'Black Hole Crush', sfx: 'black_hole', duration: 0.84, activeStart: 0.14, activeEnd: 0.72, damage: 48, reachX: 290, offsetX: 95, depthZ: 135, knockback: 280, launchZ: 260, lunge: 45, heavy: true, pull: true, vfx: 'black_hole' },
+      special: { name: 'Black Hole Crush', sfx: 'black_hole', duration: 0.84, activeStart: 0.14, activeEnd: 0.72, damage: 48, reachX: 290, offsetX: 155, depthZ: 135, knockback: 280, launchZ: 260, lunge: 45, heavy: true, pull: true, vfx: 'black_hole' },
     },
   },
   {
@@ -2311,9 +2311,9 @@ window.FATED_HEROES = [
         shake(0.14, 5);
         break;
       case 'black_hole':
-        effects.push({ kind: 'blackhole', x: player.x + f * 104, y: baseY - 14, r: 22, maxR: 126, color: '#a855f7', life: 0.82, maxLife: 0.82 });
-        effects.push({ kind: 'ring', x: player.x + f * 104, y: baseY - 14, r: 14, maxR: 155, color: '#c084fc', life: 0.56, maxLife: 0.56 });
-        spawnBurst(player.x + f * 104, baseY - 14, '#c084fc', 24, 240);
+        effects.push({ kind: 'blackhole', x: player.x + f * 175, y: baseY - 12, r: 22, maxR: 126, color: '#a855f7', life: 0.82, maxLife: 0.82 });
+        effects.push({ kind: 'ring', x: player.x + f * 175, y: baseY - 12, r: 14, maxR: 155, color: '#c084fc', life: 0.56, maxLife: 0.56 });
+        spawnBurst(player.x + f * 175, baseY - 12, '#c084fc', 24, 240);
         shake(0.36, 9);
         break;
       case 'time_duplicate':
@@ -2484,7 +2484,7 @@ window.FATED_HEROES = [
     player.hasHitThisMove = true;
 
     if (opts.pull) {
-      const pullTargetX = player.x + player.facing * 92;
+      const pullTargetX = player.x + player.facing * 175;
       dummy.vx = (pullTargetX - dummy.x) * 3.8;
     } else {
       dummy.vx = dir * knockback;
