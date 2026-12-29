@@ -17,7 +17,7 @@
   const HERO_DRAW_SCALE = {
     spree: 1.24,   // Large-sized Unitar Solarian
     doggins: 0.94, // Medium
-    tj: 0.96,      // Medium
+    tj: 0.98,      // Tall, lean Gnoll Investigator
     bodie: 0.96,   // Medium
     remy: 0.86,    // Small-sized Halfling
   };
@@ -172,6 +172,7 @@
     heavyHeld: false,
     specialHeld: false,
     specialChargeCancelType: null,
+    stratagemTargets: [],     // Enemy IDs currently highlighted while TJ holds Stratagem
     summonFired: false,
   };
 
@@ -210,12 +211,12 @@
 
   function spawnDummies() {
     dummies = [
-      { id: 1, label: 'DUMMY 01', kind: 'dummy', x: 560, y: 425, z: 0, vx: 0, vz: 0, hp: 140, maxHp: 140, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, spiked: false },
-      { id: 2, label: 'DUMMY 02', kind: 'dummy', x: 780, y: 378, z: 0, vx: 0, vz: 0, hp: 140, maxHp: 140, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, spiked: false },
-      { id: 3, label: 'TARGET BOT', kind: 'bot', x: 1060, y: 462, z: 0, vx: 0, vz: 0, hp: 160, maxHp: 160, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, patrolOrigin: 1060, spiked: false },
-      { id: 4, label: 'DUMMY 03', kind: 'dummy', x: 1380, y: 416, z: 0, vx: 0, vz: 0, hp: 140, maxHp: 140, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, spiked: false },
-      { id: 5, label: 'TARGET BOT', kind: 'bot', x: 1710, y: 382, z: 0, vx: 0, vz: 0, hp: 160, maxHp: 160, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, patrolOrigin: 1710, spiked: false },
-      { id: 6, label: 'HEAVY BAG', kind: 'heavy', x: 2050, y: 444, z: 0, vx: 0, vz: 0, hp: 240, maxHp: 240, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, spiked: false },
+      { id: 1, label: 'DUMMY 01', kind: 'dummy', x: 560, y: 425, z: 0, vx: 0, vz: 0, hp: 140, maxHp: 140, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, spiked: false, snareTimer: 0, stratagemMarked: false, stratagemTimer: 0 },
+      { id: 2, label: 'DUMMY 02', kind: 'dummy', x: 780, y: 378, z: 0, vx: 0, vz: 0, hp: 140, maxHp: 140, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, spiked: false, snareTimer: 0, stratagemMarked: false, stratagemTimer: 0 },
+      { id: 3, label: 'TARGET BOT', kind: 'bot', x: 1060, y: 462, z: 0, vx: 0, vz: 0, hp: 160, maxHp: 160, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, patrolOrigin: 1060, spiked: false, snareTimer: 0, stratagemMarked: false, stratagemTimer: 0 },
+      { id: 4, label: 'DUMMY 03', kind: 'dummy', x: 1380, y: 416, z: 0, vx: 0, vz: 0, hp: 140, maxHp: 140, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, spiked: false, snareTimer: 0, stratagemMarked: false, stratagemTimer: 0 },
+      { id: 5, label: 'TARGET BOT', kind: 'bot', x: 1710, y: 382, z: 0, vx: 0, vz: 0, hp: 160, maxHp: 160, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, patrolOrigin: 1710, spiked: false, snareTimer: 0, stratagemMarked: false, stratagemTimer: 0 },
+      { id: 6, label: 'HEAVY BAG', kind: 'heavy', x: 2050, y: 444, z: 0, vx: 0, vz: 0, hp: 240, maxHp: 240, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, spiked: false, snareTimer: 0, stratagemMarked: false, stratagemTimer: 0 },
     ];
   }
 
@@ -340,7 +341,12 @@
     detailBio.textContent = hero.bio;
 
     const heavyKeyLabel = hero.chargeableHeavy ? 'Hold K · Charge Beam' : 'K×3 · Heavy Chain';
-    const specialKeyLabel = hero.chargeableSpecial ? 'Hold L · Charge & Throw' : 'L · Super Cancel';
+    const specialKeyLabel =
+      hero.specialKind === 'stratagem'
+        ? 'Hold L · Highlight Foes'
+        : hero.chargeableSpecial
+        ? 'Hold L · Charge & Throw'
+        : 'L · Super Cancel';
     detailMoves.innerHTML = `
       <div class="move-pill">
         <div class="move-pill-key">J×5 · Light Chain</div>
@@ -406,7 +412,14 @@
         lblAtk2.textContent = hero.moves[nextH].name;
       }
     }
-    if (hero.chargeableSpecial) {
+    if (hero.specialKind === 'stratagem') {
+      if (player.state === 'special_charging') {
+        const n = player.stratagemTargets.length;
+        lblSpc.textContent = n > 0 ? `LOCK ×${n} · RELEASE` : 'JUDGING...';
+      } else {
+        lblSpc.textContent = 'Hold: Stratagem';
+      }
+    } else if (hero.chargeableSpecial) {
       if (player.state === 'special_charging') {
         lblSpc.textContent =
           player.chargeTier >= 2 ? 'MAX · RELEASE!' : player.chargeTier === 1 ? 'CHARGED · THROW' : 'CHARGING...';
@@ -525,6 +538,7 @@
     player.heavyHeld = false;
     player.specialHeld = false;
     player.specialChargeCancelType = null;
+    player.stratagemTargets = [];
     diamondButtons.attack2?.classList.remove('pressed');
     diamondButtons.special?.classList.remove('pressed');
   }
@@ -849,16 +863,42 @@
     }
   }
 
+  function pickNextStratagemTarget() {
+    const existing = new Set(player.stratagemTargets);
+    const candidates = dummies
+      .filter((d) => d.respawnTimer <= 0 && !existing.has(d.id))
+      .map((d) => {
+        const dx = d.x - player.x;
+        const dy = d.y - player.y;
+        const inFront = dx * player.facing >= -40;
+        // Prefer targets in front of TJ first, sorted by distance
+        const score = Math.hypot(dx, dy * 1.4) + (inFront ? 0 : 420);
+        return { d, score };
+      })
+      .sort((a, b) => a.score - b.score);
+
+    if (candidates.length === 0) return null;
+    const picked = candidates[0].d;
+    player.stratagemTargets.push(picked.id);
+    const count = player.stratagemTargets.length;
+    audio.stratagemLock(count);
+    effects.push({ kind: 'ring', x: picked.x, y: picked.y - picked.z - 54, r: 46, maxR: 12, color: '#fde047', life: 0.28, maxLife: 0.28 });
+    spawnBurst(picked.x, picked.y - picked.z - 54, '#fbbf24', 10, 145);
+    addFloatText(picked.x, picked.y - picked.z - 104, `TARGET #${count}`, '#fde047');
+    return picked;
+  }
+
   function enterSpecialCharge(cancelType = null) {
     const hero = currentHero();
     player.sp = Math.max(0, player.sp - 25);
     player.state = 'special_charging';
     player.stateTime = 0;
-    player.stateDuration = 2.8;
+    player.stateDuration = hero.specialKind === 'stratagem' ? 2.4 : 2.8;
     player.chargeActive = true;
     player.chargeTime = 0;
     player.chargeTier = 0;
     player.specialChargeCancelType = cancelType || null;
+    player.stratagemTargets = [];
     player.lightStep = 0;
     player.heavyStep = 0;
     player.chainWindow = 0;
@@ -876,17 +916,81 @@
     }
 
     diamondButtons.special?.classList.add('pressed');
-    audio.chargePulse(0);
-    const ox = player.x + player.facing * 88;
-    const oy = player.y - player.z - 82;
-    effects.push({ kind: 'ring', x: ox, y: oy, r: 52, maxR: 10, color: '#c084fc', life: 0.26, maxLife: 0.26 });
-    showCallout(`${hero.name}: CHARGING BLACK HOLE... (RELEASE TO THROW!)`, '#c084fc');
+
+    if (hero.specialKind === 'stratagem') {
+      const first = pickNextStratagemTarget();
+      if (first && Math.abs(first.x - player.x) > 12) {
+        player.facing = first.x >= player.x ? 1 : -1;
+      }
+      effects.push({ kind: 'ring', x: player.x, y: player.y - player.z - 72, r: 14, maxR: 58, color: '#fde047', life: 0.28, maxLife: 0.28 });
+      showCallout(`${hero.name}: DEVISE A STRATAGEM — HOLD TO HIGHLIGHT MORE!`, '#fde047');
+    } else {
+      audio.chargePulse(0);
+      const ox = player.x + player.facing * 88;
+      const oy = player.y - player.z - 82;
+      effects.push({ kind: 'ring', x: ox, y: oy, r: 52, maxR: 10, color: '#c084fc', life: 0.26, maxLife: 0.26 });
+      showCallout(`${hero.name}: CHARGING BLACK HOLE... (RELEASE TO THROW!)`, '#c084fc');
+    }
+    updateActionLabels();
+    updateHudBars();
+  }
+
+  function releaseStratagem() {
+    if (player.state !== 'special_charging') return;
+    const hero = currentHero();
+    const move = hero.moves.special;
+    const cancelType = player.specialChargeCancelType;
+    const lockedIds = [...player.stratagemTargets];
+
+    player.chargeActive = false;
+    player.chargeTime = 0;
+    player.chargeTier = 0;
+    player.specialChargeCancelType = null;
+    player.stratagemTargets = [];
+    diamondButtons.special?.classList.remove('pressed');
+
+    if (player.comboTimer <= 0) player.chainHistory = [];
+    player.chainHistory.push(move.name);
+    if (player.chainHistory.length > 8) player.chainHistory.shift();
+
+    player.state = 'special';
+    player.stateTime = 0;
+    player.stateDuration = move?.duration || 0.44;
+    player.moveHitSet = new Set();
+    player.hasHitThisMove = false;
+    player.projectileFired = true;
+    player.barrageFired = true;
+
+    let count = 0;
+    for (const id of lockedIds) {
+      const d = dummies.find((item) => item.id === id && item.respawnTimer <= 0);
+      if (!d) continue;
+      d.stratagemMarked = true;
+      d.stratagemTimer = 16.0;
+      count++;
+      effects.push({ kind: 'starburst', x: d.x, y: d.y - d.z - 54, r: 12, maxR: 58, color: '#fde047', life: 0.34, maxLife: 0.34 });
+      effects.push({ kind: 'ring', x: d.x, y: d.y - d.z - 54, r: 10, maxR: 56, color: '#f59e0b', life: 0.3, maxLife: 0.3 });
+      spawnBurst(d.x, d.y - d.z - 54, '#fde047', 12, 165);
+      addFloatText(d.x, d.y - d.z - 112, '+50% CRIT!', '#fde047');
+    }
+
+    audio.stratagemLock(6);
+    effects.push({ kind: 'starburst', x: player.x + player.facing * 32, y: player.y - player.z - 84, r: 8, maxR: 48, color: '#fde047', life: 0.26, maxLife: 0.26 });
+    shake(0.12, 3.2);
+    const prefix = cancelType === 'SUPER CANCEL' ? 'SUPER CANCEL · ' : '';
+    const msg = count > 0 ? `STRATAGEM LOCKED (${count} ${count === 1 ? 'FOE' : 'FOES'} · +50% CRIT)!` : 'DEVISE A STRATAGEM!';
+    addFloatText(player.x, player.y - player.z - 138, count > 0 ? `LOCKED ×${count}!` : 'ANALYZED!', '#fde047');
+    showCallout(`${prefix}${hero.name}: ${msg}`, '#fde047');
     updateActionLabels();
     updateHudBars();
   }
 
   function releaseChargedBlackHole() {
     if (player.state !== 'special_charging') return;
+    if (currentHero().specialKind === 'stratagem') {
+      releaseStratagem();
+      return;
+    }
     const hero = currentHero();
     const move = hero.moves.special;
     const maxCharge = move?.maxChargeTime || 1.25;
@@ -980,7 +1084,7 @@
         player.bufferedAction = null;
         enterSpecialCharge(resolved.cancelType);
       } else if (ATTACK_STATES.has(player.state)) {
-        player.bufferedAction = { action: 'special', timer: 0.24 };
+        player.bufferedAction = { action: 'special', timer: 0.28 };
       }
       return;
     }
@@ -1059,7 +1163,7 @@
       player.heavyStep = 0;
       if (lIdx < LIGHT_CHAIN.length - 1) {
         player.lightStep = lIdx + 1;
-        player.chainWindow = 0.68;
+        player.chainWindow = 0.78;
       } else {
         player.lightStep = 0;
         player.chainWindow = 0;
@@ -1068,7 +1172,7 @@
       player.lightStep = 0;
       if (!hero.chargeableHeavy && hIdx < HEAVY_CHAIN.length - 1) {
         player.heavyStep = hIdx + 1;
-        player.chainWindow = 0.64;
+        player.chainWindow = 0.76;
       } else {
         player.heavyStep = 0;
         player.chainWindow = 0;
@@ -1363,6 +1467,22 @@
         spawnBurst(player.x, baseY, '#c084fc', 20, 240);
         shake(0.2, 6);
         break;
+      case 'bite_snap':
+        effects.push({ kind: 'slash_arc', x: player.x + f * 60, y: baseY - 10, facing: f, color: '#fde047', life: 0.22, maxLife: 0.22 });
+        spawnBurst(player.x + f * 64, baseY - 10, '#fbbf24', 10, 165);
+        break;
+      case 'bite_chomp':
+        effects.push({ kind: 'starburst', x: player.x + f * 72, y: baseY - 8, r: 10, maxR: 52, color: '#fde047', life: 0.26, maxLife: 0.26 });
+        effects.push({ kind: 'ring', x: player.x + f * 68, y: baseY - 8, r: 8, maxR: 46, color: '#f59e0b', life: 0.24, maxLife: 0.24 });
+        spawnBurst(player.x + f * 70, baseY - 8, '#fde047', 14, 190);
+        shake(0.1, 3.5);
+        break;
+      case 'bite_apex':
+        effects.push({ kind: 'starburst', x: player.x + f * 78, y: baseY - 22, r: 16, maxR: 76, color: '#fde047', life: 0.34, maxLife: 0.34 });
+        effects.push({ kind: 'ring', x: player.x + f * 78, y: baseY - 22, r: 12, maxR: 70, color: '#f59e0b', life: 0.3, maxLife: 0.3 });
+        spawnBurst(player.x + f * 76, baseY - 20, '#fde047', 18, 230);
+        shake(0.18, 5.5);
+        break;
       case 'bolo_arc':
         effects.push({ kind: 'ring', x: player.x + f * 48, y: baseY, r: 8, maxR: 36, color: '#fbbf24', life: 0.22, maxLife: 0.22 });
         break;
@@ -1415,21 +1535,28 @@
   function fireProjectile(hero, move) {
     const p = move.projectile;
     const f = player.facing;
-    projectiles.push({
-      kind: p.kind,
-      x: player.x + f * 56,
-      y: player.y,
-      z: player.z + 52,
-      vx: f * p.speed,
-      vy: 0,
-      traveled: 0,
-      range: p.range,
-      damage: Math.round(p.damage * player.cancelBonus),
-      radius: p.radius,
-      color: p.color,
-      facing: f,
-      hitSet: new Set(),
-      spin: 0,
+    const spreads = p.twin ? [-0.14, 0.14] : [0];
+    spreads.forEach((ang, idx) => {
+      projectiles.push({
+        kind: p.kind,
+        ownerId: hero.id,
+        x: player.x + f * (56 + idx * 10),
+        y: player.y + ang * 26,
+        z: player.z + (hero.id === 'tj' ? 58 : 52),
+        vx: f * Math.cos(ang) * p.speed,
+        vy: p.vy ? p.vy * 0.45 : Math.sin(ang) * p.speed * 0.35,
+        vz: p.vy ? -p.vy * 0.55 : 0,
+        traveled: 0,
+        range: p.range,
+        damage: Math.round(p.damage * player.cancelBonus),
+        radius: p.radius,
+        color: p.color,
+        snare: p.snare || 0,
+        pierce: !!p.pierce,
+        facing: f,
+        hitSet: new Set(),
+        spin: 0,
+      });
     });
   }
 
@@ -1671,17 +1798,45 @@
 
   function applyHitToDummy(dummy, damage, knockback, dir, opts = {}) {
     if (dummy.respawnTimer > 0) return;
-    const finalDmg = Math.max(1, Math.round(damage * (opts.mult || 1)));
+
+    // TJ Stratagem +50% bonus crit chance on TJ's next hit against a highlighted enemy!
+    let critMult = 1;
+    let isCrit = false;
+    let usedStratagem = false;
+    const isTjAttack = !opts.fromSummon && (opts.heroId === 'tj' || (!opts.heroId && currentHero().id === 'tj'));
+    if (isTjAttack) {
+      const baseCrit = 0.1;
+      let critChance = baseCrit;
+      if (dummy.stratagemMarked) {
+        usedStratagem = true;
+        dummy.stratagemMarked = false;
+        dummy.stratagemTimer = 0;
+        critChance += 0.5; // +50% crit chance!
+      }
+      if (Math.random() < critChance) {
+        isCrit = true;
+        critMult = 1.75;
+      }
+    }
+
+    const finalDmg = Math.max(1, Math.round(damage * (opts.mult || 1) * critMult));
     dummy.hp = Math.max(0, dummy.hp - finalDmg);
     dummy.hurtTimer = 0.28;
-    dummy.wobble = dir * (opts.heavy ? 1.0 : 0.65);
+    dummy.wobble = dir * (opts.heavy || isCrit ? 1.0 : 0.65);
     player.hasHitThisMove = true;
 
-    if (opts.pull) {
+    // Immobilize / Snare from TJ's thrown Bolas!
+    if (opts.snare && opts.snare > 0) {
+      dummy.snareTimer = Math.max(dummy.snareTimer || 0, opts.snare);
+      dummy.vx = 0;
+      audio.snare();
+      effects.push({ kind: 'ring', x: dummy.x, y: dummy.y - dummy.z - 42, r: 10, maxR: 48, color: '#fbbf24', life: 0.28, maxLife: 0.28 });
+      addFloatText(dummy.x, dummy.y - dummy.z - 94, 'IMMOBILIZED!', '#fbbf24');
+    } else if (opts.pull) {
       const pullTargetX = player.x + player.facing * 175;
       dummy.vx = (pullTargetX - dummy.x) * 3.8;
     } else {
-      dummy.vx = dir * knockback;
+      dummy.vx = dummy.snareTimer > 0 ? dir * knockback * 0.15 : dir * knockback;
     }
 
     if (opts.spike) {
@@ -1689,7 +1844,7 @@
       dummy.vz = -540;
       dummy.spiked = true;
       dummy.downTimer = 0.5;
-    } else if (opts.launchZ) {
+    } else if (opts.launchZ && dummy.snareTimer <= 0) {
       dummy.vz = opts.launchZ;
       dummy.z = Math.max(dummy.z, 4);
       audio.launch();
@@ -1700,7 +1855,7 @@
     } else if (dummy.z > 6) {
       // Any hit on an airborne dummy keeps the juggle alive slightly!
       dummy.vz = Math.max(dummy.vz, 220);
-    } else if (opts.trip || opts.heavy) {
+    } else if ((opts.trip || opts.heavy) && !opts.snare && dummy.snareTimer <= 0) {
       dummy.vz = opts.trip ? 250 : 185;
       if (opts.trip) dummy.downTimer = 0.72;
     }
@@ -1711,20 +1866,48 @@
     const spGain = opts.fromSummon ? 2 : 6 + Math.min(6, Math.floor(player.combo / 4));
     player.sp = Math.min(100, player.sp + spGain);
 
+    const isFinisher = !!opts.finisher;
+    const isSpreeFinisher = isFinisher && (opts.heroId === 'spree' || (!opts.heroId && currentHero().id === 'spree'));
+
     if (!opts.fromSummon) {
-      hitstop = opts.heavy ? 0.052 : 0.028;
+      hitstop = isSpreeFinisher ? 0.115 : isFinisher ? 0.085 : isCrit ? 0.068 : opts.heavy ? 0.052 : 0.028;
     }
-    shake(opts.heavy ? 0.16 : opts.fromSummon ? 0.04 : 0.075, opts.heavy ? 5.5 : opts.fromSummon ? 1.6 : 2.6);
-    audio.hit(!!opts.heavy, player.combo);
+    shake(
+      isSpreeFinisher ? 0.34 : isFinisher ? 0.25 : isCrit ? 0.2 : opts.heavy ? 0.16 : opts.fromSummon ? 0.04 : 0.075,
+      isSpreeFinisher ? 11.5 : isFinisher ? 8.5 : isCrit ? 7.2 : opts.heavy ? 5.5 : opts.fromSummon ? 1.6 : 2.6
+    );
+    if (isCrit) {
+      audio.critHit();
+      if (isFinisher) audio.finisherHit(isSpreeFinisher);
+    } else if (isFinisher) {
+      audio.finisherHit(isSpreeFinisher);
+    } else {
+      audio.hit(!!opts.heavy, player.combo);
+    }
     popComboBadge();
 
     const hitY = dummy.y - dummy.z - 54;
-    spawnBurst(dummy.x, hitY, opts.color || '#ffe18d', opts.heavy ? 14 : 8, opts.heavy ? 210 : 140);
-    addFloatText(dummy.x + (Math.random() - 0.5) * 18, hitY - 22, opts.tag ? `${opts.tag} -${finalDmg}` : `-${finalDmg}`, opts.color && opts.tag ? opts.color : opts.heavy ? '#fde047' : '#ffffff');
+    if (isFinisher) {
+      effects.push({ kind: 'ring', x: dummy.x, y: hitY, r: 12, maxR: isSpreeFinisher ? 112 : 84, color: isSpreeFinisher ? '#fde047' : (opts.color || '#fde047'), life: 0.34, maxLife: 0.34 });
+      effects.push({ kind: 'starburst', x: dummy.x, y: hitY, r: 14, maxR: isSpreeFinisher ? 96 : 72, color: '#fef08a', life: 0.32, maxLife: 0.32 });
+      spawnBurst(dummy.x, hitY, isSpreeFinisher ? '#fde047' : (opts.color || '#ffe18d'), isSpreeFinisher ? 26 : 18, isSpreeFinisher ? 280 : 230);
+    }
+    if (isCrit) {
+      effects.push({ kind: 'starburst', x: dummy.x, y: hitY, r: 16, maxR: 78, color: '#fde047', life: 0.34, maxLife: 0.34 });
+      spawnBurst(dummy.x, hitY, '#fde047', 18, 250);
+      addFloatText(dummy.x, hitY - 34, usedStratagem ? `STRATAGEM CRIT! -${finalDmg}` : `CRIT! -${finalDmg}`, '#fde047');
+    } else {
+      spawnBurst(dummy.x, hitY, opts.color || '#ffe18d', opts.heavy ? 14 : 8, opts.heavy ? 210 : 140);
+      const dmgLabel = usedStratagem ? `MARKED -${finalDmg}` : isSpreeFinisher ? `SMASH! -${finalDmg}` : opts.tag ? `${opts.tag} -${finalDmg}` : `-${finalDmg}`;
+      addFloatText(dummy.x + (Math.random() - 0.5) * 18, hitY - (isFinisher ? 28 : 22), dmgLabel, usedStratagem || isFinisher ? '#fde047' : opts.color && opts.tag ? opts.color : opts.heavy ? '#fde047' : '#ffffff');
+    }
 
     if (dummy.hp <= 0) {
       dummy.downTimer = 1.1;
       dummy.respawnTimer = 2.0;
+      dummy.snareTimer = 0;
+      dummy.stratagemMarked = false;
+      dummy.stratagemTimer = 0;
       addFloatText(dummy.x, hitY - 46, 'KO!', '#4ade80');
     }
     updateHudBars();
@@ -1817,46 +2000,75 @@
       player.vx *= Math.pow(0.02, dt);
       player.vy *= Math.pow(0.02, dt);
 
-      // Allow aiming left/right while charging the Black Hole!
+      // Allow aiming left/right while charging Special!
       if (keys.ArrowLeft || keys.KeyA || (joystick.active && joystick.dx < -0.25)) player.facing = -1;
       else if (keys.ArrowRight || keys.KeyD || (joystick.active && joystick.dx > 0.25)) player.facing = 1;
 
-      const ratio = Math.min(1, player.chargeTime / maxCharge);
-      const newTier = ratio >= 0.96 ? 2 : ratio >= 0.44 ? 1 : 0;
-      const ox = player.x + player.facing * 92;
-      const oy = player.y - player.z - 82;
+      if (hero.specialKind === 'stratagem') {
+        // TJ: Hold to highlight additional enemies every 0.36s!
+        const desiredCount = 1 + Math.floor(player.chargeTime / 0.36);
+        while (player.stratagemTargets.length < desiredCount) {
+          const added = pickNextStratagemTarget();
+          if (!added) break;
+          const cnt = player.stratagemTargets.length;
+          player.chargeTier = cnt >= 4 ? 2 : cnt >= 2 ? 1 : 0;
+          showCallout(`${hero.name}: ${cnt} ${cnt === 1 ? 'ENEMY' : 'ENEMIES'} HIGHLIGHTED (+50% CRIT) — RELEASE TO LOCK!`, '#fde047');
+          updateActionLabels();
+        }
+        // Subtle golden glint motes while TJ judges foes
+        if (Math.random() < 0.28) {
+          particles.push({
+            x: player.x + (Math.random() - 0.5) * 44,
+            y: player.y - player.z - 78 + (Math.random() - 0.5) * 34,
+            vx: (Math.random() - 0.5) * 30,
+            vy: -35 - Math.random() * 25,
+            size: 2.8,
+            color: '#fde047',
+            life: 0.28,
+            maxLife: 0.28,
+          });
+        }
+        if ((!player.specialHeld && player.chargeTime >= 0.14) || player.chargeTime >= 2.4) {
+          releaseStratagem();
+        }
+      } else {
+        const ratio = Math.min(1, player.chargeTime / maxCharge);
+        const newTier = ratio >= 0.96 ? 2 : ratio >= 0.44 ? 1 : 0;
+        const ox = player.x + player.facing * 92;
+        const oy = player.y - player.z - 82;
 
-      if (newTier > player.chargeTier) {
-        player.chargeTier = newTier;
-        audio.chargePulse(newTier);
-        const tierColor = newTier === 2 ? '#fde047' : '#e879f9';
-        effects.push({ kind: 'ring', x: ox, y: oy, r: 66, maxR: 12, color: tierColor, life: 0.28, maxLife: 0.28 });
-        spawnBurst(ox, oy, tierColor, 16, 185);
-        shake(newTier === 2 ? 0.14 : 0.07, newTier === 2 ? 4 : 2.2);
-        addFloatText(player.x, player.y - player.z - 144, newTier === 2 ? 'MAX BLACK HOLE!' : 'LV.2 GRAVITY!', tierColor);
-        showCallout(`${hero.name}: ${newTier === 2 ? 'SUPERMASSIVE BLACK HOLE READY — RELEASE!' : 'CHARGED BLACK HOLE READY!'}`, tierColor);
-        updateActionLabels();
-      }
+        if (newTier > player.chargeTier) {
+          player.chargeTier = newTier;
+          audio.chargePulse(newTier);
+          const tierColor = newTier === 2 ? '#fde047' : '#e879f9';
+          effects.push({ kind: 'ring', x: ox, y: oy, r: 66, maxR: 12, color: tierColor, life: 0.28, maxLife: 0.28 });
+          spawnBurst(ox, oy, tierColor, 16, 185);
+          shake(newTier === 2 ? 0.14 : 0.07, newTier === 2 ? 4 : 2.2);
+          addFloatText(player.x, player.y - player.z - 144, newTier === 2 ? 'MAX BLACK HOLE!' : 'LV.2 GRAVITY!', tierColor);
+          showCallout(`${hero.name}: ${newTier === 2 ? 'SUPERMASSIVE BLACK HOLE READY — RELEASE!' : 'CHARGED BLACK HOLE READY!'}`, tierColor);
+          updateActionLabels();
+        }
 
-      // Inward gravity motes spiraling into Spree's charging Black Hole!
-      if (Math.random() < (0.45 + ratio * 0.45)) {
-        const ang = Math.random() * Math.PI * 2;
-        const dist = 48 + ratio * 58 + Math.random() * 24;
-        particles.push({
-          x: ox + Math.cos(ang) * dist,
-          y: oy + Math.sin(ang) * dist * 0.72,
-          vx: -Math.cos(ang) * (165 + ratio * 120),
-          vy: -Math.sin(ang) * (135 + ratio * 100),
-          size: 2.8 + player.chargeTier * 1.1,
-          color: player.chargeTier >= 2 && Math.random() < 0.35 ? '#fde047' : '#c084fc',
-          life: 0.24,
-          maxLife: 0.24,
-        });
-      }
+        // Inward gravity motes spiraling into Spree's charging Black Hole!
+        if (Math.random() < (0.45 + ratio * 0.45)) {
+          const ang = Math.random() * Math.PI * 2;
+          const dist = 48 + ratio * 58 + Math.random() * 24;
+          particles.push({
+            x: ox + Math.cos(ang) * dist,
+            y: oy + Math.sin(ang) * dist * 0.72,
+            vx: -Math.cos(ang) * (165 + ratio * 120),
+            vy: -Math.sin(ang) * (135 + ratio * 100),
+            size: 2.8 + player.chargeTier * 1.1,
+            color: player.chargeTier >= 2 && Math.random() < 0.35 ? '#fde047' : '#c084fc',
+            life: 0.24,
+            maxLife: 0.24,
+          });
+        }
 
-      // Release Special (after minimum 0.14s windup) or max hold cap (2.8s) -> Throw the Black Hole!
-      if ((!player.specialHeld && player.chargeTime >= 0.14) || player.chargeTime >= 2.8) {
-        releaseChargedBlackHole();
+        // Release Special (after minimum 0.14s windup) or max hold cap (2.8s) -> Throw the Black Hole!
+        if ((!player.specialHeld && player.chargeTime >= 0.14) || player.chargeTime >= 2.8) {
+          releaseChargedBlackHole();
+        }
       }
     } else if (isCharging) {
       player.stateTime += dt;
@@ -1930,7 +2142,9 @@
               player.moveHitSet.add(d.id);
               const dir = hb.move.radial ? (d.x >= player.x ? 1 : -1) : player.facing;
               applyHitToDummy(d, hb.move.damage, hb.move.knockback, dir, {
+                heroId: hero.id,
                 heavy: hb.move.heavy,
+                finisher: !!hb.move.finisher,
                 trip: hb.move.trip,
                 pull: hb.move.pull,
                 launchZ: hb.move.launchZ,
@@ -2220,16 +2434,24 @@
       const stepY = p.vy * dt;
       p.x += stepX;
       p.y += stepY;
+      if (p.vz) {
+        p.z = Math.max(10, p.z + p.vz * dt);
+      }
       p.traveled += Math.hypot(stepX, stepY);
       p.spin += dt * 22;
 
       let consumed = false;
       for (const d of dummies) {
         if (d.respawnTimer > 0 || p.hitSet.has(d.id)) continue;
-        if (Math.abs(d.x - p.x) < p.radius + 26 && Math.abs(d.y - p.y) < 42) {
+        if (Math.abs(d.x - p.x) < p.radius + 26 && Math.abs(d.y - p.y) < 46) {
           p.hitSet.add(d.id);
-          applyHitToDummy(d, p.damage, 195, p.facing, { color: p.color });
-          if (p.kind === 'bullet' || p.kind === 'bolo') {
+          applyHitToDummy(d, p.damage, p.snare ? 35 : 195, p.facing, {
+            color: p.color,
+            snare: p.snare || 0,
+            heroId: p.ownerId || null,
+            heavy: p.kind === 'bolo_heavy',
+          });
+          if (!p.pierce && (p.kind === 'bullet' || p.kind === 'bolo')) {
             consumed = true;
             break;
           }
@@ -2241,7 +2463,7 @@
       }
     }
 
-    // Update dummies with floaty juggle gravity & ground bounce!
+    // Update dummies with immobilize snare, Stratagem timer, floaty juggle gravity & ground bounce!
     for (const d of dummies) {
       if (d.respawnTimer > 0) {
         d.respawnTimer -= dt;
@@ -2249,6 +2471,9 @@
           d.hp = d.maxHp;
           d.downTimer = 0;
           d.hurtTimer = 0;
+          d.snareTimer = 0;
+          d.stratagemMarked = false;
+          d.stratagemTimer = 0;
           d.vx = 0;
           d.spiked = false;
           spawnBurst(d.x, d.y - 46, '#57d8ff', 10, 110);
@@ -2257,13 +2482,22 @@
 
       if (d.hurtTimer > 0) d.hurtTimer = Math.max(0, d.hurtTimer - dt);
       if (d.downTimer > 0) d.downTimer = Math.max(0, d.downTimer - dt);
+      if (d.snareTimer > 0) d.snareTimer = Math.max(0, d.snareTimer - dt);
+      if (d.stratagemTimer > 0) {
+        d.stratagemTimer = Math.max(0, d.stratagemTimer - dt);
+        if (d.stratagemTimer <= 0) d.stratagemMarked = false;
+      }
       d.wobble *= Math.pow(0.015, dt);
 
-      if (d.kind === 'bot' && d.respawnTimer <= 0 && d.hurtTimer <= 0 && d.downTimer <= 0 && d.z <= 0) {
+      if (d.kind === 'bot' && d.respawnTimer <= 0 && d.hurtTimer <= 0 && d.downTimer <= 0 && d.snareTimer <= 0 && d.z <= 0) {
         const patrolTarget = d.patrolOrigin + Math.sin(worldTime * 1.1 + d.id) * 85;
         d.x += (patrolTarget - d.x) * Math.min(1, dt * 1.8);
       }
 
+      if (d.snareTimer > 0) {
+        // Immobilized by TJ's thrown bolas!
+        d.vx *= Math.pow(0.0004, dt);
+      }
       d.x = Math.max(95, Math.min(STAGE_WIDTH - 95, d.x + d.vx * dt));
       d.vx *= Math.pow(d.z > 2 ? 0.14 : 0.008, dt);
 
@@ -2549,6 +2783,59 @@
 
     ctx.restore();
 
+    if (!fading && d.snareTimer > 0) {
+      // Glowing tangled golden bola cords immobilizing the dummy!
+      ctx.save();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.shadowColor = '#f59e0b';
+      ctx.shadowBlur = 10;
+      ctx.lineWidth = 3;
+      const sy = y - z - 36;
+      for (let k = -1; k <= 1; k++) {
+        ctx.beginPath();
+        ctx.ellipse(x, sy + k * 14, 26, 7.5, k * 0.14, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Twin dangling golden weighted bola spheres
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(x - 24, sy + 12, 5.5, 0, Math.PI * 2);
+      ctx.arc(x + 24, sy - 6, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    const isStratPreview = player.state === 'special_charging' && currentHero().specialKind === 'stratagem' && player.stratagemTargets.includes(d.id);
+    if (!fading && (d.stratagemMarked || isStratPreview)) {
+      // Pulsing golden Stratagem highlight aura + rotating tactical crosshair reticle!
+      const cy = y - z - 52;
+      const pulse = 1 + Math.sin(worldTime * 11) * 0.08;
+      const r = 34 * pulse;
+      ctx.save();
+      ctx.strokeStyle = isStratPreview ? '#38bdf8' : '#fde047';
+      ctx.shadowColor = isStratPreview ? '#38bdf8' : '#f59e0b';
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = 2.4;
+
+      // Rotating outer reticle arcs
+      ctx.translate(x, cy);
+      ctx.rotate(worldTime * (isStratPreview ? 4.2 : 2.1));
+      for (let k = 0; k < 4; k++) {
+        const a0 = k * (Math.PI / 2) + 0.25;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, a0, a0 + 0.9);
+        ctx.stroke();
+      }
+      // Crisp inner crosshair ticks
+      ctx.beginPath();
+      ctx.moveTo(-r - 7, 0); ctx.lineTo(-r + 6, 0);
+      ctx.moveTo(r - 6, 0); ctx.lineTo(r + 7, 0);
+      ctx.moveTo(0, -r - 7); ctx.lineTo(0, -r + 6);
+      ctx.moveTo(0, r - 6); ctx.lineTo(0, r + 7);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     if (!fading) {
       const barY = y - z - (d.kind === 'heavy' ? 112 : 108);
       ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
@@ -2560,6 +2847,42 @@
       ctx.font = 'bold 9.8px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(d.label, x, barY - 4);
+
+      // Status badges above dummy (SNARED and/or +50% CRIT)
+      let tagY = barY - 17;
+      if (d.stratagemMarked || isStratPreview) {
+        const txt = isStratPreview ? 'HIGHLIGHTED' : '+50% CRIT';
+        ctx.save();
+        ctx.font = '900 9.5px system-ui, sans-serif';
+        const tw = ctx.measureText(txt).width + 10;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.strokeStyle = isStratPreview ? '#38bdf8' : '#fde047';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.roundRect(x - tw / 2, tagY - 10, tw, 13, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = isStratPreview ? '#7dd3fc' : '#fde047';
+        ctx.fillText(txt, x, tagY);
+        ctx.restore();
+        tagY -= 15;
+      }
+      if (d.snareTimer > 0) {
+        const txt = `SNARED ${d.snareTimer.toFixed(1)}s`;
+        ctx.save();
+        ctx.font = '900 9.5px system-ui, sans-serif';
+        const tw = ctx.measureText(txt).width + 10;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.roundRect(x - tw / 2, tagY - 10, tw, 13, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText(txt, x, tagY);
+        ctx.restore();
+      }
     }
 
     if (showHitboxes && !fading) {
@@ -2582,6 +2905,15 @@
     const p = player.stateDuration > 0 ? Math.min(0.999, player.stateTime / player.stateDuration) : 0;
 
     if (st === 'special_charging') {
+      if (hero.specialKind === 'stratagem') {
+        const seq = getHeroSeq(heroId, 'strat_charge');
+        const cnt = player.stratagemTargets.length;
+        if (player.chargeTime < 0.16) return seq[0];
+        if (player.chargeTime < 0.34) return seq[1];
+        if (cnt <= 2) return seq[2];
+        if (cnt === 3) return seq[3];
+        return seq[4] || seq[seq.length - 1];
+      }
       const spSeq = getHeroSeq(heroId, 'special');
       if (spSeq.length >= 8) {
         if (player.chargeTime < 0.14) return spSeq[0];
@@ -2599,6 +2931,9 @@
     if (st === 'hurt') return pickFrameFromSeq(getHeroSeq(heroId, 'hurt'), p);
     if (st === 'ko') return pickFrameFromSeq(getHeroSeq(heroId, 'ko'), Math.min(0.999, p * 2.2));
     if (st === 'special') {
+      if (hero.specialKind === 'stratagem') {
+        return pickFrameFromSeq(getHeroSeq(heroId, 'strat_confirm'), p);
+      }
       const spSeq = getHeroSeq(heroId, 'special');
       if (hero.chargeableSpecial && spSeq.length >= 8) {
         return p < 0.55 ? spSeq[6] : spSeq[7];
@@ -2781,19 +3116,39 @@
     if (player.state !== 'charging' && player.state !== 'special_charging') return;
     const isSpecial = player.state === 'special_charging';
     const hero = currentHero();
+    const isStratagem = isSpecial && hero.specialKind === 'stratagem';
     const maxTime = isSpecial ? (hero.moves.special?.maxChargeTime || 1.25) : 0.92;
     const pct = Math.min(1, player.chargeTime / maxTime);
     const tier = player.chargeTier;
-    const barW = isSpecial ? 84 : 76;
+    const barW = isSpecial ? 92 : 76;
     const barH = 8;
     const bx = player.x - barW / 2;
-    const by = player.y - player.z - (isSpecial && hero.id === 'spree' ? 176 : 148);
-    const col = isSpecial
+    const by = player.y - player.z - (hero.id === 'spree' ? 176 : hero.id === 'tj' ? 162 : 148);
+    const col = isStratagem
+      ? '#fde047'
+      : isSpecial
       ? (tier >= 2 ? '#fde047' : tier === 1 ? '#e879f9' : '#c084fc')
       : (tier >= 2 ? '#f0abfc' : tier === 1 ? '#38bdf8' : '#c084fc');
 
     ctx.save();
-    if (isSpecial) {
+    if (isStratagem) {
+      // Tactical golden scan lines from TJ's accusing finger to every highlighted enemy!
+      const fx = player.x + player.facing * 44;
+      const fy = player.y - player.z - 86;
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.78)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 5]);
+      ctx.lineDashOffset = -worldTime * 48;
+      for (const id of player.stratagemTargets) {
+        const d = dummies.find((item) => item.id === id && item.respawnTimer <= 0);
+        if (!d) continue;
+        ctx.beginPath();
+        ctx.moveTo(fx, fy);
+        ctx.lineTo(d.x, d.y - d.z - 52);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    } else if (isSpecial) {
       // Swirling gravity pull ring centered on Spree's charging Black Hole!
       const ox = player.x + player.facing * 92;
       const oy = player.y - player.z - 82;
@@ -2825,14 +3180,18 @@
     ctx.roundRect(bx, by, barW * pct, barH, 3);
     ctx.fill();
 
-    // Tier tick mark at Tier 2 threshold (45%)
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-    ctx.fillRect(bx + barW * 0.45, by, 1.5, barH);
+    if (!isStratagem) {
+      // Tier tick mark at Tier 2 threshold (45%)
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+      ctx.fillRect(bx + barW * 0.45, by, 1.5, barH);
+    }
 
     ctx.font = '900 10px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = col;
-    const label = isSpecial
+    const label = isStratagem
+      ? `STRATAGEM · ×${player.stratagemTargets.length} LOCKED`
+      : isSpecial
       ? (tier >= 2 ? 'MAX · RELEASE!' : tier === 1 ? 'CHARGED · THROW' : 'CHARGING BLACK HOLE')
       : (tier >= 2 ? 'MAX HYPER!' : tier === 1 ? 'MEGA BEAM' : 'CHARGING');
     ctx.fillText(label, player.x, by - 6);
@@ -2984,9 +3343,6 @@
         bobY = -10 - Math.sin(worldTime * 28) * 5;
         tilt = Math.sin(worldTime * 34) * 0.14;
       }
-      if (hero.id === 'tj' && player.state === 'special') {
-        scaleX = Math.cos(worldTime * 22) >= 0 ? 1.04 : -1.04;
-      }
     }
 
     const baseScale = HERO_DRAW_SCALE[hero.id] || 0.95;
@@ -3115,20 +3471,34 @@
         ctx.lineTo(-17, 6.5);
         ctx.closePath();
         ctx.fill();
-      } else if (p.kind === 'bolo') {
+      } else if (p.kind === 'bolo' || p.kind === 'bolo_heavy') {
+        const isHeavy = p.kind === 'bolo_heavy';
+        const span = isHeavy ? 22 : 16;
         ctx.translate(p.x, py);
         ctx.rotate(p.spin);
-        ctx.strokeStyle = '#fde68a';
-        ctx.lineWidth = 2.5;
+        ctx.shadowColor = '#f59e0b';
+        ctx.shadowBlur = isHeavy ? 16 : 10;
+        if (isHeavy) {
+          ctx.strokeStyle = 'rgba(253, 224, 71, 0.75)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, span + 4, 0, Math.PI * 1.5);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = isHeavy ? 3.5 : 2.6;
         ctx.beginPath();
-        ctx.moveTo(-15, 0);
-        ctx.lineTo(15, 0);
+        ctx.moveTo(-span, 0);
+        ctx.lineTo(span, 0);
         ctx.stroke();
-        ctx.fillStyle = '#94a3b8';
+        ctx.fillStyle = '#fbbf24';
+        ctx.strokeStyle = '#fef9c3';
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.arc(-15, 0, 5.2, 0, Math.PI * 2);
-        ctx.arc(15, 0, 5.2, 0, Math.PI * 2);
+        ctx.arc(-span, 0, isHeavy ? 7 : 5.4, 0, Math.PI * 2);
+        ctx.arc(span, 0, isHeavy ? 7 : 5.4, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
       } else {
         ctx.fillStyle = '#fef08a';
         ctx.shadowColor = '#f59e0b';

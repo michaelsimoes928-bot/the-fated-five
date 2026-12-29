@@ -88,6 +88,14 @@
       this.tone((heavy ? 165 : 240) * pitchBoost, 55 * pitchBoost, heavy ? 0.14 : 0.09, 'sawtooth', heavy ? 0.15 : 0.1);
     }
 
+    finisherHit(isSpree = false) {
+      // Heavy anime finisher crunch + deep sub-bass impact boom!
+      const dur = isSpree ? 0.28 : 0.22;
+      this.noise(dur, isSpree ? 0.28 : 0.23, isSpree ? 140 : 190);
+      this.tone(isSpree ? 135 : 160, 34, dur, 'sawtooth', isSpree ? 0.22 : 0.18);
+      this.tone(isSpree ? 90 : 110, 28, dur + 0.08, 'triangle', isSpree ? 0.2 : 0.15, 0.02);
+    }
+
     cancelFlash(isSuper = false) {
       if (isSuper) {
         this.tone(420, 1180, 0.22, 'sawtooth', 0.13);
@@ -144,8 +152,31 @@
       this.tone(580 + ratio * 220, 95, 0.42, 'sine', 0.13, 0.03);
     }
 
+    snare() {
+      this.noise(0.11, 0.14, 1400);
+      this.tone(540, 290, 0.12, 'triangle', 0.12);
+      this.tone(780, 420, 0.1, 'square', 0.08, 0.04);
+    }
+
+    stratagemLock(count = 1) {
+      const base = 520 + Math.min(count, 6) * 95;
+      this.tone(base, base * 1.25, 0.09, 'triangle', 0.11);
+      this.tone(base * 1.5, base * 1.5, 0.08, 'sine', 0.08, 0.04);
+    }
+
+    critHit() {
+      this.noise(0.14, 0.18, 900);
+      this.tone(660, 1320, 0.16, 'sawtooth', 0.13);
+      this.tone(990, 1760, 0.18, 'triangle', 0.11, 0.04);
+    }
+
     attack(kind) {
       switch (kind) {
+        case 'bite':
+          this.noise(0.08, 0.17, 750);
+          this.tone(260, 92, 0.11, 'sawtooth', 0.14);
+          this.tone(480, 190, 0.07, 'square', 0.09, 0.02);
+          break;
         case 'solar_punch':
           this.tone(340, 140, 0.12, 'sawtooth', 0.12);
           this.noise(0.07, 0.09, 900);
