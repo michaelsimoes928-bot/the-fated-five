@@ -835,7 +835,7 @@
         player.bufferedAction = null;
         enterBeamCharge(resolved.cancelType);
       } else if (ATTACK_STATES.has(player.state)) {
-        player.bufferedAction = { action: 'attack2', timer: 0.24 };
+        player.bufferedAction = { action: 'attack2', timer: 0.28 };
       }
       return;
     }
@@ -1059,7 +1059,7 @@
       player.heavyStep = 0;
       if (lIdx < LIGHT_CHAIN.length - 1) {
         player.lightStep = lIdx + 1;
-        player.chainWindow = 0.54;
+        player.chainWindow = 0.68;
       } else {
         player.lightStep = 0;
         player.chainWindow = 0;
@@ -1068,7 +1068,7 @@
       player.lightStep = 0;
       if (!hero.chargeableHeavy && hIdx < HEAVY_CHAIN.length - 1) {
         player.heavyStep = hIdx + 1;
-        player.chainWindow = 0.48;
+        player.chainWindow = 0.64;
       } else {
         player.heavyStep = 0;
         player.chainWindow = 0;
@@ -1095,7 +1095,7 @@
         addFloatText(player.x - player.facing * 26, player.y - player.z - 124, dupTag, dupColor);
         spawnBurst(player.x - player.facing * 22, player.y - player.z - 62, dupColor, 10, 140);
       }
-      player.stackedDupTimer = 1.05;
+      player.stackedDupTimer = 1.2;
       player.stackedFinisherDups = [];
     } else if (move.stackedFinisher) {
       // Capture all stacked duplicates so ALL of them hit on the final blast!
@@ -1216,7 +1216,7 @@
       executeResolvedAction(action, resolved);
     } else if (ATTACK_STATES.has(player.state)) {
       // Queue input buffer so pressing slightly early fires on the exact first cancel frame!
-      player.bufferedAction = { action, timer: 0.24 };
+      player.bufferedAction = { action, timer: 0.28 };
     }
   }
 
@@ -2636,7 +2636,7 @@
       return seq[idx];
     }
     const idleSeq = getHeroSeq(heroId, 'idle');
-    const idleFps = idleSeq.length >= 4 ? 4.8 : 2.2;
+    const idleFps = 1.45;
     return idleSeq[Math.floor(worldTime * idleFps) % idleSeq.length];
   }
 
@@ -2849,7 +2849,7 @@
     } else if (s.state === 'walk') {
       frameKey = seq[Math.floor((s.walkCycle / Math.PI) * 2.2) % seq.length];
     } else {
-      frameKey = seq[Math.floor(worldTime * 4.5) % seq.length];
+      frameKey = seq[Math.floor(worldTime * 1.7) % seq.length];
     }
 
     const holo = getHoloSprite('doggins', frameKey, s.tint);
@@ -3383,7 +3383,7 @@
   function drawAlly(ally) {
     const hero = HEROES[ally.heroIdx];
     const seq = ally.state === 'walk' ? getHeroSeq(hero.id, 'walk') : getHeroSeq(hero.id, 'idle');
-    const rate = ally.state === 'walk' ? (seq.length >= 6 ? 2.2 : 1.0) : (seq.length >= 4 ? 4.4 : 2.1);
+    const rate = ally.state === 'walk' ? (seq.length >= 6 ? 2.2 : 1.0) : 1.35;
     const frameIdx =
       ally.state === 'walk'
         ? Math.floor((ally.walkCycle / Math.PI) * rate) % seq.length

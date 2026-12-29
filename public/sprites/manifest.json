@@ -255,8 +255,6 @@
     "_seqs": {
       "idle": [
         "idle_0",
-        "idle_1",
-        "idle_2",
         "idle_3"
       ],
       "walk": [
@@ -565,8 +563,6 @@
     "_seqs": {
       "idle": [
         "idle_0",
-        "idle_1",
-        "idle_2",
         "idle_3"
       ],
       "walk": [
