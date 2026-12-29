@@ -15,11 +15,11 @@
   ];
 
   const HERO_DRAW_SCALE = {
-    spree: 0.96,
-    doggins: 0.94,
-    tj: 0.96,
-    bodie: 0.96,
-    remy: 0.92,
+    spree: 1.24,   // Large-sized Unitar Solarian
+    doggins: 0.94, // Medium
+    tj: 0.96,      // Medium
+    bodie: 0.96,   // Medium
+    remy: 0.86,    // Small-sized Halfling
   };
 
   const HEROES = window.FATED_HEROES;
@@ -864,7 +864,7 @@
 
   function spawnMoveVfx(hero, move) {
     const f = player.facing;
-    const baseY = player.y - player.z - 62;
+    const baseY = player.y - player.z - (hero.id === 'spree' ? 84 : 62);
 
     switch (move.vfx) {
       case 'solar_orb':
@@ -1659,7 +1659,7 @@
     const shScale = Math.max(0.4, 1 - z / 300);
     ctx.fillStyle = 'rgba(5, 8, 18, 0.56)';
     ctx.beginPath();
-    ctx.ellipse(x, y + 2, (hero.id === 'spree' ? 42 : 32) * shScale, 11 * shScale, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + 2, (hero.id === 'spree' ? 56 : hero.id === 'remy' ? 28 : 32) * shScale, (hero.id === 'spree' ? 14 : 11) * shScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
     let bobY = 0;
