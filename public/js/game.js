@@ -2,7 +2,8 @@
   // Balanced arcade beat 'em up viewport
   const VIEW_W = 1120;
   const VIEW_H = 560;
-  const STAGE_WIDTH = 2400;
+  const STAGE_WIDTH = 5200;
+  const BOSS_ARENA_X = 3900;
   const LANE_MIN_Y = 324;
   const LANE_MAX_Y = 524;
   const GRAVITY = 1560;
@@ -50,6 +51,17 @@
   const comboChainEl = document.getElementById('combo-chain');
   const hudSwitcher = document.getElementById('hud-switcher');
   const moveCallout = document.getElementById('move-callout');
+  const goArrowEl = document.getElementById('go-arrow');
+  const bossHudEl = document.getElementById('boss-hud');
+  const bossPhaseEl = document.getElementById('boss-phase');
+  const bossNameEl = document.getElementById('boss-name');
+  const bossHpTextEl = document.getElementById('boss-hp-text');
+  const bossHpFillEl = document.getElementById('boss-hp-fill');
+  const victoryOverlayEl = document.getElementById('victory-overlay');
+  const victorySubEl = document.getElementById('victory-sub');
+  const victoryStatsEl = document.getElementById('victory-stats');
+  const btnPlayAgain = document.getElementById('btn-play-again');
+  const btnVictoryRoster = document.getElementById('btn-victory-roster');
 
   const lblAtk1 = document.getElementById('lbl-atk1');
   const lblAtk2 = document.getElementById('lbl-atk2');
@@ -174,24 +186,37 @@
     specialChargeCancelType: null,
     stratagemTargets: [],     // Enemy IDs currently highlighted while TJ holds Stratagem
     summonFired: false,
+    invulnTimer: 0,           // Brief invulnerability frames after taking a hit
+    maxCombo: 0,
   };
 
   let allies = [];
   let summons = [];           // Autonomous fighting duplicates deployed by Doggins's Special
   const holoSpriteCache = {}; // Cached colored holographic canvases for Doggins duplicates
   let dummies = [];
+  let pickups = [];           // +HP Med-Pack drops along the stage
   let projectiles = [];
   let particles = [];
   let effects = [];
   let floatTexts = [];
   let stars = [];
   let skyline = [];
+  let nextEnemyId = 100;
+  let stageState = {
+    bossActivated: false,
+    bossEnraged: false,
+    bossDefeated: false,
+    victoryShown: false,
+    victoryDelay: 0,
+    kills: 0,
+    startTime: 0,
+  };
 
   function initScenery() {
     stars = [];
-    for (let i = 0; i < 95; i++) {
+    for (let i = 0; i < 110; i++) {
       stars.push({
-        x: (i * 197 + 43) % 1500,
+        x: (i * 197 + 43) % 1600,
         y: (i * 67 + 16) % 162,
         size: i % 3 === 0 ? 2 : 1,
         phase: i * 0.7,
@@ -200,7 +225,7 @@
     skyline = [];
     let bx = 0;
     let idx = 0;
-    while (bx < 1900) {
+    while (bx < 3400) {
       const bw = 58 + ((idx * 37) % 78);
       const bh = 62 + ((idx * 53) % 108);
       skyline.push({ x: bx, w: bw, h: bh, lit: idx % 2 === 0, spire: idx % 4 === 0 });
@@ -209,14 +234,92 @@
     }
   }
 
+  function createEnemy(opts) {
+    const isBoss = opts.kind === 'boss';
+    const isEnforcer = opts.kind === 'enforcer';
+    const isStriker = opts.kind === 'striker';
+    return {
+      id: opts.id,
+      label: opts.label,
+      kind: opts.kind,
+      x: opts.x,
+      y: opts.y,
+      z: 0,
+      vx: 0,
+      vz: 0,
+      facing: -1,
+      hp: opts.hp,
+      maxHp: opts.hp,
+      speed: opts.speed || (isBoss ? 136 : isStriker ? 186 : isEnforcer ? 108 : 138),
+      atkRange: opts.atkRange || (isBoss ? 114 : isEnforcer ? 90 : isStriker ? 74 : 78),
+      atkDamage: opts.atkDamage || (isBoss ? 16 : isEnforcer ? 14 : isStriker ? 8 : 9),
+      windupDur: opts.windupDur || (isBoss ? 0.54 : isEnforcer ? 0.56 : isStriker ? 0.36 : 0.44),
+      strikeDur: 0.18,
+      recoverDur: opts.recoverDur || (isBoss ? 0.62 : isEnforcer ? 0.72 : 0.52),
+      aiState: 'idle',
+      aiTimer: 0,
+      attackCd: 0.55 + (opts.id % 4) * 0.22,
+      attackHitDone: false,
+      attackPattern: 'strike',
+      attackCount: 0,
+      flankSide: opts.id % 2 === 0 ? 1 : -1,
+      laneBias: ((opts.id % 3) - 1) * 18,
+      aggroed: false,
+      dropsHeal: !!opts.dropsHeal,
+      dead: false,
+      deathFade: 0,
+      hurtTimer: 0,
+      downTimer: 0,
+      wobble: 0,
+      respawnTimer: 0,
+      spiked: false,
+      snareTimer: 0,
+      stratagemMarked: false,
+      stratagemTimer: 0,
+      walkPhase: opts.id * 0.9,
+      chargeTargetX: 0,
+    };
+  }
+
   function spawnDummies() {
+    nextEnemyId = 100;
+    pickups = [];
+    stageState = {
+      bossActivated: false,
+      bossEnraged: false,
+      bossDefeated: false,
+      victoryShown: false,
+      victoryDelay: 0,
+      kills: 0,
+      startTime: worldTime,
+    };
+    bossHudEl?.classList.add('hidden');
+    bossHudEl?.classList.remove('enraged');
+    goArrowEl?.classList.add('hidden');
+    victoryOverlayEl?.classList.add('hidden');
+
     dummies = [
-      { id: 1, label: 'DUMMY 01', kind: 'dummy', x: 560, y: 425, z: 0, vx: 0, vz: 0, hp: 140, maxHp: 140, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, spiked: false, snareTimer: 0, stratagemMarked: false, stratagemTimer: 0 },
-      { id: 2, label: 'DUMMY 02', kind: 'dummy', x: 780, y: 378, z: 0, vx: 0, vz: 0, hp: 140, maxHp: 140, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, spiked: false, snareTimer: 0, stratagemMarked: false, stratagemTimer: 0 },
-      { id: 3, label: 'TARGET BOT', kind: 'bot', x: 1060, y: 462, z: 0, vx: 0, vz: 0, hp: 160, maxHp: 160, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, patrolOrigin: 1060, spiked: false, snareTimer: 0, stratagemMarked: false, stratagemTimer: 0 },
-      { id: 4, label: 'DUMMY 03', kind: 'dummy', x: 1380, y: 416, z: 0, vx: 0, vz: 0, hp: 140, maxHp: 140, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, spiked: false, snareTimer: 0, stratagemMarked: false, stratagemTimer: 0 },
-      { id: 5, label: 'TARGET BOT', kind: 'bot', x: 1710, y: 382, z: 0, vx: 0, vz: 0, hp: 160, maxHp: 160, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, patrolOrigin: 1710, spiked: false, snareTimer: 0, stratagemMarked: false, stratagemTimer: 0 },
-      { id: 6, label: 'HEAVY BAG', kind: 'heavy', x: 2050, y: 444, z: 0, vx: 0, vz: 0, hp: 240, maxHp: 240, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, spiked: false, snareTimer: 0, stratagemMarked: false, stratagemTimer: 0 },
+      // Sector 01 — Starport Gate (3 Moving Raiders)
+      createEnemy({ id: 1, label: 'RAIDER 01', kind: 'raider', x: 660, y: 422, hp: 95 }),
+      createEnemy({ id: 2, label: 'RAIDER 02', kind: 'raider', x: 920, y: 376, hp: 95 }),
+      createEnemy({ id: 3, label: 'RAIDER 03', kind: 'raider', x: 1160, y: 468, hp: 100 }),
+
+      // Sector 02 — Neon Plaza (3 Raiders + 2 Fast Strikers)
+      createEnemy({ id: 4, label: 'STRIKER 01', kind: 'striker', x: 1580, y: 384, hp: 80 }),
+      createEnemy({ id: 5, label: 'RAIDER 04', kind: 'raider', x: 1780, y: 454, hp: 100 }),
+      createEnemy({ id: 6, label: 'STRIKER 02', kind: 'striker', x: 2040, y: 412, hp: 85 }),
+      createEnemy({ id: 7, label: 'RAIDER 05', kind: 'raider', x: 2260, y: 372, hp: 105, dropsHeal: true }),
+      createEnemy({ id: 8, label: 'RAIDER 06', kind: 'raider', x: 2420, y: 466, hp: 105 }),
+
+      // Sector 03 — Cargo Overpass (2 Heavy Enforcers + 3 Raiders)
+      createEnemy({ id: 9, label: 'ENFORCER 01', kind: 'enforcer', x: 2820, y: 426, hp: 165, dropsHeal: true }),
+      createEnemy({ id: 10, label: 'RAIDER 07', kind: 'raider', x: 3040, y: 370, hp: 105 }),
+      createEnemy({ id: 11, label: 'RAIDER 08', kind: 'raider', x: 3260, y: 472, hp: 110 }),
+      createEnemy({ id: 12, label: 'ENFORCER 02', kind: 'enforcer', x: 3520, y: 418, hp: 175, dropsHeal: true }),
+      createEnemy({ id: 13, label: 'STRIKER 03', kind: 'striker', x: 3720, y: 388, hp: 90 }),
+
+      // Sector 04 — Final Boss Arena (OVERSEER MK-X)
+      createEnemy({ id: 99, label: 'OVERSEER MK-X', kind: 'boss', x: 4680, y: 428, hp: 760 }),
     ];
   }
 
@@ -586,6 +689,8 @@
     player.landSquash = 0;
     player.pendingExtraHits = [];
     player.summonFired = false;
+    player.invulnTimer = 0;
+    player.maxCombo = 0;
     clearChargeAndStack(false);
     cameraX = 0;
     summons = [];
@@ -2262,14 +2367,184 @@
     }
 
     if (dummy.hp <= 0) {
-      dummy.downTimer = 1.1;
-      dummy.respawnTimer = 2.0;
+      dummy.downTimer = 0.9;
       dummy.snareTimer = 0;
       dummy.stratagemMarked = false;
       dummy.stratagemTimer = 0;
-      addFloatText(dummy.x, hitY - 46, 'KO!', '#4ade80');
+      dummy.aiState = 'idle';
+      dummy.aiTimer = 0;
+
+      if (dummy.kind === 'boss') {
+        dummy.dead = true;
+        dummy.respawnTimer = 999999;
+        dummy.deathFade = 1.4;
+        stageState.bossDefeated = true;
+        stageState.victoryDelay = 1.15;
+        stageState.kills++;
+        bossHudEl?.classList.add('hidden');
+        audio.victoryFanfare();
+        hitstop = 0.16;
+        shake(0.55, 13);
+        effects.push({ kind: 'ring', x: dummy.x, y: hitY, r: 18, maxR: 220, color: '#fde047', life: 0.65, maxLife: 0.65 });
+        effects.push({ kind: 'starburst', x: dummy.x, y: hitY, r: 24, maxR: 165, color: '#f43f5e', life: 0.6, maxLife: 0.6 });
+        spawnBurst(dummy.x, hitY, '#fde047', 34, 320);
+        spawnBurst(dummy.x, hitY, '#f43f5e', 28, 280);
+        addFloatText(dummy.x, hitY - 58, 'BOSS DEFEATED!', '#fde047');
+        showCallout('OVERSEER MK-X DESTROYED — STAGE CLEAR!', '#fde047');
+      } else {
+        dummy.dead = true;
+        dummy.respawnTimer = 999999;
+        dummy.deathFade = 0.75;
+        stageState.kills++;
+        addFloatText(dummy.x, hitY - 46, 'KO!', '#4ade80');
+        if (dummy.dropsHeal) {
+          pickups.push({
+            x: Math.max(90, Math.min(STAGE_WIDTH - 90, dummy.x)),
+            y: Math.max(LANE_MIN_Y + 12, Math.min(LANE_MAX_Y - 12, dummy.y)),
+            heal: 35,
+            bobPhase: worldTime,
+          });
+          addFloatText(dummy.x, hitY - 22, '+HP DROP!', '#4ade80');
+        }
+      }
+    } else {
+      dummy.aggroed = true;
+      player.maxCombo = Math.max(player.maxCombo, player.combo);
+
+      // Interrupt windup on hit (Boss keeps brief super-armor during telegraph unless hit by a finisher or snared!)
+      if (dummy.aiState === 'windup') {
+        const canInterrupt =
+          dummy.kind === 'boss'
+            ? (isFinisher || !!opts.snare)
+            : dummy.kind === 'enforcer'
+              ? (!!opts.heavy || isFinisher || isCrit || !!opts.snare)
+              : true;
+        if (canInterrupt) {
+          dummy.aiState = 'stalk';
+          dummy.aiTimer = 0;
+          dummy.attackCd = Math.max(dummy.attackCd, 0.55);
+        }
+      }
+
+      if (dummy.kind === 'boss') {
+        if (!stageState.bossActivated) triggerBossIntro(dummy);
+        // Reduce knockback slightly on towering Boss so he stays threatening
+        dummy.vx *= 0.48;
+        if (opts.snare && opts.snare > 0) dummy.snareTimer = Math.min(dummy.snareTimer, 1.8);
+        if (!stageState.bossEnraged && dummy.hp <= dummy.maxHp * 0.5) {
+          triggerBossEnrage(dummy);
+        }
+      }
     }
     updateHudBars();
+    updateStageHud();
+  }
+
+  function damagePlayer(amount, knockDir, heavy = false) {
+    if (player.invulnTimer > 0 || player.state === 'ko' || stageState.bossDefeated) return;
+    clearChargeAndStack(true);
+    player.hp = Math.max(0, player.hp - amount);
+    player.lightStep = 0;
+    player.heavyStep = 0;
+    player.chainWindow = 0;
+    player.bufferedAction = null;
+    player.vx = knockDir * (heavy ? 245 : 165);
+    player.vy = 0;
+
+    if (player.hp <= 0) {
+      player.state = 'ko';
+      player.stateTime = 0;
+      player.stateDuration = 1.4;
+      player.vz = 260;
+      player.invulnTimer = 2.6;
+      audio.ko();
+      shake(0.28, 8);
+      spawnBurst(player.x, player.y - 46, '#ff5d73', 18, 185);
+      addFloatText(player.x, player.y - 115, 'DOWN! REVIVING...', '#ff5d73');
+      showCallout(`${currentHero().name}: DOWN — AUTO-REVIVING!`, '#ff5d73');
+    } else {
+      player.state = 'hurt';
+      player.stateTime = 0;
+      player.stateDuration = heavy ? 0.34 : 0.24;
+      player.invulnTimer = heavy ? 0.95 : 0.75;
+      if (heavy) player.vz = 180;
+      audio.hurt();
+      shake(heavy ? 0.2 : 0.12, heavy ? 6.5 : 3.8);
+      spawnBurst(player.x, player.y - player.z - 54, '#ff5d73', heavy ? 14 : 9, 155);
+      addFloatText(player.x, player.y - player.z - 112, `-${amount}`, '#ff5d73');
+    }
+    updateHudBars();
+  }
+
+  function triggerBossIntro(boss) {
+    if (stageState.bossActivated) return;
+    stageState.bossActivated = true;
+    boss.aggroed = true;
+    audio.bossWarning();
+    shake(0.32, 7.5);
+    effects.push({ kind: 'ring', x: boss.x, y: boss.y - 64, r: 16, maxR: 155, color: '#f43f5e', life: 0.48, maxLife: 0.48 });
+    showCallout('WARNING! BOSS: OVERSEER MK-X!', '#f43f5e');
+    updateStageHud();
+  }
+
+  function triggerBossEnrage(boss) {
+    stageState.bossEnraged = true;
+    boss.speed = 176;
+    boss.windupDur = 0.46;
+    boss.recoverDur = 0.5;
+    audio.bossWarning();
+    shake(0.36, 9.5);
+    effects.push({ kind: 'ring', x: boss.x, y: boss.y - 64, r: 20, maxR: 195, color: '#f97316', life: 0.52, maxLife: 0.52 });
+    spawnBurst(boss.x, boss.y - 64, '#f97316', 24, 240);
+    addFloatText(boss.x, boss.y - 148, 'PHASE 2 · ENRAGED!', '#fb923c');
+    showCallout('OVERSEER MK-X ENRAGED! REINFORCEMENTS INBOUND!', '#f97316');
+
+    // Spawn 2 Raider reinforcements + 1 Arena Med-Pack
+    const r1 = createEnemy({ id: nextEnemyId++, label: 'BACKUP 01', kind: 'raider', x: Math.max(BOSS_ARENA_X + 80, player.x - 240), y: 368, hp: 85 });
+    const r2 = createEnemy({ id: nextEnemyId++, label: 'BACKUP 02', kind: 'raider', x: Math.min(STAGE_WIDTH - 120, boss.x + 150), y: 486, hp: 85 });
+    r1.aggroed = true;
+    r2.aggroed = true;
+    dummies.push(r1, r2);
+    pickups.push({ x: Math.max(BOSS_ARENA_X + 180, Math.min(STAGE_WIDTH - 200, (player.x + boss.x) * 0.5)), y: 428, heal: 35, bobPhase: worldTime });
+    updateStageHud();
+  }
+
+  function showVictoryScreen() {
+    if (stageState.victoryShown) return;
+    stageState.victoryShown = true;
+    const elapsed = Math.max(1, Math.round(worldTime - stageState.startTime));
+    const mins = Math.floor(elapsed / 60);
+    const secs = String(elapsed % 60).padStart(2, '0');
+    victorySubEl.textContent = `${currentHero().name} & THE FATED FIVE DEFEATED OVERSEER MK-X!`;
+    victoryStatsEl.innerHTML = `
+      <div class="v-stat"><strong>${stageState.kills}</strong><span>FOES KO'D</span></div>
+      <div class="v-stat"><strong>${player.maxCombo}</strong><span>MAX COMBO</span></div>
+      <div class="v-stat"><strong>${mins}:${secs}</strong><span>CLEAR TIME</span></div>
+    `;
+    victoryOverlayEl?.classList.remove('hidden');
+  }
+
+  function updateStageHud() {
+    const boss = dummies.find((d) => d.kind === 'boss');
+    if (boss && !boss.dead && stageState.bossActivated) {
+      bossHudEl?.classList.remove('hidden');
+      bossHudEl?.classList.toggle('enraged', stageState.bossEnraged);
+      bossPhaseEl.textContent = stageState.bossEnraged ? 'ENRAGED' : 'BOSS';
+      bossNameEl.textContent = boss.label;
+      bossHpTextEl.textContent = `${Math.ceil(boss.hp)} / ${boss.maxHp}`;
+      bossHpFillEl.style.width = `${Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100))}%`;
+    } else {
+      bossHudEl?.classList.add('hidden');
+    }
+
+    // Show arcade GO -> arrow when no living enemy is nearby on-screen and more enemies wait ahead!
+    const livingAhead = dummies.some((d) => !d.dead && d.respawnTimer <= 0 && d.x > cameraX + VIEW_W - 60);
+    const livingOnScreen = dummies.some((d) => !d.dead && d.respawnTimer <= 0 && d.x >= cameraX - 40 && d.x <= cameraX + VIEW_W + 20);
+    if (mode === 'play' && !stageState.bossDefeated && livingAhead && !livingOnScreen) {
+      goArrowEl?.classList.remove('hidden');
+    } else {
+      goArrowEl?.classList.add('hidden');
+    }
   }
 
   // ===== UPDATE LOOP =====
@@ -2282,7 +2557,14 @@
     }
 
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+    if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
     if (player.landSquash > 0) player.landSquash = Math.max(0, player.landSquash - dt);
+    if (stageState.bossDefeated && !stageState.victoryShown) {
+      stageState.victoryDelay -= dt;
+      if (stageState.victoryDelay <= 0) {
+        showVictoryScreen();
+      }
+    }
     if (player.chainWindow > 0 && !ATTACK_STATES.has(player.state)) {
       player.chainWindow = Math.max(0, player.chainWindow - dt);
       if (player.chainWindow <= 0) {
@@ -2929,35 +3211,145 @@
       }
     }
 
-    // Update dummies with immobilize snare, Stratagem timer, floaty juggle gravity & ground bounce!
+    // Update moving enemies & Boss OVERSEER MK-X AI, snares, juggle physics, and ground bounce!
     for (const d of dummies) {
-      if (d.respawnTimer > 0) {
-        d.respawnTimer -= dt;
-        if (d.respawnTimer <= 0) {
-          d.hp = d.maxHp;
-          d.downTimer = 0;
-          d.hurtTimer = 0;
-          d.snareTimer = 0;
-          d.stratagemMarked = false;
-          d.stratagemTimer = 0;
-          d.vx = 0;
-          d.spiked = false;
-          spawnBurst(d.x, d.y - 46, '#57d8ff', 10, 110);
+      if (d.dead) {
+        if (d.deathFade > 0) d.deathFade = Math.max(0, d.deathFade - dt);
+        if (d.downTimer > 0) d.downTimer = Math.max(0, d.downTimer - dt);
+        d.x = Math.max(95, Math.min(STAGE_WIDTH - 95, d.x + d.vx * dt));
+        d.vx *= Math.pow(0.01, dt);
+        if (d.z > 0 || d.vz !== 0) {
+          d.z = Math.max(0, d.z + d.vz * dt);
+          d.vz -= GRAVITY * 0.85 * dt;
+          if (d.z <= 0) d.vz = 0;
         }
+        continue;
       }
 
       if (d.hurtTimer > 0) d.hurtTimer = Math.max(0, d.hurtTimer - dt);
       if (d.downTimer > 0) d.downTimer = Math.max(0, d.downTimer - dt);
       if (d.snareTimer > 0) d.snareTimer = Math.max(0, d.snareTimer - dt);
+      if (d.attackCd > 0) d.attackCd = Math.max(0, d.attackCd - dt);
       if (d.stratagemTimer > 0) {
         d.stratagemTimer = Math.max(0, d.stratagemTimer - dt);
         if (d.stratagemTimer <= 0) d.stratagemMarked = false;
       }
       d.wobble *= Math.pow(0.015, dt);
 
-      if (d.kind === 'bot' && d.respawnTimer <= 0 && d.hurtTimer <= 0 && d.downTimer <= 0 && d.snareTimer <= 0 && d.z <= 0) {
-        const patrolTarget = d.patrolOrigin + Math.sin(worldTime * 1.1 + d.id) * 85;
-        d.x += (patrolTarget - d.x) * Math.min(1, dt * 1.8);
+      // Boss arena activation when player approaches final sector
+      if (d.kind === 'boss' && !stageState.bossActivated && player.x >= BOSS_ARENA_X - 40) {
+        triggerBossIntro(d);
+      }
+
+      const canAct = d.hurtTimer <= 0 && d.downTimer <= 0 && d.snareTimer <= 0 && d.z <= 2 && player.state !== 'ko' && !stageState.bossDefeated;
+      const distX = player.x - d.x;
+      const distY = player.y - d.y;
+      const absX = Math.abs(distX);
+      const absY = Math.abs(distY);
+
+      if (!d.aggroed && absX < (d.kind === 'boss' ? 820 : 660)) {
+        d.aggroed = true;
+      }
+
+      if (canAct && d.aggroed) {
+        if (d.aiState === 'windup') {
+          d.aiTimer -= dt;
+          if (d.aiTimer <= 0) {
+            d.aiState = 'strike';
+            d.attackHitDone = false;
+            if (d.kind === 'boss' && d.attackPattern === 'slam') {
+              d.aiTimer = 0.24;
+              audio.enemyStrike(true);
+              shake(0.24, 7.5);
+              effects.push({ kind: 'ring', x: d.x, y: d.y - 10, r: 18, maxR: 180, color: '#f43f5e', life: 0.42, maxLife: 0.42 });
+              effects.push({ kind: 'ring', x: d.x, y: d.y - 10, r: 10, maxR: 125, color: '#fb923c', life: 0.34, maxLife: 0.34 });
+              spawnDust(d.x, d.y, 14);
+              if (Math.hypot(player.x - d.x, (player.y - d.y) * 1.45) <= 178 && player.z < 52) {
+                damagePlayer(20, player.x >= d.x ? 1 : -1, true);
+              }
+              d.attackHitDone = true;
+            } else if (d.kind === 'boss' && d.attackPattern === 'charge') {
+              d.aiTimer = 0.44;
+              d.vx = d.facing * 620;
+              audio.enemyStrike(true);
+              effects.push({ kind: 'ring', x: d.x, y: d.y - 54, r: 14, maxR: 72, color: '#f97316', life: 0.3, maxLife: 0.3 });
+            } else {
+              d.aiTimer = d.strikeDur;
+              d.vx = d.facing * (d.kind === 'boss' ? 175 : d.kind === 'striker' ? 155 : 115);
+              audio.enemyStrike(d.kind === 'boss' || d.kind === 'enforcer');
+              effects.push({ kind: 'slash_arc', x: d.x + d.facing * (d.atkRange * 0.65), y: d.y - 52, facing: d.facing, color: d.kind === 'boss' ? '#f43f5e' : '#fb7185', life: 0.18, maxLife: 0.18 });
+            }
+          }
+        } else if (d.aiState === 'strike') {
+          d.aiTimer -= dt;
+          if (d.kind === 'boss' && d.attackPattern === 'charge') {
+            d.vx = d.facing * 590;
+            if (Math.random() < 0.6) spawnDust(d.x - d.facing * 26, d.y, 1);
+            if (!d.attackHitDone && Math.abs(player.x - d.x) < 68 && Math.abs(player.y - d.y) < 38 && player.z < 56) {
+              d.attackHitDone = true;
+              damagePlayer(18, d.facing, true);
+            }
+          } else if (!d.attackHitDone) {
+            const reach = d.atkRange + 16;
+            const inFront = (player.x - d.x) * d.facing >= -14 && Math.abs(player.x - d.x) <= reach;
+            if (inFront && absY <= 34 && player.z < 48) {
+              d.attackHitDone = true;
+              damagePlayer(d.atkDamage, d.facing, d.kind === 'boss' || d.kind === 'enforcer');
+            }
+          }
+          if (d.aiTimer <= 0) {
+            d.aiState = 'recover';
+            d.aiTimer = d.recoverDur;
+            d.attackCd = d.kind === 'boss' ? (stageState.bossEnraged ? 0.65 : 0.95) : d.kind === 'striker' ? 0.85 : 1.15;
+          }
+        } else if (d.aiState === 'recover') {
+          d.aiTimer -= dt;
+          if (d.aiTimer <= 0) {
+            d.aiState = 'stalk';
+          }
+        } else {
+          // Stalk smoothly toward a flanking melee lane position around the player
+          d.facing = distX >= 0 ? 1 : -1;
+          const desiredX = Math.max(95, Math.min(STAGE_WIDTH - 95, player.x + d.flankSide * (d.atkRange * 0.82)));
+          const desiredY = Math.max(LANE_MIN_Y + 8, Math.min(LANE_MAX_Y - 8, player.y + (absX < 180 ? 0 : d.laneBias)));
+          const mx = desiredX - d.x;
+          const my = desiredY - d.y;
+          const distToSlot = Math.hypot(mx, my);
+
+          // Boss enraged bull-rush trigger from mid-range!
+          if (d.kind === 'boss' && stageState.bossEnraged && d.attackCd <= 0 && absX >= 175 && absX <= 460 && absY <= 42 && d.attackCount % 3 === 2) {
+            d.attackCount++;
+            d.attackPattern = 'charge';
+            d.aiState = 'windup';
+            d.aiTimer = 0.62;
+            d.chargeTargetX = player.x;
+            addFloatText(d.x, d.y - 142, 'CHARGE!', '#fb923c');
+          } else if (absX <= d.atkRange + 14 && absY <= 28 && d.attackCd <= 0) {
+            d.attackCount++;
+            d.aiState = 'windup';
+            if (d.kind === 'boss' && d.attackCount % 3 === 0) {
+              d.attackPattern = 'slam';
+              d.aiTimer = 0.72;
+              addFloatText(d.x, d.y - 142, 'SHOCKWAVE!', '#f43f5e');
+            } else {
+              d.attackPattern = 'strike';
+              d.aiTimer = d.windupDur;
+            }
+          } else if (distToSlot > 10) {
+            d.aiState = 'stalk';
+            const moveSpd = d.speed;
+            d.x = Math.max(95, Math.min(STAGE_WIDTH - 95, d.x + (mx / distToSlot) * moveSpd * dt));
+            d.y = Math.max(LANE_MIN_Y + 8, Math.min(LANE_MAX_Y - 8, d.y + (my / distToSlot) * (moveSpd * 0.72) * dt));
+            d.walkPhase += dt * (d.kind === 'striker' ? 13 : 9.5);
+          } else {
+            d.aiState = 'idle';
+          }
+        }
+      } else if (d.hurtTimer > 0 || d.downTimer > 0 || d.snareTimer > 0) {
+        if (d.aiState === 'strike' || d.aiState === 'recover') {
+          d.aiState = 'stalk';
+          d.aiTimer = 0;
+        }
       }
 
       if (d.snareTimer > 0) {
@@ -2969,7 +3361,7 @@
 
       if (d.z > 0 || d.vz !== 0) {
         d.z += d.vz * dt;
-        // Slightly floatier gravity on juggled dummies so air combos connect smoothly
+        // Slightly floatier gravity on juggled enemies so air combos connect smoothly
         d.vz -= GRAVITY * (d.spiked ? 1.1 : 0.72) * dt;
         if (d.z <= 0) {
           d.z = 0;
@@ -2987,6 +3379,21 @@
             d.vz = 0;
           }
         }
+      }
+    }
+
+    // Collect +HP Med-Pack pickups dropped by defeated enemies!
+    for (let i = pickups.length - 1; i >= 0; i--) {
+      const pk = pickups[i];
+      if (Math.abs(player.x - pk.x) < 46 && Math.abs(player.y - pk.y) < 34 && player.z < 48) {
+        const before = player.hp;
+        player.hp = Math.min(player.maxHp, player.hp + pk.heal);
+        const gained = Math.round(player.hp - before);
+        audio.pickupHeal();
+        effects.push({ kind: 'ring', x: pk.x, y: pk.y - 16, r: 8, maxR: 52, color: '#4ade80', life: 0.3, maxLife: 0.3 });
+        spawnBurst(pk.x, pk.y - 20, '#86efac', 14, 165);
+        addFloatText(player.x, player.y - player.z - 124, gained > 0 ? `+${gained} HP!` : 'FULL HP!', '#4ade80');
+        pickups.splice(i, 1);
       }
     }
 
@@ -3017,6 +3424,7 @@
     }
 
     updateHudBars();
+    updateStageHud();
   }
 
   // ===== RENDERING =====
@@ -3092,34 +3500,39 @@
     ctx.fillRect(0, 227.5, STAGE_WIDTH, 2);
 
     for (let sx = 120; sx < STAGE_WIDTH; sx += 360) {
-      const secNum = Math.floor(sx / 360) + 1;
-      ctx.fillStyle = '#243456';
+      const isBossZone = sx >= BOSS_ARENA_X;
+      const sectorName =
+        sx < 1300 ? 'SECTOR 01 · STARPORT GATE' :
+        sx < 2550 ? 'SECTOR 02 · NEON PLAZA' :
+        sx < BOSS_ARENA_X ? 'SECTOR 03 · CARGO OVERPASS' :
+        'FINAL SECTOR · BOSS ARENA';
+      ctx.fillStyle = isBossZone ? '#3b1d2e' : '#243456';
       ctx.fillRect(sx - 19, 214, 38, LANE_MIN_Y - 214);
-      ctx.fillStyle = '#3b5280';
+      ctx.fillStyle = isBossZone ? '#be123c' : '#3b5280';
       ctx.fillRect(sx - 15, 218, 7.5, LANE_MIN_Y - 220);
 
-      ctx.fillStyle = '#0e1629';
-      ctx.fillRect(sx + 56, 244, 166, 42);
-      ctx.strokeStyle = 'rgba(246, 198, 86, 0.55)';
+      ctx.fillStyle = isBossZone ? '#1d0b16' : '#0e1629';
+      ctx.fillRect(sx + 48, 244, 186, 42);
+      ctx.strokeStyle = isBossZone ? 'rgba(244, 63, 94, 0.78)' : 'rgba(246, 198, 86, 0.55)';
       ctx.lineWidth = 2;
-      ctx.strokeRect(sx + 56, 244, 166, 42);
-      ctx.fillStyle = '#ffe18d';
-      ctx.font = 'bold 12.5px system-ui, sans-serif';
+      ctx.strokeRect(sx + 48, 244, 186, 42);
+      ctx.fillStyle = isBossZone ? '#fda4af' : '#ffe18d';
+      ctx.font = 'bold 11.5px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(secNum === 1 ? 'THE FATED FIVE' : `TRAINING ZONE 0${secNum}`, sx + 139, 264);
-      ctx.fillStyle = '#7dd3fc';
-      ctx.font = 'bold 10px system-ui, sans-serif';
-      ctx.fillText(`${sx}m · PROMENADE`, sx + 139, 279);
+      ctx.fillText(sx === 120 ? 'THE FATED FIVE' : sectorName, sx + 141, 263);
+      ctx.fillStyle = isBossZone ? '#fb7185' : '#7dd3fc';
+      ctx.font = 'bold 9.5px system-ui, sans-serif';
+      ctx.fillText(isBossZone ? 'WARNING · HIGH THREAT' : `${sx}m · PROMENADE`, sx + 141, 279);
 
-      ctx.fillStyle = '#475f8c';
+      ctx.fillStyle = isBossZone ? '#881337' : '#475f8c';
       ctx.fillRect(sx - 3.5, 160, 7, 56);
-      ctx.fillStyle = '#fef08a';
+      ctx.fillStyle = isBossZone ? '#fb7185' : '#fef08a';
       ctx.beginPath();
       ctx.arc(sx, 158, 7.5, 0, Math.PI * 2);
       ctx.fill();
       const lg = ctx.createRadialGradient(sx, 158, 3, sx, 158, 78);
-      lg.addColorStop(0, 'rgba(254, 240, 138, 0.28)');
-      lg.addColorStop(1, 'rgba(254, 240, 138, 0)');
+      lg.addColorStop(0, isBossZone ? 'rgba(244, 63, 94, 0.34)' : 'rgba(254, 240, 138, 0.28)');
+      lg.addColorStop(1, isBossZone ? 'rgba(244, 63, 94, 0)' : 'rgba(254, 240, 138, 0)');
       ctx.fillStyle = lg;
       ctx.beginPath();
       ctx.arc(sx, 158, 78, 0, Math.PI * 2);
@@ -3130,6 +3543,7 @@
     ctx.fillRect(0, LANE_MIN_Y - 11, STAGE_WIDTH, 13);
     ctx.fillStyle = '#f6c656';
     for (let cx = 20; cx < STAGE_WIDTH; cx += 88) {
+      ctx.fillStyle = cx >= BOSS_ARENA_X ? '#f43f5e' : '#f6c656';
       ctx.fillRect(cx, LANE_MIN_Y - 7.5, 40, 3.8);
     }
 
@@ -3139,6 +3553,10 @@
     floorGrad.addColorStop(1, '#161f32');
     ctx.fillStyle = floorGrad;
     ctx.fillRect(0, LANE_MIN_Y, STAGE_WIDTH, H - LANE_MIN_Y);
+
+    // Subtle crimson floor tint inside Boss Arena
+    ctx.fillStyle = 'rgba(225, 29, 72, 0.08)';
+    ctx.fillRect(BOSS_ARENA_X, LANE_MIN_Y, STAGE_WIDTH - BOSS_ARENA_X, H - LANE_MIN_Y);
 
     ctx.strokeStyle = 'rgba(130, 165, 225, 0.11)';
     ctx.lineWidth = 1.5;
@@ -3157,97 +3575,260 @@
 
     ctx.fillStyle = 'rgba(246, 198, 86, 0.18)';
     for (let dx = 40; dx < STAGE_WIDTH; dx += 106) {
+      ctx.fillStyle = dx >= BOSS_ARENA_X ? 'rgba(244, 63, 94, 0.24)' : 'rgba(246, 198, 86, 0.18)';
       ctx.fillRect(dx, 424, 50, 4);
     }
 
     ctx.fillStyle = 'rgba(255, 93, 115, 0.35)';
     ctx.fillRect(36, LANE_MIN_Y, 5.5, LANE_MAX_Y - LANE_MIN_Y + 22);
+    ctx.fillRect(BOSS_ARENA_X, LANE_MIN_Y, 4, LANE_MAX_Y - LANE_MIN_Y + 22);
     ctx.fillRect(STAGE_WIDTH - 41.5, LANE_MIN_Y, 5.5, LANE_MAX_Y - LANE_MIN_Y + 22);
 
     ctx.restore();
   }
 
+  function drawPickups() {
+    for (const pk of pickups) {
+      const bob = Math.sin(worldTime * 5 + pk.bobPhase) * 5;
+      const py = pk.y - 16 + bob;
+      ctx.save();
+      ctx.fillStyle = 'rgba(5, 8, 18, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(pk.x, pk.y + 2, 16, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.shadowColor = '#4ade80';
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = '#0f291e';
+      ctx.strokeStyle = '#4ade80';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(pk.x - 13, py - 13, 26, 24, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#86efac';
+      ctx.fillRect(pk.x - 2.5, py - 8, 5, 14);
+      ctx.fillRect(pk.x - 7, py - 3.5, 14, 5);
+      ctx.restore();
+    }
+  }
+
   function drawDummy(d) {
+    if (d.dead && d.deathFade <= 0) return;
     const x = d.x;
     const y = d.y;
     const z = d.z;
     const flash = d.hurtTimer > 0.12;
     const knocked = d.downTimer > 0;
-    const fading = d.respawnTimer > 0;
+    const fading = d.dead || d.respawnTimer > 0;
+    const isBoss = d.kind === 'boss';
+    const isEnforcer = d.kind === 'enforcer';
+    const isStriker = d.kind === 'striker';
+    const isWindup = !fading && d.aiState === 'windup';
+    const isStriking = !fading && d.aiState === 'strike';
+    const walkBob = !fading && d.aiState === 'stalk' && z <= 2 ? -Math.abs(Math.sin(d.walkPhase)) * 5 : 0;
+
+    // Boss telegraph floor danger indicators (drawn beneath Boss!)
+    if (isBoss && isWindup && d.attackPattern === 'slam') {
+      const pulse = 0.65 + 0.35 * Math.sin(worldTime * 26);
+      ctx.save();
+      ctx.fillStyle = `rgba(244, 63, 94, ${(0.18 * pulse).toFixed(2)})`;
+      ctx.strokeStyle = '#f43f5e';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([10, 6]);
+      ctx.beginPath();
+      ctx.ellipse(x, y + 2, 175, 76, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    } else if (isBoss && isWindup && d.attackPattern === 'charge') {
+      const len = 390;
+      const x0 = d.facing === 1 ? x : x - len;
+      ctx.save();
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.22)';
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([12, 8]);
+      ctx.fillRect(x0, y - 24, len, 48);
+      ctx.strokeRect(x0, y - 24, len, 48);
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
 
     ctx.save();
     const shScale = Math.max(0.42, 1 - z / 340);
-    ctx.fillStyle = 'rgba(5, 8, 18, 0.5)';
+    ctx.fillStyle = 'rgba(5, 8, 18, 0.54)';
     ctx.beginPath();
-    ctx.ellipse(x, y + 2, 29 * shScale, 9.5 * shScale, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + 2, (isBoss ? 56 : isEnforcer ? 36 : 27) * shScale, (isBoss ? 16 : 9.5) * shScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    if (fading) ctx.globalAlpha = 0.28;
+    if (d.dead) {
+      ctx.globalAlpha = Math.max(0, d.deathFade / (isBoss ? 1.4 : 0.75));
+    } else if (fading) {
+      ctx.globalAlpha = 0.28;
+    }
 
-    ctx.translate(x, y - z);
+    ctx.translate(x, y - z + walkBob);
     if (knocked) {
       ctx.rotate((Math.PI / 2) * (d.wobble >= 0 ? 1 : -1));
       ctx.translate(0, -15);
     } else if (z > 6) {
-      // Tumbling spin slightly while juggled mid-air!
       ctx.rotate(d.wobble * 0.45);
     } else {
       ctx.rotate(d.wobble * 0.25);
     }
 
-    if (d.kind === 'bot') {
+    const f = d.facing || -1;
+    const windupGlow = isWindup && Math.floor(worldTime * 18) % 2 === 0;
+
+    if (isBoss) {
+      // Towering Geometric Placeholder Boss — OVERSEER MK-X!
+      const angry = stageState.bossEnraged;
+      const accent = windupGlow ? '#fde047' : angry ? '#f97316' : '#f43f5e';
+      // Floating shoulder pylons
+      const pylonBob = Math.sin(worldTime * 6) * 5;
+      ctx.fillStyle = flash ? '#ffffff' : '#1e1b2e';
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(-62, -126 + pylonBob, 20, 44, 5);
+      ctx.roundRect(42, -126 - pylonBob, 20, 44, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Legs
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-30, -34, 20, 34);
+      ctx.fillRect(10, -34, 20, 34);
+
+      // Massive Armored Torso
+      ctx.fillStyle = flash ? '#ffffff' : angry ? '#3b1520' : '#261a33';
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(-42, -124);
+      ctx.lineTo(42, -124);
+      ctx.lineTo(48, -80);
+      ctx.lineTo(34, -32);
+      ctx.lineTo(-34, -32);
+      ctx.lineTo(-48, -80);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Crown & Glowing Visor
+      ctx.fillStyle = accent;
+      ctx.fillRect(f === 1 ? -4 : -28, -110, 32, 11);
+      // Glowing Power Core
+      ctx.shadowColor = accent;
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.arc(0, -72, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Placeholder Heavy Strike Arm
+      const armReach = isStriking ? 68 : isWindup ? -18 : 26;
+      ctx.fillStyle = flash ? '#ffffff' : accent;
+      ctx.strokeStyle = '#fff1f2';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect(f === 1 ? 20 : -20 - Math.abs(armReach) - 22, -92, Math.abs(armReach) + 22, 22, 8);
+      ctx.fill();
+      ctx.stroke();
+    } else if (isEnforcer) {
+      // Heavy Armored Geometric Placeholder Brute
+      const accent = windupGlow ? '#fde047' : '#f59e0b';
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-18, -24, 13, 24);
+      ctx.fillRect(5, -24, 13, 24);
       ctx.fillStyle = flash ? '#ffffff' : '#334155';
-      ctx.strokeStyle = flash ? '#fde047' : '#38bdf8';
-      ctx.lineWidth = 2.4;
-      ctx.fillRect(-21, -76, 42, 50);
-      ctx.strokeRect(-21, -76, 42, 50);
-      ctx.fillStyle = flash ? '#fde047' : '#38bdf8';
-      ctx.fillRect(-13, -63, 26, 9.5);
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(-13, -26, 26, 18);
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(-9, -8, 18, 4);
-    } else if (d.kind === 'heavy') {
-      ctx.fillStyle = flash ? '#ffffff' : '#475569';
-      ctx.strokeStyle = '#f59e0b';
-      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
-      ctx.roundRect(-25, -95, 50, 89, 10);
+      ctx.roundRect(-28, -96, 56, 74, 10);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = flash ? '#fde047' : '#f59e0b';
-      ctx.fillRect(-23, -66, 46, 9.5);
-      ctx.fillRect(-23, -43, 46, 9.5);
+      ctx.fillStyle = accent;
+      ctx.fillRect(f === 1 ? -2 : -22, -82, 24, 10);
+      // Strike Arm
+      const ext = isStriking ? 44 : isWindup ? -14 : 14;
+      ctx.fillStyle = isStriking ? '#fde047' : accent;
+      ctx.fillRect(f === 1 ? 16 : -16 - (18 + Math.max(0, ext)), -66, 18 + Math.max(0, ext), 16);
+    } else if (isStriker) {
+      // Fast Agile Geometric Placeholder Striker
+      const accent = windupGlow ? '#fde047' : '#38bdf8';
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-12, -22, 9, 22);
+      ctx.fillRect(3, -22, 9, 22);
+      ctx.fillStyle = flash ? '#ffffff' : '#1e293b';
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(0, -86);
+      ctx.lineTo(22, -54);
+      ctx.lineTo(15, -20);
+      ctx.lineTo(-15, -20);
+      ctx.lineTo(-22, -54);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = accent;
+      ctx.fillRect(f === 1 ? 0 : -18, -68, 18, 7);
+      if (isStriking || isWindup) {
+        const len = isStriking ? 42 : 14;
+        ctx.fillStyle = isStriking ? '#e0f2fe' : '#fde047';
+        ctx.fillRect(f === 1 ? 10 : -10 - len, -54, len, 10);
+      }
     } else {
-      ctx.fillStyle = '#64748b';
-      ctx.fillRect(-17, -9.5, 34, 9.5);
-      ctx.fillStyle = '#92400e';
-      ctx.fillRect(-5.5, -83, 11, 75);
-      ctx.fillRect(-27, -60, 54, 8.5);
-      ctx.fillStyle = flash ? '#ffffff' : '#b45309';
-      ctx.strokeStyle = '#fde68a';
-      ctx.lineWidth = 2;
+      // Raider Grunt Placeholder Fighter
+      const accent = windupGlow ? '#fde047' : '#fb7185';
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-14, -22, 10, 22);
+      ctx.fillRect(4, -22, 10, 22);
+      ctx.fillStyle = flash ? '#ffffff' : '#2d1e33';
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.roundRect(-16.5, -70, 33, 40, 6);
+      ctx.roundRect(-20, -76, 40, 56, 8);
       ctx.fill();
       ctx.stroke();
-      ctx.strokeStyle = flash ? '#ef4444' : '#fef3c7';
+      // Visor facing player
+      ctx.fillStyle = accent;
+      ctx.fillRect(f === 1 ? 0 : -20, -64, 20, 8);
+      // Head dome
+      ctx.fillStyle = flash ? '#ffffff' : '#43284a';
+      ctx.strokeStyle = accent;
       ctx.beginPath();
-      ctx.arc(0, -49.5, 8.8, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = '#ef4444';
-      ctx.beginPath();
-      ctx.arc(0, -49.5, 3.9, 0, Math.PI * 2);
+      ctx.arc(0, -84, 13, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = flash ? '#ffffff' : '#d97706';
-      ctx.beginPath();
-      ctx.arc(0, -83, 12.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#fef3c7';
       ctx.stroke();
+      // Basic Attack Strike Arm
+      const armLen = isStriking ? 42 : isWindup ? 14 : 16;
+      const armX = f === 1 ? (isWindup ? -6 : 14) : (isWindup ? -8 : -14 - armLen);
+      ctx.fillStyle = isStriking ? '#fde047' : accent;
+      ctx.beginPath();
+      ctx.roundRect(armX, -58, armLen, 12, 5);
+      ctx.fill();
     }
 
     ctx.restore();
+
+    // Overhead crisp "!" attack telegraph alert!
+    if (isWindup) {
+      ctx.save();
+      const alertY = y - z - (isBoss ? 156 : isEnforcer ? 122 : 112);
+      ctx.font = '900 18px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = windupGlow ? '#fde047' : '#f43f5e';
+      ctx.strokeStyle = '#090e1c';
+      ctx.lineWidth = 4;
+      ctx.strokeText('!', x, alertY);
+      ctx.fillText('!', x, alertY);
+      ctx.restore();
+    }
 
     if (!fading && d.snareTimer > 0) {
       // Glowing tangled golden bola cords immobilizing the dummy!
@@ -3302,8 +3883,8 @@
       ctx.restore();
     }
 
-    if (!fading) {
-      const barY = y - z - (d.kind === 'heavy' ? 112 : 108);
+    if (!fading && !isBoss) {
+      const barY = y - z - (isEnforcer ? 114 : 106);
       ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
       ctx.fillRect(x - 27, barY, 54, 6.8);
       const pct = Math.max(0, d.hp / d.maxHp);
@@ -3314,7 +3895,7 @@
       ctx.textAlign = 'center';
       ctx.fillText(d.label, x, barY - 4);
 
-      // Status badges above dummy (SNARED and/or +50% CRIT)
+      // Status badges above enemy (SNARED and/or +50% CRIT)
       let tagY = barY - 17;
       if (d.stratagemMarked || isStratPreview) {
         const txt = isStratPreview ? 'HIGHLIGHTED' : '+50% CRIT';
@@ -3920,6 +4501,10 @@
               ? '#f0abfc'
               : hero.accent;
       ctx.shadowBlur = player.state === 'special' || player.chargeTier >= 2 ? 24 : 16;
+    }
+
+    if (player.invulnTimer > 0 && Math.floor(worldTime * 20) % 2 === 0) {
+      ctx.globalAlpha = 0.5;
     }
 
     ctx.drawImage(img, -anchorX, -drawH, drawW, drawH);
@@ -4569,6 +5154,7 @@
     ctx.save();
     ctx.translate(-cameraX, 0);
 
+    drawPickups();
     const drawables = [
       { y: player.y, draw: drawPlayer },
       ...allies.map((a) => ({ y: a.y, draw: () => drawAlly(a) })),
@@ -4586,25 +5172,34 @@
     ctx.restore();
 
     const isMobileLandscape = window.innerHeight <= 540 && window.innerWidth > window.innerHeight;
-    const mapW = 168;
+    const mapW = 192;
     const mapH = 7.5;
     const mx = VIEW_W - mapW - 16;
     const my = isMobileLandscape ? 92 : 14;
-    ctx.fillStyle = 'rgba(11, 16, 32, 0.72)';
+    ctx.fillStyle = 'rgba(11, 16, 32, 0.76)';
     ctx.beginPath();
     ctx.roundRect(mx - 6, my - 5, mapW + 12, mapH + 10, 5);
     ctx.fill();
     ctx.fillStyle = 'rgba(148, 163, 184, 0.25)';
     ctx.fillRect(mx, my, mapW, mapH);
+    // Subtle crimson tint on Boss Arena end of minimap
+    const bossStartX = mx + (BOSS_ARENA_X / STAGE_WIDTH) * mapW;
+    ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
+    ctx.fillRect(bossStartX, my, mx + mapW - bossStartX, mapH);
     for (const d of dummies) {
-      if (d.respawnTimer > 0) continue;
-      ctx.fillStyle = '#f87171';
-      ctx.fillRect(mx + (d.x / STAGE_WIDTH) * mapW - 2, my + 1, 4, mapH - 2);
+      if (d.dead || d.respawnTimer > 0) continue;
+      if (d.kind === 'boss') {
+        ctx.fillStyle = stageState.bossEnraged ? '#fb923c' : '#f43f5e';
+        ctx.fillRect(mx + (d.x / STAGE_WIDTH) * mapW - 3.5, my - 2, 7, mapH + 4);
+      } else {
+        ctx.fillStyle = d.kind === 'enforcer' ? '#f59e0b' : d.kind === 'striker' ? '#38bdf8' : '#f87171';
+        ctx.fillRect(mx + (d.x / STAGE_WIDTH) * mapW - 1.8, my + 1, 3.6, mapH - 2);
+      }
     }
     for (const a of allies) {
       ctx.fillStyle = HEROES[a.heroIdx].accent;
       ctx.globalAlpha = 0.65;
-      ctx.fillRect(mx + (a.x / STAGE_WIDTH) * mapW - 2, my + 1, 4, mapH - 2);
+      ctx.fillRect(mx + (a.x / STAGE_WIDTH) * mapW - 1.8, my + 1, 3.6, mapH - 2);
     }
     for (const s of summons) {
       ctx.fillStyle = s.color;
@@ -4699,9 +5294,8 @@
   }
 
   function resetDummies() {
-    spawnDummies();
-    audio.select();
-    showCallout('TRAINING DUMMIES RESET', '#57d8ff');
+    startGame(player.heroIdx);
+    showCallout('STAGE & ENEMIES RESET', '#57d8ff');
   }
 
   function toggleSound() {
@@ -4711,6 +5305,8 @@
   }
 
   btnStart.addEventListener('click', () => startGame(selectedIdx));
+  btnPlayAgain?.addEventListener('click', () => startGame(player.heroIdx));
+  btnVictoryRoster?.addEventListener('click', returnToRoster);
   btnParty.addEventListener('click', togglePartyFollow);
   btnHurt.addEventListener('click', () => triggerAction('hurt'));
   btnKo.addEventListener('click', () => triggerAction('ko'));

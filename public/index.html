@@ -97,6 +97,38 @@
         <div id="move-callout" class="move-callout" aria-live="polite"></div>
         <div id="combo-chain" class="combo-chain hidden" aria-live="polite"></div>
 
+        <!-- Arcade Advance Arrow (flashes when zone is clear and enemies/boss wait ahead) -->
+        <div id="go-arrow" class="go-arrow hidden" aria-hidden="true">
+          <span>GO</span>
+          <span class="go-chevron">&#10140;</span>
+        </div>
+
+        <!-- Boss Health Bar Overlay -->
+        <div id="boss-hud" class="boss-hud hidden" aria-live="polite">
+          <div class="boss-hud-header">
+            <span class="boss-badge" id="boss-phase">BOSS</span>
+            <strong id="boss-name">OVERSEER MK-X</strong>
+            <span class="boss-hp-num" id="boss-hp-text">760 / 760</span>
+          </div>
+          <div class="boss-bar-track">
+            <div id="boss-hp-fill" class="boss-bar-fill" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <!-- Stage Clear Victory Overlay -->
+        <div id="victory-overlay" class="victory-overlay hidden" role="dialog" aria-label="Stage Clear">
+          <div class="victory-card">
+            <p class="victory-eyebrow">STARPORT PROMENADE SECURED</p>
+            <h2 class="victory-title">STAGE CLEAR!</h2>
+            <p class="victory-sub" id="victory-sub">OVERSEER MK-X DEFEATED</p>
+            <div class="victory-stats" id="victory-stats"></div>
+            <div class="victory-actions">
+              <button id="btn-play-again" class="btn-play" type="button">PLAY AGAIN</button>
+              <button id="btn-victory-roster" class="tool-btn primary victory-roster-btn" type="button">CHANGE HERO</button>
+            </div>
+          </div>
+        </div>
+
         <!-- Click / Touch Anywhere Floating Joystick -->
         <div id="floating-joystick" class="floating-joystick hidden" aria-hidden="true">
           <div class="joy-ring">

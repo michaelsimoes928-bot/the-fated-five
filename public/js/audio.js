@@ -182,6 +182,38 @@
       }
     }
 
+    enemyStrike(heavy = false) {
+      this.noise(heavy ? 0.14 : 0.08, heavy ? 0.16 : 0.11, heavy ? 320 : 680);
+      this.tone(heavy ? 220 : 310, heavy ? 68 : 110, heavy ? 0.16 : 0.1, 'sawtooth', heavy ? 0.13 : 0.09);
+    }
+
+    bossWarning() {
+      for (let i = 0; i < 3; i++) {
+        this.tone(520, 340, 0.16, 'sawtooth', 0.12, i * 0.24);
+        this.tone(260, 170, 0.16, 'square', 0.08, i * 0.24 + 0.05);
+      }
+    }
+
+    pickupHeal() {
+      const notes = [523, 659, 784, 1046];
+      notes.forEach((f, i) => {
+        this.tone(f, f * 1.04, 0.13, 'triangle', 0.1, i * 0.05);
+      });
+    }
+
+    victoryFanfare() {
+      const fanfare = [
+        [523, 0.0, 0.14],
+        [659, 0.13, 0.14],
+        [784, 0.26, 0.16],
+        [1046, 0.42, 0.36],
+        [784, 0.42, 0.36],
+      ];
+      fanfare.forEach(([f, d, dur]) => {
+        this.tone(f, f * 1.01, dur, 'triangle', 0.13, d);
+      });
+    }
+
     attack(kind) {
       switch (kind) {
         case 'bite':
