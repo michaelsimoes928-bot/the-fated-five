@@ -6,7 +6,7 @@ window.FATED_HEROES = [
     name: 'SPREE',
     role: 'Unitar Solarian',
     tagline: 'Radiant powerhouse chaining 5-hit solar flurries & 3-hit flare charges.',
-    bio: 'An armored Unitar Solarian who chains 5-hit Solar Fist flurries into 3-hit Solar Flare charges, sky-high launchers, and a massive Black Hole Crush.',
+    bio: 'An armored Unitar Solarian who chains 5-hit Solar Fist flurries into 3-hit Solar Flare charges, sky-high launchers, and a hold-to-charge thrown Black Hole Crush.',
     accent: '#c084fc',
     accentGlow: 'rgba(192, 132, 252, 0.45)',
     scale: 2.95,
@@ -15,6 +15,7 @@ window.FATED_HEROES = [
     jumpPower: 535,
     maxHp: 130,
     moveLabel: 'WALK',
+    chargeableSpecial: true,
     stats: { power: 95, speed: 72, reach: 78, special: 96 },
     moves: {
       // 5-Hit Light Chain (J x 5)
@@ -30,8 +31,8 @@ window.FATED_HEROES = [
       // Air Moves
       air1: { name: 'Air Solar Knee', sfx: 'solar_punch', duration: 0.25, activeStart: 0.05, activeEnd: 0.17, cancelStart: 0.1, damage: 14, reachX: 104, offsetX: 24, depthZ: 52, knockback: 80, juggleZ: 290, lunge: 95, vfx: 'solar_orb' },
       air2: { name: 'Meteor Hoof Dive', sfx: 'solar_dash', duration: 0.36, activeStart: 0.06, activeEnd: 0.28, damage: 26, reachX: 122, offsetX: 26, depthZ: 58, knockback: 240, spike: true, heavy: true, diveVx: 290, diveVz: -520, vfx: 'solar_flare' },
-      // Special
-      special: { name: 'Black Hole Crush', sfx: 'black_hole', duration: 0.84, activeStart: 0.14, activeEnd: 0.72, damage: 48, reachX: 290, offsetX: 155, depthZ: 135, knockback: 280, launchZ: 260, lunge: 45, heavy: true, pull: true, vfx: 'black_hole' },
+      // Special (Hold L/SP to charge, release to throw!)
+      special: { name: 'Black Hole Crush', sfx: 'black_hole', duration: 0.48, activeStart: 0.08, activeEnd: 0.36, damage: 48, reachX: 290, offsetX: 155, depthZ: 135, knockback: 280, launchZ: 260, lunge: 85, heavy: true, pull: true, maxChargeTime: 1.25, projectileOnly: true, vfx: 'black_hole' },
     },
   },
   {

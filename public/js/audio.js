@@ -138,6 +138,12 @@
       this.noise(0.2, 0.11, 1400, 0.05);
     }
 
+    blackHoleBurst(ratio = 0.5) {
+      this.noise(0.26 + ratio * 0.14, 0.22 + ratio * 0.08, 220);
+      this.tone(240 + ratio * 120, 42, 0.48 + ratio * 0.16, 'sawtooth', 0.18);
+      this.tone(580 + ratio * 220, 95, 0.42, 'sine', 0.13, 0.03);
+    }
+
     attack(kind) {
       switch (kind) {
         case 'solar_punch':

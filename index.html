@@ -1204,6 +1204,12 @@ window.FATED_EMBEDDED_MANIFEST = {"spree":{"idle_0":{"w":129,"h":148,"anchorX":6
       this.noise(0.2, 0.11, 1400, 0.05);
     }
 
+    blackHoleBurst(ratio = 0.5) {
+      this.noise(0.26 + ratio * 0.14, 0.22 + ratio * 0.08, 220);
+      this.tone(240 + ratio * 120, 42, 0.48 + ratio * 0.16, 'sawtooth', 0.18);
+      this.tone(580 + ratio * 220, 95, 0.42, 'sine', 0.13, 0.03);
+    }
+
     attack(kind) {
       switch (kind) {
         case 'solar_punch':
@@ -1290,7 +1296,7 @@ window.FATED_HEROES = [
     name: 'SPREE',
     role: 'Unitar Solarian',
     tagline: 'Radiant powerhouse chaining 5-hit solar flurries & 3-hit flare charges.',
-    bio: 'An armored Unitar Solarian who chains 5-hit Solar Fist flurries into 3-hit Solar Flare charges, sky-high launchers, and a massive Black Hole Crush.',
+    bio: 'An armored Unitar Solarian who chains 5-hit Solar Fist flurries into 3-hit Solar Flare charges, sky-high launchers, and a hold-to-charge thrown Black Hole Crush.',
     accent: '#c084fc',
     accentGlow: 'rgba(192, 132, 252, 0.45)',
     scale: 2.95,
@@ -1299,6 +1305,7 @@ window.FATED_HEROES = [
     jumpPower: 535,
     maxHp: 130,
     moveLabel: 'WALK',
+    chargeableSpecial: true,
     stats: { power: 95, speed: 72, reach: 78, special: 96 },
     moves: {
       // 5-Hit Light Chain (J x 5)
@@ -1314,8 +1321,8 @@ window.FATED_HEROES = [
       // Air Moves
       air1: { name: 'Air Solar Knee', sfx: 'solar_punch', duration: 0.25, activeStart: 0.05, activeEnd: 0.17, cancelStart: 0.1, damage: 14, reachX: 104, offsetX: 24, depthZ: 52, knockback: 80, juggleZ: 290, lunge: 95, vfx: 'solar_orb' },
       air2: { name: 'Meteor Hoof Dive', sfx: 'solar_dash', duration: 0.36, activeStart: 0.06, activeEnd: 0.28, damage: 26, reachX: 122, offsetX: 26, depthZ: 58, knockback: 240, spike: true, heavy: true, diveVx: 290, diveVz: -520, vfx: 'solar_flare' },
-      // Special
-      special: { name: 'Black Hole Crush', sfx: 'black_hole', duration: 0.84, activeStart: 0.14, activeEnd: 0.72, damage: 48, reachX: 290, offsetX: 155, depthZ: 135, knockback: 280, launchZ: 260, lunge: 45, heavy: true, pull: true, vfx: 'black_hole' },
+      // Special (Hold L/SP to charge, release to throw!)
+      special: { name: 'Black Hole Crush', sfx: 'black_hole', duration: 0.48, activeStart: 0.08, activeEnd: 0.36, damage: 48, reachX: 290, offsetX: 155, depthZ: 135, knockback: 280, launchZ: 260, lunge: 85, heavy: true, pull: true, maxChargeTime: 1.25, projectileOnly: true, vfx: 'black_hole' },
     },
   },
   {
@@ -1627,6 +1634,8 @@ window.FATED_HEROES = [
     chargeTime: 0,
     chargeTier: 0,
     heavyHeld: false,
+    specialHeld: false,
+    specialChargeCancelType: null,
     summonFired: false,
   };
 
@@ -1795,6 +1804,7 @@ window.FATED_HEROES = [
     detailBio.textContent = hero.bio;
 
     const heavyKeyLabel = hero.chargeableHeavy ? 'Hold K · Charge Beam' : 'K×3 · Heavy Chain';
+    const specialKeyLabel = hero.chargeableSpecial ? 'Hold L · Charge & Throw' : 'L · Super Cancel';
     detailMoves.innerHTML = `
       <div class="move-pill">
         <div class="move-pill-key">J×5 · Light Chain</div>
@@ -1805,7 +1815,7 @@ window.FATED_HEROES = [
         <div class="move-pill-name">${hero.moves.heavy1.name} → ${hero.moves.heavy3.name}</div>
       </div>
       <div class="move-pill">
-        <div class="move-pill-key">L · Super Cancel</div>
+        <div class="move-pill-key">${specialKeyLabel}</div>
         <div class="move-pill-name">${hero.moves.special.name}</div>
       </div>
     `;
@@ -1860,7 +1870,16 @@ window.FATED_HEROES = [
         lblAtk2.textContent = hero.moves[nextH].name;
       }
     }
-    lblSpc.textContent = hero.moves.special.name;
+    if (hero.chargeableSpecial) {
+      if (player.state === 'special_charging') {
+        lblSpc.textContent =
+          player.chargeTier >= 2 ? 'MAX · RELEASE!' : player.chargeTier === 1 ? 'CHARGED · THROW' : 'CHARGING...';
+      } else {
+        lblSpc.textContent = 'Hold: Black Hole';
+      }
+    } else {
+      lblSpc.textContent = hero.moves.special.name;
+    }
   }
 
   function syncHudToHero() {
@@ -1968,7 +1987,10 @@ window.FATED_HEROES = [
     player.chargeTime = 0;
     player.chargeTier = 0;
     player.heavyHeld = false;
+    player.specialHeld = false;
+    player.specialChargeCancelType = null;
     diamondButtons.attack2?.classList.remove('pressed');
+    diamondButtons.special?.classList.remove('pressed');
   }
 
   function startGame(idx) {
@@ -2135,14 +2157,15 @@ window.FATED_HEROES = [
     const hero = currentHero();
     const st = player.state;
     const isAttacking = ATTACK_STATES.has(st);
-    const isCharging = st === 'charging';
+    const isCharging = st === 'charging' || st === 'special_charging';
     const curMove = isAttacking ? hero.moves[st] : null;
     const pastCancel = !isAttacking || (curMove && player.stateTime >= (curMove.cancelStart ?? curMove.duration * 0.65));
 
     if (st === 'hurt' || st === 'ko') return null;
 
-    // JUMP / JUMP CANCEL from Launchers (light5 or heavy3) or out of charge!
+    // JUMP / JUMP CANCEL from Launchers (light5 or heavy3) or out of beam charge!
     if (action === 'jump') {
+      if (st === 'special_charging') return null;
       if (player.z > 0.5) return null;
       if (!isAttacking) return { moveKey: 'jump', cancelType: null };
       if (curMove?.jumpCancelable && pastCancel) {
@@ -2151,12 +2174,14 @@ window.FATED_HEROES = [
       return null;
     }
 
-    // SPECIAL / SUPER CANCEL from any light, heavy, air move, or charge!
+    // SPECIAL / SUPER CANCEL from any light, heavy, air move, or beam charge!
     if (action === 'special') {
+      if (st === 'special_charging') return null;
       if (player.sp < 25) return { blockedReason: 'CHARGING...' };
-      if (!isAttacking) return { moveKey: 'special', cancelType: null };
+      const targetKey = hero.chargeableSpecial ? 'special_charge_start' : 'special';
+      if (!isAttacking) return { moveKey: targetKey, cancelType: null };
       if (st !== 'special' && pastCancel) {
-        return { moveKey: 'special', cancelType: 'SUPER CANCEL' };
+        return { moveKey: targetKey, cancelType: 'SUPER CANCEL' };
       }
       return null;
     }
@@ -2288,9 +2313,159 @@ window.FATED_HEROES = [
     }
   }
 
+  function enterSpecialCharge(cancelType = null) {
+    const hero = currentHero();
+    player.sp = Math.max(0, player.sp - 25);
+    player.state = 'special_charging';
+    player.stateTime = 0;
+    player.stateDuration = 2.8;
+    player.chargeActive = true;
+    player.chargeTime = 0;
+    player.chargeTier = 0;
+    player.specialChargeCancelType = cancelType || null;
+    player.lightStep = 0;
+    player.heavyStep = 0;
+    player.chainWindow = 0;
+    player.vx *= 0.25;
+    player.vy = 0;
+
+    if (cancelType === 'SUPER CANCEL') {
+      player.cancelBonus = 1.25;
+      audio.cancelFlash(true);
+      effects.push({ kind: 'ring', x: player.x, y: player.y - player.z - 64, r: 12, maxR: 112, color: '#e879f9', life: 0.34, maxLife: 0.34 });
+      addFloatText(player.x, player.y - player.z - 134, 'SUPER CANCEL!', '#f0abfc');
+      hitstop = Math.max(hitstop, 0.06);
+    } else {
+      player.cancelBonus = 1;
+    }
+
+    diamondButtons.special?.classList.add('pressed');
+    audio.chargePulse(0);
+    const ox = player.x + player.facing * 88;
+    const oy = player.y - player.z - 82;
+    effects.push({ kind: 'ring', x: ox, y: oy, r: 52, maxR: 10, color: '#c084fc', life: 0.26, maxLife: 0.26 });
+    showCallout(`${hero.name}: CHARGING BLACK HOLE... (RELEASE TO THROW!)`, '#c084fc');
+    updateActionLabels();
+    updateHudBars();
+  }
+
+  function releaseChargedBlackHole() {
+    if (player.state !== 'special_charging') return;
+    const hero = currentHero();
+    const move = hero.moves.special;
+    const maxCharge = move?.maxChargeTime || 1.25;
+    const ratio = Math.max(0, Math.min(1, player.chargeTime / maxCharge));
+    const f = player.facing;
+    const cancelType = player.specialChargeCancelType;
+
+    player.chargeActive = false;
+    player.chargeTime = 0;
+    player.chargeTier = 0;
+    player.specialChargeCancelType = null;
+    diamondButtons.special?.classList.remove('pressed');
+
+    if (player.comboTimer <= 0) player.chainHistory = [];
+    player.chainHistory.push(move.name);
+    if (player.chainHistory.length > 8) player.chainHistory.shift();
+
+    player.state = 'special';
+    player.stateTime = 0;
+    player.stateDuration = move?.duration || 0.48;
+    player.moveHitSet = new Set();
+    player.hasHitThisMove = false;
+    player.projectileFired = true;
+    player.barrageFired = false;
+    player.vx = f * (85 + ratio * 55);
+
+    const orbRadius = 24 + ratio * 32;
+    const pullRadius = 155 + ratio * 155;
+    const life = 1.05 + ratio * 0.95;
+    const launchX = player.x + f * 96;
+    const launchZ = player.z + 82;
+
+    projectiles.push({
+      kind: 'black_hole',
+      x: launchX,
+      y: player.y,
+      z: launchZ,
+      vx: f * (520 + ratio * 165),
+      vy: 0,
+      traveled: 0,
+      range: 9999,
+      damage: Math.round((8 + ratio * 9) * player.cancelBonus),
+      burstDamage: Math.round((34 + ratio * 46) * player.cancelBonus),
+      radius: orbRadius,
+      pullRadius,
+      chargeRatio: ratio,
+      launchZ: 250 + ratio * 175,
+      life,
+      maxLife: life,
+      tickTimer: 0.08,
+      tickInterval: 0.16,
+      color: '#c084fc',
+      facing: f,
+      hitSet: new Set(),
+      spin: 0,
+    });
+
+    audio.attack('black_hole');
+    shake(0.2 + ratio * 0.18, 5 + ratio * 5.5);
+    effects.push({
+      kind: 'ring',
+      x: launchX,
+      y: player.y - launchZ,
+      r: 14,
+      maxR: 78 + ratio * 72,
+      color: ratio >= 0.95 ? '#fde047' : '#c084fc',
+      life: 0.36,
+      maxLife: 0.36,
+    });
+    spawnBurst(launchX, player.y - launchZ, ratio >= 0.95 ? '#fde047' : '#c084fc', 16 + Math.round(ratio * 18), 220);
+
+    const tierLabel = ratio >= 0.95 ? 'SUPERMASSIVE BLACK HOLE!' : ratio >= 0.44 ? 'CHARGED BLACK HOLE!' : 'BLACK HOLE THROW!';
+    const prefix = cancelType === 'SUPER CANCEL' ? 'SUPER CANCEL · ' : '';
+    addFloatText(player.x, player.y - player.z - 134, ratio >= 0.95 ? 'MAX THROW!' : 'THROW!', ratio >= 0.95 ? '#fde047' : '#c084fc');
+    showCallout(`${prefix}${hero.name}: ${tierLabel}`, ratio >= 0.95 ? '#fde047' : hero.accent);
+    updateActionLabels();
+    updateHudBars();
+  }
+
+  function startSpecialHold() {
+    if (mode !== 'play') return;
+    const hero = currentHero();
+    if (hero.chargeableSpecial) {
+      player.specialHeld = true;
+      const resolved = resolveCancelMove('special');
+      if (resolved?.blockedReason) {
+        addFloatText(player.x, player.y - player.z - 118, resolved.blockedReason, '#94a3b8');
+        return;
+      }
+      if (resolved?.moveKey === 'special_charge_start') {
+        player.bufferedAction = null;
+        enterSpecialCharge(resolved.cancelType);
+      } else if (ATTACK_STATES.has(player.state)) {
+        player.bufferedAction = { action: 'special', timer: 0.24 };
+      }
+      return;
+    }
+    triggerAction('special');
+  }
+
+  function releaseSpecialHold() {
+    player.specialHeld = false;
+    if (mode === 'play' && player.state === 'special_charging' && player.chargeTime >= 0.14) {
+      releaseChargedBlackHole();
+    }
+  }
+
   function executeResolvedAction(action, resolved) {
     const hero = currentHero();
     const { moveKey, cancelType } = resolved;
+
+    if (moveKey === 'special_charge_start') {
+      enterSpecialCharge(cancelType);
+      return;
+    }
 
     if (moveKey === 'charge_start') {
       if (player.heavyHeld) {
@@ -2302,11 +2477,13 @@ window.FATED_HEROES = [
       return;
     }
 
-    if (player.state === 'charging') {
+    if (player.state === 'charging' || player.state === 'special_charging') {
       player.chargeActive = false;
       player.chargeTime = 0;
       player.chargeTier = 0;
+      player.specialChargeCancelType = null;
       diamondButtons.attack2?.classList.remove('pressed');
+      diamondButtons.special?.classList.remove('pressed');
     }
 
     if (moveKey === 'jump') {
@@ -2930,7 +3107,7 @@ window.FATED_HEROES = [
   function getActiveHitbox() {
     if (!ATTACK_STATES.has(player.state)) return null;
     const move = currentHero().moves[player.state];
-    if (!move) return null;
+    if (!move || move.projectileOnly) return null;
     if (player.stateTime < move.activeStart || player.stateTime > move.activeEnd) {
       return null;
     }
@@ -3092,10 +3269,60 @@ window.FATED_HEROES = [
     }
 
     const isCharging = player.state === 'charging';
+    const isSpecialCharging = player.state === 'special_charging';
     const isAttacking = ATTACK_STATES.has(player.state);
-    const isLocked = isCharging || isAttacking || player.state === 'hurt' || player.state === 'ko';
+    const isLocked = isCharging || isSpecialCharging || isAttacking || player.state === 'hurt' || player.state === 'ko';
 
-    if (isCharging) {
+    if (isSpecialCharging) {
+      const move = hero.moves.special;
+      const maxCharge = move?.maxChargeTime || 1.25;
+      player.stateTime += dt;
+      player.chargeTime += dt;
+      player.vx *= Math.pow(0.02, dt);
+      player.vy *= Math.pow(0.02, dt);
+
+      // Allow aiming left/right while charging the Black Hole!
+      if (keys.ArrowLeft || keys.KeyA || (joystick.active && joystick.dx < -0.25)) player.facing = -1;
+      else if (keys.ArrowRight || keys.KeyD || (joystick.active && joystick.dx > 0.25)) player.facing = 1;
+
+      const ratio = Math.min(1, player.chargeTime / maxCharge);
+      const newTier = ratio >= 0.96 ? 2 : ratio >= 0.44 ? 1 : 0;
+      const ox = player.x + player.facing * 92;
+      const oy = player.y - player.z - 82;
+
+      if (newTier > player.chargeTier) {
+        player.chargeTier = newTier;
+        audio.chargePulse(newTier);
+        const tierColor = newTier === 2 ? '#fde047' : '#e879f9';
+        effects.push({ kind: 'ring', x: ox, y: oy, r: 66, maxR: 12, color: tierColor, life: 0.28, maxLife: 0.28 });
+        spawnBurst(ox, oy, tierColor, 16, 185);
+        shake(newTier === 2 ? 0.14 : 0.07, newTier === 2 ? 4 : 2.2);
+        addFloatText(player.x, player.y - player.z - 144, newTier === 2 ? 'MAX BLACK HOLE!' : 'LV.2 GRAVITY!', tierColor);
+        showCallout(`${hero.name}: ${newTier === 2 ? 'SUPERMASSIVE BLACK HOLE READY — RELEASE!' : 'CHARGED BLACK HOLE READY!'}`, tierColor);
+        updateActionLabels();
+      }
+
+      // Inward gravity motes spiraling into Spree's charging Black Hole!
+      if (Math.random() < (0.45 + ratio * 0.45)) {
+        const ang = Math.random() * Math.PI * 2;
+        const dist = 48 + ratio * 58 + Math.random() * 24;
+        particles.push({
+          x: ox + Math.cos(ang) * dist,
+          y: oy + Math.sin(ang) * dist * 0.72,
+          vx: -Math.cos(ang) * (165 + ratio * 120),
+          vy: -Math.sin(ang) * (135 + ratio * 100),
+          size: 2.8 + player.chargeTier * 1.1,
+          color: player.chargeTier >= 2 && Math.random() < 0.35 ? '#fde047' : '#c084fc',
+          life: 0.24,
+          maxLife: 0.24,
+        });
+      }
+
+      // Release Special (after minimum 0.14s windup) or max hold cap (2.8s) -> Throw the Black Hole!
+      if ((!player.specialHeld && player.chargeTime >= 0.14) || player.chargeTime >= 2.8) {
+        releaseChargedBlackHole();
+      }
+    } else if (isCharging) {
       player.stateTime += dt;
       player.chargeTime += dt;
       player.vx *= Math.pow(0.02, dt);
@@ -3335,6 +3562,124 @@ window.FATED_HEROES = [
 
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const p = projectiles[i];
+
+      if (p.kind === 'black_hole') {
+        p.x = Math.max(85, Math.min(STAGE_WIDTH - 85, p.x + p.vx * dt));
+        p.y = Math.max(LANE_MIN_Y + 12, Math.min(LANE_MAX_Y - 12, p.y + p.vy * dt));
+        // Smooth deceleration so the thrown Black Hole glides forward then hovers as a roaring vortex!
+        p.vx *= Math.pow(0.22, dt);
+        p.vy *= Math.pow(0.22, dt);
+        p.spin += dt * (8 + p.chargeRatio * 6);
+        p.life -= dt;
+
+        // Ambient inward debris sucked into the flying/hovering singularity
+        if (Math.random() < 0.65) {
+          const ang = Math.random() * Math.PI * 2;
+          const dist = p.radius * 1.4 + Math.random() * (p.pullRadius * 0.55);
+          const sx = p.x + Math.cos(ang) * dist;
+          const sy = (p.y - p.z) + Math.sin(ang) * dist * 0.65;
+          particles.push({
+            x: sx,
+            y: sy,
+            vx: ((p.x - sx) / dist) * (175 + p.chargeRatio * 125),
+            vy: (((p.y - p.z) - sy) / dist) * (175 + p.chargeRatio * 125),
+            size: 2.6 + p.chargeRatio * 2.2,
+            color: p.chargeRatio >= 0.9 && Math.random() < 0.35 ? '#fde047' : '#c084fc',
+            life: 0.25,
+            maxLife: 0.25,
+          });
+        }
+
+        // Continuous gravitational suction pulling enemies toward the Black Hole's core
+        const pullStrength = 3.2 + p.chargeRatio * 2.8;
+        for (const d of dummies) {
+          if (d.respawnTimer > 0) continue;
+          const dx = p.x - d.x;
+          const dy = p.y - d.y;
+          const dist = Math.hypot(dx, dy * 1.35);
+          if (dist < p.pullRadius) {
+            const factor = 1 - dist / p.pullRadius;
+            d.vx += dx * pullStrength * (0.45 + factor) * dt * 2.4;
+            d.y = Math.max(LANE_MIN_Y + 10, Math.min(LANE_MAX_Y - 10, d.y + dy * pullStrength * 0.65 * dt));
+            if (dist < p.pullRadius * 0.6 && d.z < 48) {
+              d.vz = Math.max(d.vz, 95 + p.chargeRatio * 75);
+            }
+          }
+        }
+
+        // Periodic multi-hit crush ticks inside the vortex
+        p.tickTimer -= dt;
+        if (p.tickTimer <= 0 && p.life > 0.08) {
+          p.tickTimer = p.tickInterval;
+          for (const d of dummies) {
+            if (d.respawnTimer > 0) continue;
+            const dx = p.x - d.x;
+            const dy = p.y - d.y;
+            if (Math.hypot(dx, dy * 1.35) < p.pullRadius * 0.72) {
+              const pullDir = dx >= 0 ? 1 : -1;
+              applyHitToDummy(d, p.damage, 45, pullDir, {
+                color: '#c084fc',
+                juggleZ: 135,
+              });
+            }
+          }
+        }
+
+        // Final Black Hole Crush implosion & shockwave!
+        if (p.life <= 0) {
+          const blastY = p.y - p.z;
+          for (const d of dummies) {
+            if (d.respawnTimer > 0) continue;
+            const dx = d.x - p.x;
+            const dy = d.y - p.y;
+            if (Math.hypot(dx, dy * 1.35) < p.pullRadius * 0.96) {
+              const outDir = Math.abs(dx) > 6 ? (dx >= 0 ? 1 : -1) : p.facing;
+              applyHitToDummy(d, p.burstDamage, 240 + p.chargeRatio * 145, outDir, {
+                heavy: true,
+                launchZ: p.launchZ,
+                color: p.chargeRatio >= 0.95 ? '#fde047' : '#c084fc',
+              });
+            }
+          }
+          audio.blackHoleBurst(p.chargeRatio);
+          shake(0.32 + p.chargeRatio * 0.22, 7.5 + p.chargeRatio * 6.5);
+          effects.push({
+            kind: 'blackhole',
+            x: p.x,
+            y: blastY,
+            r: p.radius,
+            maxR: 98 + p.chargeRatio * 94,
+            color: '#a855f7',
+            life: 0.56,
+            maxLife: 0.56,
+          });
+          effects.push({
+            kind: 'ring',
+            x: p.x,
+            y: blastY,
+            r: p.radius * 0.6,
+            maxR: p.pullRadius * 0.95,
+            color: p.chargeRatio >= 0.95 ? '#fde047' : '#e879f9',
+            life: 0.44,
+            maxLife: 0.44,
+          });
+          effects.push({
+            kind: 'starburst',
+            x: p.x,
+            y: blastY,
+            r: 18,
+            maxR: 88 + p.chargeRatio * 68,
+            color: '#fef08a',
+            life: 0.36,
+            maxLife: 0.36,
+          });
+          spawnBurst(p.x, blastY, '#c084fc', 24 + Math.round(p.chargeRatio * 20), 260 + p.chargeRatio * 120);
+          spawnBurst(p.x, blastY, '#fde047', 12 + Math.round(p.chargeRatio * 14), 210);
+          projectiles.splice(i, 1);
+        }
+        continue;
+      }
+
       const stepX = p.vx * dt;
       const stepY = p.vy * dt;
       p.x += stepX;
@@ -3700,13 +4045,30 @@ window.FATED_HEROES = [
     const st = player.state;
     const p = player.stateDuration > 0 ? Math.min(0.999, player.stateTime / player.stateDuration) : 0;
 
+    if (st === 'special_charging') {
+      const spSeq = getHeroSeq(heroId, 'special');
+      if (spSeq.length >= 8) {
+        if (player.chargeTime < 0.14) return spSeq[0];
+        if (player.chargeTime < 0.30) return spSeq[1];
+        if (player.chargeTier === 0) return spSeq[2];
+        if (player.chargeTier === 1) return spSeq[3];
+        return Math.floor(worldTime * 10) % 2 === 0 ? spSeq[4] : spSeq[5];
+      }
+      return spSeq[0];
+    }
     if (st === 'charging') {
       const chargeSeq = getHeroSeq(heroId, 'charge');
       return chargeSeq[Math.min(chargeSeq.length - 1, player.chargeTier)];
     }
     if (st === 'hurt') return pickFrameFromSeq(getHeroSeq(heroId, 'hurt'), p);
     if (st === 'ko') return pickFrameFromSeq(getHeroSeq(heroId, 'ko'), Math.min(0.999, p * 2.2));
-    if (st === 'special') return pickFrameFromSeq(getHeroSeq(heroId, 'special'), p);
+    if (st === 'special') {
+      const spSeq = getHeroSeq(heroId, 'special');
+      if (hero.chargeableSpecial && spSeq.length >= 8) {
+        return p < 0.55 ? spSeq[6] : spSeq[7];
+      }
+      return pickFrameFromSeq(spSeq, p);
+    }
 
     // Per-move custom animation sequence (e.g., Doggins light1..light5, beam_std/med/max)
     const move = ATTACK_STATES.has(st) ? hero.moves[st] : null;
@@ -3880,24 +4242,42 @@ window.FATED_HEROES = [
   }
 
   function drawChargeGauge() {
-    if (player.state !== 'charging') return;
-    const pct = Math.min(1, player.chargeTime / 0.92);
+    if (player.state !== 'charging' && player.state !== 'special_charging') return;
+    const isSpecial = player.state === 'special_charging';
+    const hero = currentHero();
+    const maxTime = isSpecial ? (hero.moves.special?.maxChargeTime || 1.25) : 0.92;
+    const pct = Math.min(1, player.chargeTime / maxTime);
     const tier = player.chargeTier;
-    const barW = 76;
+    const barW = isSpecial ? 84 : 76;
     const barH = 8;
     const bx = player.x - barW / 2;
-    const by = player.y - player.z - 148;
-    const col = tier >= 2 ? '#f0abfc' : tier === 1 ? '#38bdf8' : '#c084fc';
+    const by = player.y - player.z - (isSpecial && hero.id === 'spree' ? 176 : 148);
+    const col = isSpecial
+      ? (tier >= 2 ? '#fde047' : tier === 1 ? '#e879f9' : '#c084fc')
+      : (tier >= 2 ? '#f0abfc' : tier === 1 ? '#38bdf8' : '#c084fc');
 
     ctx.save();
-    // Pulsing charge aura ring around Doggins
-    const r = 34 + tier * 10 + Math.sin(worldTime * 24) * 4;
-    ctx.strokeStyle = col;
-    ctx.globalAlpha = 0.55 + tier * 0.15;
-    ctx.lineWidth = 2.5 + tier;
-    ctx.beginPath();
-    ctx.arc(player.x, player.y - player.z - 62, r, 0, Math.PI * 2);
-    ctx.stroke();
+    if (isSpecial) {
+      // Swirling gravity pull ring centered on Spree's charging Black Hole!
+      const ox = player.x + player.facing * 92;
+      const oy = player.y - player.z - 82;
+      const r = 34 + pct * 38 + Math.sin(worldTime * 22) * 4;
+      ctx.strokeStyle = col;
+      ctx.globalAlpha = 0.52 + tier * 0.16;
+      ctx.lineWidth = 2.4 + tier * 1.1;
+      ctx.beginPath();
+      ctx.arc(ox, oy, r, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      // Pulsing charge aura ring around Doggins
+      const r = 34 + tier * 10 + Math.sin(worldTime * 24) * 4;
+      ctx.strokeStyle = col;
+      ctx.globalAlpha = 0.55 + tier * 0.15;
+      ctx.lineWidth = 2.5 + tier;
+      ctx.beginPath();
+      ctx.arc(player.x, player.y - player.z - 62, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     ctx.globalAlpha = 1;
     ctx.fillStyle = 'rgba(10, 15, 30, 0.88)';
@@ -3916,7 +4296,10 @@ window.FATED_HEROES = [
     ctx.font = '900 10px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = col;
-    ctx.fillText(tier >= 2 ? 'MAX HYPER!' : tier === 1 ? 'MEGA BEAM' : 'CHARGING', player.x, by - 6);
+    const label = isSpecial
+      ? (tier >= 2 ? 'MAX · RELEASE!' : tier === 1 ? 'CHARGED · THROW' : 'CHARGING BLACK HOLE')
+      : (tier >= 2 ? 'MAX HYPER!' : tier === 1 ? 'MEGA BEAM' : 'CHARGING');
+    ctx.fillText(label, player.x, by - 6);
     ctx.restore();
   }
 
@@ -4028,7 +4411,7 @@ window.FATED_HEROES = [
       const k = Math.sin((player.landSquash / 0.16) * Math.PI);
       scaleX = 1 + k * 0.14;
       scaleY = 1 - k * 0.12;
-    } else if (player.state === 'charging') {
+    } else if (player.state === 'charging' || player.state === 'special_charging') {
       const pulse = Math.sin(worldTime * (16 + player.chargeTier * 10));
       scaleX = 1 + pulse * (0.02 + player.chargeTier * 0.015);
       scaleY = 1 - pulse * (0.02 + player.chargeTier * 0.015);
@@ -4082,15 +4465,22 @@ window.FATED_HEROES = [
     ctx.rotate(tilt * player.facing);
     ctx.scale(player.facing * scaleX, scaleY);
 
-    if (player.swapFlash > 0 || player.state === 'special' || player.state === 'charging' || player.cancelBonus > 1) {
-      ctx.shadowColor = player.state === 'charging' ? (player.chargeTier >= 2 ? '#f0abfc' : '#38bdf8') : player.cancelBonus > 1.2 ? '#f0abfc' : hero.accent;
-      ctx.shadowBlur = player.state === 'special' || player.chargeTier >= 2 ? 22 : 16;
+    if (player.swapFlash > 0 || player.state === 'special' || player.state === 'charging' || player.state === 'special_charging' || player.cancelBonus > 1) {
+      ctx.shadowColor =
+        player.state === 'special_charging'
+          ? (player.chargeTier >= 2 ? '#fde047' : '#c084fc')
+          : player.state === 'charging'
+            ? (player.chargeTier >= 2 ? '#f0abfc' : '#38bdf8')
+            : player.cancelBonus > 1.2
+              ? '#f0abfc'
+              : hero.accent;
+      ctx.shadowBlur = player.state === 'special' || player.chargeTier >= 2 ? 24 : 16;
     }
 
     ctx.drawImage(img, -anchorX, -drawH, drawW, drawH);
     ctx.restore();
 
-    // Render live beam charge gauge if charging
+    // Render live charge gauge if charging
     drawChargeGauge();
 
     if (showHitboxes) {
@@ -4113,7 +4503,61 @@ window.FATED_HEROES = [
     for (const p of projectiles) {
       const py = p.y - p.z;
       ctx.save();
-      if (p.kind === 'arcane_beam') {
+      if (p.kind === 'black_hole') {
+        const lifeT = 1 - Math.max(0, p.life / p.maxLife);
+        const flicker = p.life < 0.25 ? 1 + Math.sin(worldTime * 52) * 0.16 : 1;
+        const r = p.radius * (0.94 + Math.sin(worldTime * 16) * 0.06) * flicker;
+
+        // Ground shadow & pulsing gravity well ring on promenade floor
+        ctx.fillStyle = 'rgba(12, 4, 28, 0.52)';
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y + 2, r * 1.45, r * 0.42, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = p.chargeRatio >= 0.95 ? 'rgba(250, 204, 21, 0.48)' : 'rgba(192, 132, 252, 0.45)';
+        ctx.lineWidth = 2;
+        const pullWave = 1 - ((worldTime * 1.4) % 0.65);
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y + 2, p.pullRadius * 0.65 * pullWave, p.pullRadius * 0.2 * pullWave, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Outer gravity aura
+        const g = ctx.createRadialGradient(p.x, py, r * 0.25, p.x, py, r * 2.15);
+        g.addColorStop(0, 'rgba(0, 0, 0, 0.98)');
+        g.addColorStop(0.36, 'rgba(46, 16, 101, 0.94)');
+        g.addColorStop(0.64, p.chargeRatio >= 0.95 ? 'rgba(250, 204, 21, 0.62)' : 'rgba(168, 85, 247, 0.62)');
+        g.addColorStop(1, 'rgba(168, 85, 247, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(p.x, py, r * 2.15, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Three spinning tilted accretion rings
+        for (let k = 0; k < 3; k++) {
+          ctx.save();
+          ctx.translate(p.x, py);
+          ctx.rotate(k * 0.95 + p.spin * (k % 2 === 0 ? 1 : -1.15));
+          ctx.strokeStyle =
+            k === 0
+              ? 'rgba(243, 232, 255, 0.94)'
+              : k === 2 && p.chargeRatio >= 0.9
+                ? 'rgba(254, 240, 138, 0.9)'
+                : 'rgba(192, 132, 252, 0.8)';
+          ctx.lineWidth = k === 0 ? 3.8 : 2.6;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, r * (1.1 + k * 0.22), r * (0.38 + k * 0.1), 0, 0, Math.PI * 1.5);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Pitch-black event horizon core
+        ctx.fillStyle = '#03010a';
+        ctx.strokeStyle = p.life < 0.25 || p.chargeRatio >= 0.95 ? '#fde047' : '#f3e8ff';
+        ctx.lineWidth = 3 + lifeT * 1.5;
+        ctx.beginPath();
+        ctx.arc(p.x, py, Math.max(11, r * 0.56), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (p.kind === 'arcane_beam') {
         const g = ctx.createLinearGradient(p.x - p.facing * 64, py, p.x + p.facing * 24, py);
         g.addColorStop(0, 'rgba(139, 92, 246, 0)');
         g.addColorStop(0.65, '#a855f7');
@@ -4556,7 +5000,7 @@ window.FATED_HEROES = [
     if (e.code === 'Space') triggerJump();
     else if (e.code === 'KeyJ' || e.code === 'KeyZ') triggerAction('attack1');
     else if (e.code === 'KeyK' || e.code === 'KeyX') startHeavyHold();
-    else if (e.code === 'KeyL' || e.code === 'KeyC' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') triggerAction('special');
+    else if (e.code === 'KeyL' || e.code === 'KeyC' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') startSpecialHold();
     else if (e.code === 'KeyH') triggerAction('hurt');
     else if (e.code === 'KeyO') triggerAction('ko');
     else if (e.code === 'KeyP') togglePartyFollow();
@@ -4572,10 +5016,16 @@ window.FATED_HEROES = [
     if (e.code === 'KeyK' || e.code === 'KeyX') {
       releaseHeavyHold();
     }
+    if (e.code === 'KeyL' || e.code === 'KeyC' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+      if (!keys.KeyL && !keys.KeyC && !keys.ShiftLeft && !keys.ShiftRight) {
+        releaseSpecialHold();
+      }
+    }
   });
 
   window.addEventListener('blur', () => {
     releaseHeavyHold();
+    releaseSpecialHold();
   });
 
   function togglePartyFollow() {
@@ -4621,6 +5071,11 @@ window.FATED_HEROES = [
           try { btn.setPointerCapture(e.pointerId); } catch (_) {}
         }
         startHeavyHold();
+      } else if (act === 'special') {
+        if (btn.setPointerCapture) {
+          try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+        startSpecialHold();
       } else {
         triggerAction(act);
       }
@@ -4632,6 +5087,14 @@ window.FATED_HEROES = [
       };
       btn.addEventListener('pointerup', endHeavy);
       btn.addEventListener('pointercancel', endHeavy);
+    } else if (act === 'special') {
+      const endSpecial = (e) => {
+        e.preventDefault();
+        releaseSpecialHold();
+      };
+      btn.addEventListener('pointerup', endSpecial);
+      btn.addEventListener('pointercancel', endSpecial);
+      btn.addEventListener('lostpointercapture', endSpecial);
     }
   });
 
