@@ -4038,7 +4038,7 @@
     }
     if (st === 'walk') {
       const seq = getHeroSeq(heroId, 'walk');
-      const fps = seq.length >= 6 ? 2.4 : 1.0;
+      const fps = seq.length >= 4 ? seq.length * 0.42 : 1.0;
       const idx = Math.floor((player.walkCycle / Math.PI) * fps) % seq.length;
       return seq[idx];
     }
@@ -4466,8 +4466,8 @@
       scaleY = 1.05;
     } else if (player.state === 'walk') {
       const stride = Math.sin(player.walkCycle);
-      bobY = -Math.abs(stride) * 7;
-      tilt = stride * 0.035;
+      bobY = -Math.abs(stride) * 2.5;
+      tilt = 0;
     } else if (ATTACK_STATES.has(player.state)) {
       const p = player.stateDuration > 0 ? player.stateTime / player.stateDuration : 0;
       if (p < 0.22) {
@@ -5089,7 +5089,7 @@
   function drawAlly(ally) {
     const hero = HEROES[ally.heroIdx];
     const seq = ally.state === 'walk' ? getHeroSeq(hero.id, 'walk') : getHeroSeq(hero.id, 'idle');
-    const rate = ally.state === 'walk' ? (seq.length >= 6 ? 2.2 : 1.0) : (seq.length >= 4 ? 3.0 : 1.35);
+    const rate = ally.state === 'walk' ? (seq.length >= 4 ? seq.length * 0.4 : 1.0) : (seq.length >= 4 ? 3.0 : 1.35);
     const frameIdx =
       ally.state === 'walk'
         ? Math.floor((ally.walkCycle / Math.PI) * rate) % seq.length
@@ -5106,7 +5106,7 @@
     const drawW = meta.w * baseScale;
     const drawH = meta.h * baseScale;
     const anchorX = meta.anchorX * baseScale;
-    const bobY = ally.state === 'walk' ? -Math.abs(Math.sin(ally.walkCycle)) * 6 : 0;
+    const bobY = ally.state === 'walk' ? -Math.abs(Math.sin(ally.walkCycle)) * 2.5 : 0;
 
     // Ground shadow
     ctx.fillStyle = 'rgba(5, 8, 18, 0.48)';

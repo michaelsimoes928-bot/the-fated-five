@@ -38,35 +38,35 @@
     "walk_1": {
       "w": 185,
       "h": 123,
-      "anchorX": 89.0,
+      "anchorX": 118.3,
       "anchorY": 123,
       "src": "./sprites/spree/walk_1.png"
     },
     "walk_2": {
       "w": 187,
       "h": 126,
-      "anchorX": 93.6,
+      "anchorX": 112.9,
       "anchorY": 126,
       "src": "./sprites/spree/walk_2.png"
     },
     "walk_3": {
       "w": 180,
       "h": 128,
-      "anchorX": 98.7,
+      "anchorX": 111.7,
       "anchorY": 128,
       "src": "./sprites/spree/walk_3.png"
     },
     "walk_4": {
       "w": 182,
       "h": 125,
-      "anchorX": 95.1,
+      "anchorX": 109.2,
       "anchorY": 125,
       "src": "./sprites/spree/walk_4.png"
     },
     "walk_5": {
       "w": 193,
       "h": 122,
-      "anchorX": 96.4,
+      "anchorX": 113.0,
       "anchorY": 122,
       "src": "./sprites/spree/walk_5.png"
     },
@@ -260,7 +260,6 @@
         "idle_b1"
       ],
       "walk": [
-        "walk_0",
         "walk_1",
         "walk_2",
         "walk_3",
@@ -355,7 +354,7 @@
     "walk_0": {
       "w": 124,
       "h": 124,
-      "anchorX": 63.0,
+      "anchorX": 69.2,
       "anchorY": 124,
       "src": "./sprites/doggins/walk_0.png"
     },
@@ -369,14 +368,14 @@
     "walk_2": {
       "w": 131,
       "h": 125,
-      "anchorX": 62.9,
+      "anchorX": 73.3,
       "anchorY": 125,
       "src": "./sprites/doggins/walk_2.png"
     },
     "walk_3": {
       "w": 114,
       "h": 124,
-      "anchorX": 57.6,
+      "anchorX": 65.0,
       "anchorY": 124,
       "src": "./sprites/doggins/walk_3.png"
     },
@@ -390,7 +389,7 @@
     "walk_5": {
       "w": 129,
       "h": 125,
-      "anchorX": 62.1,
+      "anchorX": 72.5,
       "anchorY": 125,
       "src": "./sprites/doggins/walk_5.png"
     },
@@ -585,10 +584,8 @@
       ],
       "walk": [
         "walk_0",
-        "walk_1",
         "walk_2",
         "walk_3",
-        "walk_4",
         "walk_5"
       ],
       "jump": [
@@ -733,21 +730,21 @@
     "walk_0": {
       "w": 140,
       "h": 141,
-      "anchorX": 71.3,
+      "anchorX": 78.6,
       "anchorY": 141,
       "src": "./sprites/tj/walk_0.png"
     },
     "walk_1": {
       "w": 143,
-      "h": 133,
-      "anchorX": 73.3,
-      "anchorY": 133,
+      "h": 138,
+      "anchorX": 78.8,
+      "anchorY": 138,
       "src": "./sprites/tj/walk_1.png"
     },
     "walk_2": {
       "w": 143,
       "h": 140,
-      "anchorX": 71.7,
+      "anchorX": 79.6,
       "anchorY": 140,
       "src": "./sprites/tj/walk_2.png"
     },
@@ -760,9 +757,9 @@
     },
     "walk_4": {
       "w": 147,
-      "h": 132,
-      "anchorX": 73.0,
-      "anchorY": 132,
+      "h": 138,
+      "anchorX": 79.5,
+      "anchorY": 138,
       "src": "./sprites/tj/walk_4.png"
     },
     "walk_5": {
@@ -965,9 +962,7 @@
         "walk_0",
         "walk_1",
         "walk_2",
-        "walk_3",
-        "walk_4",
-        "walk_5"
+        "walk_4"
       ],
       "jump": [
         "jump_0"
@@ -1115,44 +1110,44 @@
       "src": "./sprites/bodie/idle_2.png"
     },
     "idle_3": {
-      "w": 114,
-      "h": 137,
-      "anchorX": 53.6,
-      "anchorY": 137,
+      "w": 108,
+      "h": 139,
+      "anchorX": 51,
+      "anchorY": 139,
       "src": "./sprites/bodie/idle_3.png"
     },
     "walk_0": {
       "w": 124,
       "h": 137,
-      "anchorX": 61,
+      "anchorX": 64.7,
       "anchorY": 137,
       "src": "./sprites/bodie/walk_0.png"
     },
     "walk_1": {
       "w": 123,
       "h": 138,
-      "anchorX": 61,
+      "anchorX": 64.6,
       "anchorY": 138,
       "src": "./sprites/bodie/walk_1.png"
     },
     "walk_2": {
       "w": 128,
       "h": 140,
-      "anchorX": 66,
+      "anchorX": 66.4,
       "anchorY": 140,
       "src": "./sprites/bodie/walk_2.png"
     },
     "walk_3": {
       "w": 126,
       "h": 140,
-      "anchorX": 63,
+      "anchorX": 65.8,
       "anchorY": 140,
       "src": "./sprites/bodie/walk_3.png"
     },
     "walk_4": {
       "w": 126,
       "h": 138,
-      "anchorX": 63,
+      "anchorX": 66.0,
       "anchorY": 138,
       "src": "./sprites/bodie/walk_4.png"
     },
@@ -1348,17 +1343,16 @@
     "_seqs": {
       "idle": [
         "idle_0",
-        "idle_2",
-        "idle_3",
-        "idle_2"
+        "idle_b1",
+        "idle_b2",
+        "idle_b1"
       ],
       "walk": [
         "walk_0",
         "walk_1",
         "walk_2",
         "walk_3",
-        "walk_4",
-        "walk_5"
+        "walk_4"
       ],
       "jump": [
         "jump_0"
@@ -1475,6 +1469,20 @@
         "ko_0",
         "ko_1"
       ]
+    },
+    "idle_b1": {
+      "w": 108,
+      "h": 139,
+      "anchorX": 51,
+      "anchorY": 139,
+      "src": "./sprites/bodie/idle_b1.png"
+    },
+    "idle_b2": {
+      "w": 108,
+      "h": 139,
+      "anchorX": 51,
+      "anchorY": 139,
+      "src": "./sprites/bodie/idle_b2.png"
     }
   },
   "remy": {
@@ -1509,42 +1517,42 @@
     "walk_0": {
       "w": 100,
       "h": 127,
-      "anchorX": 42,
+      "anchorX": 54.7,
       "anchorY": 127,
       "src": "./sprites/remy/walk_0.png"
     },
     "walk_1": {
       "w": 103,
       "h": 129,
-      "anchorX": 46,
+      "anchorX": 57.4,
       "anchorY": 129,
       "src": "./sprites/remy/walk_1.png"
     },
     "walk_2": {
       "w": 99,
       "h": 128,
-      "anchorX": 42,
+      "anchorX": 53.8,
       "anchorY": 128,
       "src": "./sprites/remy/walk_2.png"
     },
     "walk_3": {
       "w": 104,
       "h": 127,
-      "anchorX": 46,
+      "anchorX": 59.0,
       "anchorY": 127,
       "src": "./sprites/remy/walk_3.png"
     },
     "walk_4": {
       "w": 104,
       "h": 129,
-      "anchorX": 47,
+      "anchorX": 58.8,
       "anchorY": 129,
       "src": "./sprites/remy/walk_4.png"
     },
     "walk_5": {
       "w": 101,
       "h": 128,
-      "anchorX": 45,
+      "anchorX": 56.3,
       "anchorY": 128,
       "src": "./sprites/remy/walk_5.png"
     },
