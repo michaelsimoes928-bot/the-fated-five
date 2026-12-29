@@ -426,6 +426,13 @@
       } else {
         lblSpc.textContent = 'Hold: Drain Vines';
       }
+    } else if (hero.chargeableSpecial && hero.specialKind === 'erratta_cannon') {
+      if (player.state === 'special_charging') {
+        lblSpc.textContent =
+          player.chargeTier >= 2 ? 'MAX CHAOS!' : player.chargeTier === 1 ? 'LV.2 · BLAST!' : 'CHARGING...';
+      } else {
+        lblSpc.textContent = 'Hold: Erratta';
+      }
     } else if (hero.chargeableSpecial) {
       if (player.state === 'special_charging') {
         lblSpc.textContent =
@@ -936,6 +943,14 @@
       effects.push({ kind: 'ring', x: player.x, y: player.y - player.z - 54, r: 58, maxR: 12, color: '#4ade80', life: 0.28, maxLife: 0.28 });
       spawnBurst(player.x, player.y - player.z - 46, '#4ade80', 10, 140);
       showCallout(`${hero.name}: CHANNELING SIPHONING BRAMBLE... (RELEASE TO DRAIN & HEAL!)`, '#4ade80');
+    } else if (hero.specialKind === 'erratta_cannon') {
+      audio.chargePulse(0);
+      const mx = player.x + player.facing * 52;
+      const my = player.y - player.z - 42;
+      effects.push({ kind: 'ring', x: mx, y: my, r: 44, maxR: 10, color: '#fbbf24', life: 0.26, maxLife: 0.26 });
+      spawnBurst(mx, my, '#f97316', 6, 120);
+      spawnBurst(mx, my, '#38bdf8', 6, 120);
+      showCallout(`${hero.name}: CHARGING ERRATTA CANNON... (RELEASE FOR ELEMENTAL CONE!)`, '#fbbf24');
     } else {
       audio.chargePulse(0);
       const ox = player.x + player.facing * 88;
@@ -943,6 +958,98 @@
       effects.push({ kind: 'ring', x: ox, y: oy, r: 52, maxR: 10, color: '#c084fc', life: 0.26, maxLife: 0.26 });
       showCallout(`${hero.name}: CHARGING BLACK HOLE... (RELEASE TO THROW!)`, '#c084fc');
     }
+    updateActionLabels();
+    updateHudBars();
+  }
+
+  function releaseErrattaCannon() {
+    if (player.state !== 'special_charging') return;
+    const hero = currentHero();
+    const move = hero.moves.special;
+    const maxCharge = move?.maxChargeTime || 1.3;
+    const ratio = Math.max(0, Math.min(1, player.chargeTime / maxCharge));
+    const tier = ratio >= 0.94 ? 2 : ratio >= 0.44 ? 1 : 0;
+    const f = player.facing;
+    const cancelType = player.specialChargeCancelType;
+
+    player.chargeActive = false;
+    player.chargeTime = 0;
+    player.chargeTier = 0;
+    player.specialChargeCancelType = null;
+    diamondButtons.special?.classList.remove('pressed');
+
+    if (player.comboTimer <= 0) player.chainHistory = [];
+    player.chainHistory.push(move.name);
+    if (player.chainHistory.length > 8) player.chainHistory.shift();
+
+    player.state = 'special';
+    player.stateTime = 0;
+    player.stateDuration = move?.duration || 0.72;
+    player.moveHitSet = new Set();
+    player.hasHitThisMove = false;
+    player.projectileFired = true;
+    player.barrageFired = true;
+    player.vx = -f * (68 + ratio * 64);
+
+    // Tier 0 (Tap): 5 elemental shots | Tier 1 (Charged): 9 shots | Tier 2 (MAX): 13-shot Super Elemental Cone!
+    const count = tier === 2 ? 13 : tier === 1 ? 9 : 5;
+    const halfSpread = tier === 2 ? 0.50 : tier === 1 ? 0.40 : 0.28;
+    const coneRange = 430 + ratio * 300;
+    const elems = [
+      { kind: 'elem_fire', color: '#f97316', speed: 840, dmg: 16, r: 22 },
+      { kind: 'elem_ice', color: '#38bdf8', speed: 940, dmg: 15, r: 20 },
+      { kind: 'elem_lightning', color: '#fde047', speed: 1060, dmg: 17, r: 20 },
+      { kind: 'elem_acid', color: '#4ade80', speed: 790, dmg: 16, r: 22 },
+      { kind: 'elem_arcane', color: '#c084fc', speed: 960, dmg: 17, r: 22 },
+    ];
+
+    for (let i = 0; i < count; i++) {
+      const frac = count === 1 ? 0 : (i / (count - 1)) * 2 - 1;
+      const ang = frac * halfSpread;
+      const e = elems[i % elems.length];
+      const isCenter = Math.abs(frac) < 0.16;
+      const spd = e.speed * (0.94 + ratio * 0.22);
+      const dmg = Math.round((e.dmg + ratio * 11 + (isCenter ? 5 : 0)) * player.cancelBonus);
+      projectiles.push({
+        kind: e.kind,
+        ownerId: hero.id,
+        x: player.x + f * (52 + (i % 3) * 10),
+        y: player.y + ang * 30,
+        z: player.z + 38 + ((i % 3) - 1) * 7,
+        vx: f * Math.cos(ang) * spd,
+        vy: Math.sin(ang) * (spd * 0.46),
+        vz: 0,
+        traveled: 0,
+        range: coneRange,
+        damage: dmg,
+        radius: e.r + (tier === 2 ? 4 : 0),
+        color: e.color,
+        pierce: tier === 2 || e.kind === 'elem_lightning' || e.kind === 'elem_ice',
+        heavy: tier >= 1 || isCenter,
+        finisher: tier === 2 && isCenter,
+        launchZ: isCenter || tier === 2 ? (220 + ratio * 170) : 0,
+        facing: f,
+        hitSet: new Set(),
+        spin: i * 0.7,
+      });
+    }
+
+    audio.attack('erratta_cannon');
+    const bx = player.x + f * 64;
+    const by = player.y - player.z - 42;
+    effects.push({ kind: 'starburst', x: bx, y: by, r: 16, maxR: 84 + ratio * 46, color: '#fef08a', life: 0.36, maxLife: 0.36 });
+    effects.push({ kind: 'ring', x: bx, y: by, r: 12, maxR: 72 + ratio * 48, color: '#f97316', life: 0.34, maxLife: 0.34 });
+    effects.push({ kind: 'ring', x: bx, y: by, r: 10, maxR: 60 + ratio * 40, color: '#38bdf8', life: 0.28, maxLife: 0.28 });
+    spawnBurst(bx, by, '#f97316', 10 + tier * 5, 220 + ratio * 60);
+    spawnBurst(bx, by, '#38bdf8', 10 + tier * 5, 220 + ratio * 60);
+    spawnBurst(bx, by, '#4ade80', 8 + tier * 4, 210 + ratio * 60);
+    spawnBurst(bx, by, '#fde047', 8 + tier * 4, 230 + ratio * 60);
+    shake(0.22 + ratio * 0.16, 6.2 + ratio * 4.2);
+
+    const tierLabel = tier === 2 ? 'MAX SUPER ERRATTA CANNON!' : tier === 1 ? 'CHARGED ERRATTA CONE!' : 'ERRATTA CANNON!';
+    const prefix = cancelType === 'SUPER CANCEL' ? 'SUPER CANCEL · ' : '';
+    addFloatText(player.x, player.y - player.z - 122, tier === 2 ? 'MAX CHAOS BLAST!' : `CONE ×${count}!`, tier === 2 ? '#fde047' : '#fb923c');
+    showCallout(`${prefix}${hero.name}: ${tierLabel}`, tier === 2 ? '#fde047' : hero.accent);
     updateActionLabels();
     updateHudBars();
   }
@@ -1123,6 +1230,10 @@
     }
     if (currentHero().specialKind === 'drain_vines') {
       releaseDrainVines();
+      return;
+    }
+    if (currentHero().specialKind === 'erratta_cannon') {
+      releaseErrattaCannon();
       return;
     }
     const hero = currentHero();
@@ -2314,6 +2425,46 @@
         if ((!player.specialHeld && player.chargeTime >= 0.14) || player.chargeTime >= 2.6) {
           releaseDrainVines();
         }
+      } else if (hero.specialKind === 'erratta_cannon') {
+        const ratio = Math.min(1, player.chargeTime / maxCharge);
+        const newTier = ratio >= 0.94 ? 2 : ratio >= 0.44 ? 1 : 0;
+        const mx = player.x + player.facing * 52;
+        const my = player.y - player.z - 42;
+
+        if (newTier > player.chargeTier) {
+          player.chargeTier = newTier;
+          audio.chargePulse(newTier);
+          const tierColor = newTier === 2 ? '#fde047' : '#fb923c';
+          effects.push({ kind: 'ring', x: mx, y: my, r: 58, maxR: 10, color: tierColor, life: 0.28, maxLife: 0.28 });
+          spawnBurst(mx, my, '#f97316', 8, 165);
+          spawnBurst(mx, my, '#38bdf8', 8, 165);
+          spawnBurst(mx, my, '#4ade80', 6, 150);
+          shake(newTier === 2 ? 0.13 : 0.06, newTier === 2 ? 3.8 : 2);
+          addFloatText(player.x, player.y - player.z - 122, newTier === 2 ? 'MAX CHAOS CONE!' : 'LV.2 ELEMENTAL!', tierColor);
+          showCallout(`${hero.name}: ${newTier === 2 ? 'MAX ERRATTA CANNON READY — RELEASE!' : 'CHARGED ELEMENTAL CONE READY!'}`, tierColor);
+          updateActionLabels();
+        }
+
+        // Chaotic multi-elemental sparks (Fire, Ice, Lightning, Acid, Arcane) spiraling into Remy's cannon barrel!
+        if (Math.random() < (0.45 + ratio * 0.45)) {
+          const elemColors = ['#f97316', '#38bdf8', '#fde047', '#4ade80', '#c084fc'];
+          const ang = Math.random() * Math.PI * 2;
+          const dist = 36 + ratio * 48 + Math.random() * 18;
+          particles.push({
+            x: mx + Math.cos(ang) * dist,
+            y: my + Math.sin(ang) * dist * 0.72,
+            vx: -Math.cos(ang) * (150 + ratio * 110),
+            vy: -Math.sin(ang) * (120 + ratio * 90),
+            size: 2.6 + player.chargeTier * 0.9,
+            color: elemColors[Math.floor(Math.random() * elemColors.length)],
+            life: 0.22,
+            maxLife: 0.22,
+          });
+        }
+
+        if ((!player.specialHeld && player.chargeTime >= 0.14) || player.chargeTime >= 2.6) {
+          releaseErrattaCannon();
+        }
       } else {
         const ratio = Math.min(1, player.chargeTime / maxCharge);
         const newTier = ratio >= 0.96 ? 2 : ratio >= 0.44 ? 1 : 0;
@@ -3236,6 +3387,16 @@
         if (player.chargeTier === 1) return seq[2] || seq[seq.length - 1];
         return seq[3] || seq[seq.length - 1];
       }
+      if (hero.specialKind === 'erratta_cannon') {
+        const customSeq = manifest?.[heroId]?._seqs?.erratta_charge;
+        if (customSeq && customSeq.length >= 4) {
+          if (player.chargeTime < 0.16) return customSeq[0];
+          if (player.chargeTier === 0) return customSeq[1];
+          if (player.chargeTier === 1) return customSeq[2];
+          return customSeq[3];
+        }
+        return player.chargeTime < 0.16 ? 'rifle_draw' : 'sniper_max_aim';
+      }
       const spSeq = getHeroSeq(heroId, 'special');
       if (spSeq.length >= 8) {
         if (player.chargeTime < 0.14) return spSeq[0];
@@ -3258,6 +3419,11 @@
       }
       if (hero.specialKind === 'drain_vines') {
         return pickFrameFromSeq(getHeroSeq(heroId, 'drain_release'), p);
+      }
+      if (hero.specialKind === 'erratta_cannon') {
+        const customSeq = manifest?.[heroId]?._seqs?.erratta_release;
+        if (customSeq && customSeq.length > 0) return pickFrameFromSeq(customSeq, p);
+        return pickFrameFromSeq(['rifle_blast', 'sniper_max_shot', 'sniper_max_shot', 'rifle_draw'], p);
       }
       const spSeq = getHeroSeq(heroId, 'special');
       if (hero.chargeableSpecial && spSeq.length >= 8) {
@@ -3443,17 +3609,20 @@
     const hero = currentHero();
     const isStratagem = isSpecial && hero.specialKind === 'stratagem';
     const isDrainVines = isSpecial && hero.specialKind === 'drain_vines';
+    const isErratta = isSpecial && hero.specialKind === 'erratta_cannon';
     const maxTime = isSpecial ? (hero.moves.special?.maxChargeTime || 1.25) : 0.92;
     const pct = Math.min(1, player.chargeTime / maxTime);
     const tier = player.chargeTier;
     const barW = isSpecial ? 92 : 76;
     const barH = 8;
     const bx = player.x - barW / 2;
-    const by = player.y - player.z - (hero.id === 'spree' ? 176 : hero.id === 'tj' ? 162 : 154);
+    const by = player.y - player.z - (hero.id === 'spree' ? 176 : hero.id === 'tj' ? 162 : hero.id === 'remy' ? 118 : 154);
     const col = isStratagem
       ? '#fde047'
       : isDrainVines
       ? (tier >= 2 ? '#fde047' : '#4ade80')
+      : isErratta
+      ? (tier >= 2 ? '#fde047' : tier === 1 ? '#fb923c' : '#38bdf8')
       : isSpecial
       ? (tier >= 2 ? '#fde047' : tier === 1 ? '#e879f9' : '#c084fc')
       : (tier >= 2 ? '#f0abfc' : tier === 1 ? '#38bdf8' : '#c084fc');
@@ -3502,6 +3671,36 @@
           ctx.stroke();
         }
       }
+    } else if (isErratta) {
+      // Expanding multi-elemental Erratta Cannon aiming cone!
+      const f = player.facing;
+      const ox = player.x + f * 48;
+      const oy = player.y - player.z - 40;
+      const coneLen = 220 + pct * 220;
+      const spread = 0.28 + pct * 0.22;
+      const baseAng = f === 1 ? 0 : Math.PI;
+      const grad = ctx.createRadialGradient(ox, oy, 8, ox, oy, coneLen);
+      grad.addColorStop(0, 'rgba(253, 224, 71, 0.34)');
+      grad.addColorStop(0.45, tier >= 2 ? 'rgba(249, 115, 22, 0.22)' : 'rgba(56, 189, 248, 0.18)');
+      grad.addColorStop(1, 'rgba(74, 222, 128, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(ox, oy);
+      ctx.arc(ox, oy, coneLen, baseAng - spread, baseAng + spread);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2.2 + tier * 0.8;
+      ctx.setLineDash([8, 6]);
+      ctx.lineDashOffset = -worldTime * 54;
+      ctx.beginPath();
+      ctx.moveTo(ox, oy);
+      ctx.lineTo(ox + Math.cos(baseAng - spread) * coneLen, oy + Math.sin(baseAng - spread) * coneLen * 0.56);
+      ctx.moveTo(ox, oy);
+      ctx.lineTo(ox + Math.cos(baseAng + spread) * coneLen, oy + Math.sin(baseAng + spread) * coneLen * 0.56);
+      ctx.stroke();
+      ctx.setLineDash([]);
     } else if (isSpecial) {
       // Swirling gravity pull ring centered on Spree's charging Black Hole!
       const ox = player.x + player.facing * 92;
@@ -3547,6 +3746,8 @@
       ? `STRATAGEM · ×${player.stratagemTargets.length} LOCKED`
       : isDrainVines
       ? (tier >= 2 ? 'MAX DRAIN · RELEASE!' : tier === 1 ? 'LV.2 BRAMBLE · DRAIN' : 'CHARGING DRAIN VINES')
+      : isErratta
+      ? (tier >= 2 ? 'MAX CHAOS · RELEASE!' : tier === 1 ? 'LV.2 CONE · BLAST!' : 'CHARGING ERRATTA')
       : isSpecial
       ? (tier >= 2 ? 'MAX · RELEASE!' : tier === 1 ? 'CHARGED · THROW' : 'CHARGING BLACK HOLE')
       : (tier >= 2 ? 'MAX HYPER!' : tier === 1 ? 'MEGA BEAM' : 'CHARGING');
