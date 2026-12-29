@@ -1045,89 +1045,386 @@
     }
   },
   "bodie": {
-    "idle1": {
-      "w": 104,
-      "h": 128,
-      "anchorX": 42.0,
-      "anchorY": 128,
-      "src": "./sprites/bodie/idle1.png"
+    "idle_0": {
+      "w": 108,
+      "h": 139,
+      "anchorX": 51,
+      "anchorY": 139,
+      "src": "./sprites/bodie/idle_0.png"
     },
-    "idle2": {
-      "w": 106,
-      "h": 123,
-      "anchorX": 42.7,
-      "anchorY": 123,
-      "src": "./sprites/bodie/idle2.png"
+    "idle_1": {
+      "w": 114,
+      "h": 137,
+      "anchorX": 49,
+      "anchorY": 137,
+      "src": "./sprites/bodie/idle_1.png"
     },
-    "walk1": {
-      "w": 89,
-      "h": 125,
-      "anchorX": 35.8,
-      "anchorY": 125,
-      "src": "./sprites/bodie/walk1.png"
-    },
-    "walk2": {
-      "w": 89,
-      "h": 126,
-      "anchorX": 35.6,
-      "anchorY": 126,
-      "src": "./sprites/bodie/walk2.png"
-    },
-    "jump": {
-      "w": 86,
-      "h": 134,
-      "anchorX": 37.1,
-      "anchorY": 134,
-      "src": "./sprites/bodie/jump.png"
-    },
-    "fall": {
+    "idle_2": {
       "w": 113,
-      "h": 129,
-      "anchorX": 42.3,
-      "anchorY": 129,
-      "src": "./sprites/bodie/fall.png"
+      "h": 138,
+      "anchorX": 50,
+      "anchorY": 138,
+      "src": "./sprites/bodie/idle_2.png"
     },
-    "attack1_windup": {
-      "w": 99,
-      "h": 132,
-      "anchorX": 45.8,
-      "anchorY": 132,
-      "src": "./sprites/bodie/attack1_windup.png"
+    "idle_3": {
+      "w": 114,
+      "h": 137,
+      "anchorX": 52,
+      "anchorY": 137,
+      "src": "./sprites/bodie/idle_3.png"
     },
-    "attack1": {
-      "w": 161,
-      "h": 122,
-      "anchorX": 98.0,
-      "anchorY": 122,
-      "src": "./sprites/bodie/attack1.png"
+    "walk_0": {
+      "w": 124,
+      "h": 137,
+      "anchorX": 61,
+      "anchorY": 137,
+      "src": "./sprites/bodie/walk_0.png"
     },
-    "attack2": {
-      "w": 200,
-      "h": 128,
-      "anchorX": 96.9,
-      "anchorY": 128,
-      "src": "./sprites/bodie/attack2.png"
+    "walk_1": {
+      "w": 123,
+      "h": 138,
+      "anchorX": 61,
+      "anchorY": 138,
+      "src": "./sprites/bodie/walk_1.png"
     },
-    "special": {
+    "walk_2": {
+      "w": 128,
+      "h": 140,
+      "anchorX": 66,
+      "anchorY": 140,
+      "src": "./sprites/bodie/walk_2.png"
+    },
+    "walk_3": {
+      "w": 126,
+      "h": 140,
+      "anchorX": 63,
+      "anchorY": 140,
+      "src": "./sprites/bodie/walk_3.png"
+    },
+    "walk_4": {
+      "w": 126,
+      "h": 138,
+      "anchorX": 63,
+      "anchorY": 138,
+      "src": "./sprites/bodie/walk_4.png"
+    },
+    "walk_5": {
+      "w": 128,
+      "h": 137,
+      "anchorX": 55,
+      "anchorY": 137,
+      "src": "./sprites/bodie/walk_5.png"
+    },
+    "jump_0": {
+      "w": 135,
+      "h": 146,
+      "anchorX": 65,
+      "anchorY": 146,
+      "src": "./sprites/bodie/jump_0.png"
+    },
+    "fall_0": {
+      "w": 134,
+      "h": 133,
+      "anchorX": 64,
+      "anchorY": 133,
+      "src": "./sprites/bodie/fall_0.png"
+    },
+    "knife_windup": {
+      "w": 122,
+      "h": 137,
+      "anchorX": 60,
+      "anchorY": 137,
+      "src": "./sprites/bodie/knife_windup.png"
+    },
+    "knife_slash": {
+      "w": 135,
+      "h": 136,
+      "anchorX": 43,
+      "anchorY": 136,
+      "src": "./sprites/bodie/knife_slash.png"
+    },
+    "dual_shield_chop": {
+      "w": 118,
+      "h": 137,
+      "anchorX": 45,
+      "anchorY": 137,
+      "src": "./sprites/bodie/dual_shield_chop.png"
+    },
+    "shell_ram": {
+      "w": 148,
+      "h": 97,
+      "anchorX": 74.0,
+      "anchorY": 97,
+      "src": "./sprites/bodie/shell_ram.png"
+    },
+    "pan_windup": {
+      "w": 130,
+      "h": 148,
+      "anchorX": 67,
+      "anchorY": 148,
+      "src": "./sprites/bodie/pan_windup.png"
+    },
+    "pan_slam": {
+      "w": 148,
+      "h": 135,
+      "anchorX": 64,
+      "anchorY": 135,
+      "src": "./sprites/bodie/pan_slam.png"
+    },
+    "wind_charge": {
+      "w": 140,
+      "h": 136,
+      "anchorX": 69,
+      "anchorY": 136,
+      "src": "./sprites/bodie/wind_charge.png"
+    },
+    "wind_blast": {
       "w": 155,
-      "h": 119,
-      "anchorX": 65.5,
-      "anchorY": 119,
-      "src": "./sprites/bodie/special.png"
+      "h": 137,
+      "anchorX": 47,
+      "anchorY": 137,
+      "src": "./sprites/bodie/wind_blast.png"
     },
-    "hurt": {
-      "w": 104,
-      "h": 83,
-      "anchorX": 53.5,
-      "anchorY": 83,
-      "src": "./sprites/bodie/hurt.png"
+    "plant_channel": {
+      "w": 136,
+      "h": 140,
+      "anchorX": 75,
+      "anchorY": 140,
+      "src": "./sprites/bodie/plant_channel.png"
     },
-    "ko": {
-      "w": 143,
-      "h": 83,
-      "anchorX": 76.1,
-      "anchorY": 83,
-      "src": "./sprites/bodie/ko.png"
+    "vine_lash": {
+      "w": 151,
+      "h": 136,
+      "anchorX": 47,
+      "anchorY": 136,
+      "src": "./sprites/bodie/vine_lash.png"
+    },
+    "tempest_charge": {
+      "w": 140,
+      "h": 140,
+      "anchorX": 70,
+      "anchorY": 140,
+      "src": "./sprites/bodie/tempest_charge.png"
+    },
+    "tempest_burst": {
+      "w": 165,
+      "h": 137,
+      "anchorX": 55,
+      "anchorY": 137,
+      "src": "./sprites/bodie/tempest_burst.png"
+    },
+    "drain_0": {
+      "w": 117,
+      "h": 142,
+      "anchorX": 57,
+      "anchorY": 142,
+      "src": "./sprites/bodie/drain_0.png"
+    },
+    "drain_1": {
+      "w": 130,
+      "h": 139,
+      "anchorX": 65,
+      "anchorY": 139,
+      "src": "./sprites/bodie/drain_1.png"
+    },
+    "drain_2": {
+      "w": 151,
+      "h": 141,
+      "anchorX": 76,
+      "anchorY": 141,
+      "src": "./sprites/bodie/drain_2.png"
+    },
+    "drain_3": {
+      "w": 155,
+      "h": 142,
+      "anchorX": 90,
+      "anchorY": 142,
+      "src": "./sprites/bodie/drain_3.png"
+    },
+    "drain_4": {
+      "w": 169,
+      "h": 168,
+      "anchorX": 84,
+      "anchorY": 161,
+      "src": "./sprites/bodie/drain_4.png"
+    },
+    "drain_5": {
+      "w": 169,
+      "h": 169,
+      "anchorX": 82,
+      "anchorY": 159,
+      "src": "./sprites/bodie/drain_5.png"
+    },
+    "drain_6": {
+      "w": 130,
+      "h": 164,
+      "anchorX": 65,
+      "anchorY": 154,
+      "src": "./sprites/bodie/drain_6.png"
+    },
+    "drain_7": {
+      "w": 134,
+      "h": 142,
+      "anchorX": 69,
+      "anchorY": 142,
+      "src": "./sprites/bodie/drain_7.png"
+    },
+    "hurt_0": {
+      "w": 123,
+      "h": 143,
+      "anchorX": 64,
+      "anchorY": 143,
+      "src": "./sprites/bodie/hurt_0.png"
+    },
+    "hurt_1": {
+      "w": 100,
+      "h": 121,
+      "anchorX": 38,
+      "anchorY": 121,
+      "src": "./sprites/bodie/hurt_1.png"
+    },
+    "ko_0": {
+      "w": 135,
+      "h": 109,
+      "anchorX": 67.5,
+      "anchorY": 109,
+      "src": "./sprites/bodie/ko_0.png"
+    },
+    "ko_1": {
+      "w": 147,
+      "h": 86,
+      "anchorX": 73.5,
+      "anchorY": 86,
+      "src": "./sprites/bodie/ko_1.png"
+    },
+    "_seqs": {
+      "idle": [
+        "idle_0",
+        "idle_3"
+      ],
+      "walk": [
+        "walk_0",
+        "walk_1",
+        "walk_2",
+        "walk_3",
+        "walk_4",
+        "walk_5"
+      ],
+      "jump": [
+        "jump_0"
+      ],
+      "fall": [
+        "fall_0"
+      ],
+      "light1": [
+        "knife_windup",
+        "knife_slash",
+        "knife_slash",
+        "idle_0"
+      ],
+      "light2": [
+        "knife_windup",
+        "dual_shield_chop",
+        "dual_shield_chop",
+        "idle_0"
+      ],
+      "light3": [
+        "knife_slash",
+        "dual_shield_chop",
+        "dual_shield_chop",
+        "idle_0"
+      ],
+      "light4": [
+        "knife_windup",
+        "shell_ram",
+        "shell_ram",
+        "shell_ram",
+        "idle_0"
+      ],
+      "light5": [
+        "pan_windup",
+        "pan_windup",
+        "pan_slam",
+        "pan_slam",
+        "pan_slam",
+        "idle_0"
+      ],
+      "heavy1": [
+        "wind_charge",
+        "wind_charge",
+        "wind_blast",
+        "wind_blast",
+        "idle_0"
+      ],
+      "heavy2": [
+        "plant_channel",
+        "plant_channel",
+        "vine_lash",
+        "vine_lash",
+        "idle_0"
+      ],
+      "heavy3": [
+        "tempest_charge",
+        "tempest_charge",
+        "tempest_burst",
+        "tempest_burst",
+        "tempest_burst",
+        "idle_0"
+      ],
+      "air1": [
+        "knife_slash"
+      ],
+      "air2": [
+        "pan_slam"
+      ],
+      "drain_charge": [
+        "drain_0",
+        "drain_1",
+        "drain_2",
+        "drain_3"
+      ],
+      "drain_release": [
+        "drain_4",
+        "drain_5",
+        "drain_5",
+        "drain_6",
+        "drain_6",
+        "drain_7"
+      ],
+      "atk1": [
+        "knife_windup",
+        "knife_slash",
+        "dual_shield_chop",
+        "shell_ram",
+        "pan_windup",
+        "pan_slam"
+      ],
+      "atk2": [
+        "wind_charge",
+        "wind_blast",
+        "plant_channel",
+        "vine_lash",
+        "tempest_charge",
+        "tempest_burst"
+      ],
+      "special": [
+        "drain_0",
+        "drain_1",
+        "drain_2",
+        "drain_3",
+        "drain_4",
+        "drain_5",
+        "drain_6",
+        "drain_7"
+      ],
+      "hurt": [
+        "hurt_0",
+        "hurt_1"
+      ],
+      "ko": [
+        "ko_0",
+        "ko_1"
+      ]
     }
   },
   "remy": {

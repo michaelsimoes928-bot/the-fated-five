@@ -419,6 +419,13 @@
       } else {
         lblSpc.textContent = 'Hold: Stratagem';
       }
+    } else if (hero.chargeableSpecial && hero.specialKind === 'drain_vines') {
+      if (player.state === 'special_charging') {
+        lblSpc.textContent =
+          player.chargeTier >= 2 ? 'MAX DRAIN!' : player.chargeTier === 1 ? 'LV.2 · DRAIN!' : 'CHARGING...';
+      } else {
+        lblSpc.textContent = 'Hold: Drain Vines';
+      }
     } else if (hero.chargeableSpecial) {
       if (player.state === 'special_charging') {
         lblSpc.textContent =
@@ -924,6 +931,11 @@
       }
       effects.push({ kind: 'ring', x: player.x, y: player.y - player.z - 72, r: 14, maxR: 58, color: '#fde047', life: 0.28, maxLife: 0.28 });
       showCallout(`${hero.name}: DEVISE A STRATAGEM — HOLD TO HIGHLIGHT MORE!`, '#fde047');
+    } else if (hero.specialKind === 'drain_vines') {
+      audio.chargePulse(0);
+      effects.push({ kind: 'ring', x: player.x, y: player.y - player.z - 54, r: 58, maxR: 12, color: '#4ade80', life: 0.28, maxLife: 0.28 });
+      spawnBurst(player.x, player.y - player.z - 46, '#4ade80', 10, 140);
+      showCallout(`${hero.name}: CHANNELING SIPHONING BRAMBLE... (RELEASE TO DRAIN & HEAL!)`, '#4ade80');
     } else {
       audio.chargePulse(0);
       const ox = player.x + player.facing * 88;
@@ -931,6 +943,124 @@
       effects.push({ kind: 'ring', x: ox, y: oy, r: 52, maxR: 10, color: '#c084fc', life: 0.26, maxLife: 0.26 });
       showCallout(`${hero.name}: CHARGING BLACK HOLE... (RELEASE TO THROW!)`, '#c084fc');
     }
+    updateActionLabels();
+    updateHudBars();
+  }
+
+  function releaseDrainVines() {
+    if (player.state !== 'special_charging') return;
+    const hero = currentHero();
+    const move = hero.moves.special;
+    const maxCharge = move?.maxChargeTime || 1.3;
+    const ratio = Math.max(0, Math.min(1, player.chargeTime / maxCharge));
+    const cancelType = player.specialChargeCancelType;
+
+    player.chargeActive = false;
+    player.chargeTime = 0;
+    player.chargeTier = 0;
+    player.specialChargeCancelType = null;
+    diamondButtons.special?.classList.remove('pressed');
+
+    if (player.comboTimer <= 0) player.chainHistory = [];
+    player.chainHistory.push(move.name);
+    if (player.chainHistory.length > 8) player.chainHistory.shift();
+
+    player.state = 'special';
+    player.stateTime = 0;
+    player.stateDuration = move?.duration || 0.76;
+    player.moveHitSet = new Set();
+    player.hasHitThisMove = false;
+    player.projectileFired = true;
+    player.barrageFired = true;
+    player.vx = 0;
+
+    const aoeRadius = 175 + ratio * 155;
+    const aoeDepth = 95 + ratio * 55;
+    const dmg = Math.round((24 + ratio * 28) * player.cancelBonus);
+    const drainFraction = 0.48 + ratio * 0.22;
+
+    // Erupt radial ring of thorny emerald vines around Bodie!
+    const vineCount = 8 + Math.round(ratio * 8);
+    for (let i = 0; i < vineCount; i++) {
+      const ang = (i / vineCount) * Math.PI * 2;
+      const dist = aoeRadius * (0.48 + (i % 2) * 0.36);
+      effects.push({
+        kind: 'vine',
+        x: player.x + Math.cos(ang) * dist,
+        y: Math.max(LANE_MIN_Y, Math.min(LANE_MAX_Y, player.y + Math.sin(ang) * (aoeDepth * 0.65))),
+        h: 64 + ratio * 44 + (i % 3) * 14,
+        color: i % 3 === 0 ? '#86efac' : '#22c55e',
+        life: 0.62,
+        maxLife: 0.62,
+        delay: (i % 4) * 0.03,
+      });
+    }
+    effects.push({ kind: 'ring', x: player.x, y: player.y - 24, r: 22, maxR: aoeRadius, color: ratio >= 0.92 ? '#fde047' : '#4ade80', life: 0.48, maxLife: 0.48 });
+    effects.push({ kind: 'ring', x: player.x, y: player.y - 24, r: 12, maxR: aoeRadius * 0.72, color: '#86efac', life: 0.38, maxLife: 0.38 });
+    spawnBurst(player.x, player.y - 52, '#4ade80', 18 + Math.round(ratio * 16), 210 + ratio * 80);
+
+    let hitCount = 0;
+    let totalDrainRaw = 0;
+    for (const d of dummies) {
+      if (d.respawnTimer > 0) continue;
+      const dx = d.x - player.x;
+      const dy = d.y - player.y;
+      const norm = Math.hypot(dx / aoeRadius, dy / aoeDepth);
+      if (norm <= 1.05) {
+        hitCount++;
+        const outDir = Math.abs(dx) > 6 ? (dx >= 0 ? 1 : -1) : player.facing;
+        applyHitToDummy(d, dmg, 130 + ratio * 150, outDir, {
+          heroId: 'bodie',
+          heavy: ratio >= 0.42,
+          finisher: ratio >= 0.9,
+          launchZ: ratio >= 0.42 ? 190 + ratio * 175 : 0,
+          color: '#4ade80',
+          mult: 1,
+        });
+        totalDrainRaw += Math.max(8, Math.round(dmg * drainFraction));
+
+        // Spawn glowing green life-drain orbs curving from enemy back into Bodie!
+        const orbCount = ratio >= 0.9 ? 4 : 3;
+        for (let k = 0; k < orbCount; k++) {
+          effects.push({
+            kind: 'drain_orb',
+            sx: d.x + (Math.random() - 0.5) * 24,
+            sy: d.y - d.z - 56 + (Math.random() - 0.5) * 24,
+            tx: player.x,
+            ty: player.y - player.z - 64,
+            arc: (k % 2 === 0 ? -1 : 1) * (36 + Math.random() * 34),
+            color: k === 0 ? '#fde047' : '#4ade80',
+            life: 0.46 + k * 0.06,
+            maxLife: 0.46 + k * 0.06,
+            delay: k * 0.04,
+          });
+        }
+      }
+    }
+
+    const beforeHp = player.hp;
+    if (totalDrainRaw > 0) {
+      player.hp = Math.min(player.maxHp, player.hp + totalDrainRaw);
+    }
+    const actualHealed = Math.round(player.hp - beforeHp);
+
+    audio.lifeDrain(hitCount > 0);
+    shake(0.22 + ratio * 0.16, 5.5 + ratio * 4.5);
+
+    if (hitCount > 0) {
+      effects.push({ kind: 'heal_pillar', x: player.x, y: player.y, r: 42 + ratio * 18, life: 0.64, maxLife: 0.64 });
+      spawnBurst(player.x, player.y - 64, '#86efac', 16, 170);
+      spawnBurst(player.x, player.y - 64, '#fde047', 10, 140);
+      const healLabel = actualHealed > 0 ? `+${actualHealed} HP HEAL!` : `DRAINED ×${hitCount} (FULL HP)`;
+      addFloatText(player.x, player.y - player.z - 142, healLabel, '#4ade80');
+      const prefix = cancelType === 'SUPER CANCEL' ? 'SUPER CANCEL · ' : '';
+      const tierTxt = ratio >= 0.92 ? 'MAX SIPHONING BRAMBLE' : ratio >= 0.44 ? 'CHARGED SIPHONING BRAMBLE' : 'SIPHONING BRAMBLE';
+      showCallout(`${prefix}${hero.name}: ${tierTxt} (${actualHealed > 0 ? `+${actualHealed} HP` : `${hitCount} DRAINED`})!`, '#4ade80');
+    } else {
+      addFloatText(player.x, player.y - player.z - 134, 'BRAMBLE BURST!', '#4ade80');
+      showCallout(`${hero.name}: SIPHONING BRAMBLE!`, '#4ade80');
+    }
+
     updateActionLabels();
     updateHudBars();
   }
@@ -989,6 +1119,10 @@
     if (player.state !== 'special_charging') return;
     if (currentHero().specialKind === 'stratagem') {
       releaseStratagem();
+      return;
+    }
+    if (currentHero().specialKind === 'drain_vines') {
+      releaseDrainVines();
       return;
     }
     const hero = currentHero();
@@ -1498,17 +1632,63 @@
         effects.push({ kind: 'ring', x: player.x + f * 64, y: player.y - 10, r: 10, maxR: 52, color: '#fef08a', life: 0.26, maxLife: 0.26 });
         spawnDust(player.x + f * 64, player.y, 9);
         break;
-      case 'vine_eruption':
-        for (let i = 0; i < 4; i++) {
+      case 'knife_arc':
+        effects.push({ kind: 'slash_arc', x: player.x + f * 66, y: baseY - 4, facing: f, color: '#f1f5f9', life: 0.22, maxLife: 0.22 });
+        spawnBurst(player.x + f * 66, baseY - 4, '#e2e8f0', 10, 175);
+        break;
+      case 'shield_sparks':
+        effects.push({ kind: 'ring', x: player.x + f * 60, y: baseY, r: 8, maxR: 48, color: '#fbbf24', life: 0.24, maxLife: 0.24 });
+        effects.push({ kind: 'slash_arc', x: player.x + f * 68, y: baseY - 4, facing: f, color: '#fef08a', life: 0.22, maxLife: 0.22 });
+        spawnBurst(player.x + f * 64, baseY, '#fcd34d', 12, 185);
+        break;
+      case 'shell_ram_vfx':
+        effects.push({ kind: 'ring', x: player.x - f * 18, y: baseY + 10, r: 12, maxR: 56, color: '#4ade80', life: 0.28, maxLife: 0.28 });
+        spawnDust(player.x - f * 20, player.y, 10);
+        spawnBurst(player.x + f * 26, baseY + 8, '#fde047', 12, 190);
+        shake(0.12, 4.2);
+        break;
+      case 'pan_smash':
+        effects.push({ kind: 'starburst', x: player.x + f * 76, y: player.y - 16, r: 16, maxR: 82, color: '#fef08a', life: 0.34, maxLife: 0.34 });
+        effects.push({ kind: 'ring', x: player.x + f * 76, y: player.y - 10, r: 12, maxR: 78, color: '#fbbf24', life: 0.3, maxLife: 0.3 });
+        spawnDust(player.x + f * 76, player.y, 12);
+        spawnBurst(player.x + f * 76, player.y - 24, '#fde047', 18, 230);
+        shake(0.22, 7.2);
+        break;
+      case 'wind_gust_vfx':
+        effects.push({ kind: 'ring', x: player.x + f * 56, y: baseY - 2, r: 10, maxR: 58, color: '#38bdf8', life: 0.28, maxLife: 0.28 });
+        spawnBurst(player.x + f * 66, baseY - 2, '#7dd3fc', 12, 200);
+        spawnBurst(player.x + f * 66, baseY - 2, '#4ade80', 8, 175);
+        break;
+      case 'tempest_bramble_vfx':
+        effects.push({ kind: 'ring', x: player.x + f * 64, y: baseY - 4, r: 16, maxR: 92, color: '#38bdf8', life: 0.38, maxLife: 0.38 });
+        effects.push({ kind: 'starburst', x: player.x + f * 84, y: baseY - 4, r: 16, maxR: 84, color: '#86efac', life: 0.36, maxLife: 0.36 });
+        for (let i = 0; i < 5; i++) {
           effects.push({
             kind: 'vine',
-            x: player.x + f * (50 + i * 38),
+            x: player.x + f * (62 + i * 54),
+            y: player.y + (i % 2 === 0 ? -8 : 8),
+            h: 66 + (i % 2) * 24,
+            color: i % 2 === 0 ? '#4ade80' : '#38bdf8',
+            life: 0.52,
+            maxLife: 0.52,
+            delay: i * 0.04,
+          });
+        }
+        spawnBurst(player.x + f * 76, baseY, '#38bdf8', 16, 240);
+        spawnBurst(player.x + f * 76, baseY, '#4ade80', 16, 220);
+        shake(0.26, 7.5);
+        break;
+      case 'vine_eruption':
+        for (let i = 0; i < 5; i++) {
+          effects.push({
+            kind: 'vine',
+            x: player.x + f * (52 + i * 48),
             y: player.y + (i % 2 === 0 ? -6 : 6),
-            h: 58 + (i % 2) * 20,
+            h: 60 + (i % 2) * 22,
             color: '#4ade80',
-            life: 0.46,
-            maxLife: 0.46,
-            delay: i * 0.05,
+            life: 0.48,
+            maxLife: 0.48,
+            delay: i * 0.045,
           });
         }
         shake(0.2, 6);
@@ -2030,6 +2210,41 @@
         }
         if ((!player.specialHeld && player.chargeTime >= 0.14) || player.chargeTime >= 2.4) {
           releaseStratagem();
+        }
+      } else if (hero.specialKind === 'drain_vines') {
+        const ratio = Math.min(1, player.chargeTime / maxCharge);
+        const newTier = ratio >= 0.94 ? 2 : ratio >= 0.44 ? 1 : 0;
+
+        if (newTier > player.chargeTier) {
+          player.chargeTier = newTier;
+          audio.chargePulse(newTier);
+          const tierColor = newTier === 2 ? '#fde047' : '#4ade80';
+          effects.push({ kind: 'ring', x: player.x, y: player.y - 46, r: 74, maxR: 14, color: tierColor, life: 0.28, maxLife: 0.28 });
+          spawnBurst(player.x, player.y - 54, tierColor, 14, 175);
+          shake(newTier === 2 ? 0.13 : 0.06, newTier === 2 ? 3.8 : 2);
+          addFloatText(player.x, player.y - player.z - 142, newTier === 2 ? 'MAX DRAIN READY!' : 'LV.2 BRAMBLE!', tierColor);
+          showCallout(`${hero.name}: ${newTier === 2 ? 'MAX SIPHONING BRAMBLE READY — RELEASE TO DRAIN & HEAL!' : 'CHARGED BRAMBLE READY!'}`, tierColor);
+          updateActionLabels();
+        }
+
+        // Swirling emerald leaves & golden vitality motes gathering around Bodie's wooden shield!
+        if (Math.random() < (0.4 + ratio * 0.45)) {
+          const ang = Math.random() * Math.PI * 2;
+          const dist = 56 + ratio * 84 + Math.random() * 24;
+          particles.push({
+            x: player.x + Math.cos(ang) * dist,
+            y: player.y - 44 + Math.sin(ang) * dist * 0.45,
+            vx: -Math.cos(ang) * (130 + ratio * 95),
+            vy: -Math.sin(ang) * (60 + ratio * 45) - 20,
+            size: 3 + player.chargeTier,
+            color: player.chargeTier >= 2 && Math.random() < 0.35 ? '#fde047' : '#4ade80',
+            life: 0.28,
+            maxLife: 0.28,
+          });
+        }
+
+        if ((!player.specialHeld && player.chargeTime >= 0.14) || player.chargeTime >= 2.6) {
+          releaseDrainVines();
         }
       } else {
         const ratio = Math.min(1, player.chargeTime / maxCharge);
@@ -2940,6 +3155,13 @@
         if (cnt === 3) return seq[3];
         return seq[4] || seq[seq.length - 1];
       }
+      if (hero.specialKind === 'drain_vines') {
+        const seq = getHeroSeq(heroId, 'drain_charge');
+        if (player.chargeTime < 0.16) return seq[0];
+        if (player.chargeTier === 0) return seq[1] || seq[0];
+        if (player.chargeTier === 1) return seq[2] || seq[seq.length - 1];
+        return seq[3] || seq[seq.length - 1];
+      }
       const spSeq = getHeroSeq(heroId, 'special');
       if (spSeq.length >= 8) {
         if (player.chargeTime < 0.14) return spSeq[0];
@@ -2959,6 +3181,9 @@
     if (st === 'special') {
       if (hero.specialKind === 'stratagem') {
         return pickFrameFromSeq(getHeroSeq(heroId, 'strat_confirm'), p);
+      }
+      if (hero.specialKind === 'drain_vines') {
+        return pickFrameFromSeq(getHeroSeq(heroId, 'drain_release'), p);
       }
       const spSeq = getHeroSeq(heroId, 'special');
       if (hero.chargeableSpecial && spSeq.length >= 8) {
@@ -3143,15 +3368,18 @@
     const isSpecial = player.state === 'special_charging';
     const hero = currentHero();
     const isStratagem = isSpecial && hero.specialKind === 'stratagem';
+    const isDrainVines = isSpecial && hero.specialKind === 'drain_vines';
     const maxTime = isSpecial ? (hero.moves.special?.maxChargeTime || 1.25) : 0.92;
     const pct = Math.min(1, player.chargeTime / maxTime);
     const tier = player.chargeTier;
     const barW = isSpecial ? 92 : 76;
     const barH = 8;
     const bx = player.x - barW / 2;
-    const by = player.y - player.z - (hero.id === 'spree' ? 176 : hero.id === 'tj' ? 162 : 148);
+    const by = player.y - player.z - (hero.id === 'spree' ? 176 : hero.id === 'tj' ? 162 : 154);
     const col = isStratagem
       ? '#fde047'
+      : isDrainVines
+      ? (tier >= 2 ? '#fde047' : '#4ade80')
       : isSpecial
       ? (tier >= 2 ? '#fde047' : tier === 1 ? '#e879f9' : '#c084fc')
       : (tier >= 2 ? '#f0abfc' : tier === 1 ? '#38bdf8' : '#c084fc');
@@ -3174,6 +3402,32 @@
         ctx.stroke();
       }
       ctx.setLineDash([]);
+    } else if (isDrainVines) {
+      // Live expanding emerald AoE bramble drain zone on the promenade floor!
+      const aoeR = 175 + pct * 155;
+      const aoeD = 95 + pct * 55;
+      ctx.fillStyle = tier >= 2 ? 'rgba(74, 222, 128, 0.16)' : 'rgba(34, 197, 94, 0.11)';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2.6 + tier * 0.9;
+      ctx.setLineDash([10, 6]);
+      ctx.lineDashOffset = -worldTime * 40;
+      ctx.beginPath();
+      ctx.ellipse(player.x, player.y + 2, aoeR, aoeD * 0.56, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Highlight every enemy currently caught inside Bodie's drain zone!
+      for (const d of dummies) {
+        if (d.respawnTimer > 0) continue;
+        if (Math.hypot((d.x - player.x) / aoeR, (d.y - player.y) / aoeD) <= 1.05) {
+          ctx.strokeStyle = '#86efac';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.ellipse(d.x, d.y + 2, 32, 11, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
     } else if (isSpecial) {
       // Swirling gravity pull ring centered on Spree's charging Black Hole!
       const ox = player.x + player.facing * 92;
@@ -3217,6 +3471,8 @@
     ctx.fillStyle = col;
     const label = isStratagem
       ? `STRATAGEM · ×${player.stratagemTargets.length} LOCKED`
+      : isDrainVines
+      ? (tier >= 2 ? 'MAX DRAIN · RELEASE!' : tier === 1 ? 'LV.2 BRAMBLE · DRAIN' : 'CHARGING DRAIN VINES')
       : isSpecial
       ? (tier >= 2 ? 'MAX · RELEASE!' : tier === 1 ? 'CHARGED · THROW' : 'CHARGING BLACK HOLE')
       : (tier >= 2 ? 'MAX HYPER!' : tier === 1 ? 'MEGA BEAM' : 'CHARGING');
@@ -3365,10 +3621,6 @@
         scaleX = 1.06;
         scaleY = 0.96;
       }
-      if (hero.id === 'bodie' && player.state === 'special') {
-        bobY = -10 - Math.sin(worldTime * 28) * 5;
-        tilt = Math.sin(worldTime * 34) * 0.14;
-      }
     }
 
     const baseScale = HERO_DRAW_SCALE[hero.id] || 0.95;
@@ -3377,7 +3629,7 @@
     const anchorX = meta.anchorX * baseScale;
 
     ctx.save();
-    ctx.imageSmoothingEnabled = hero.id === 'spree' || hero.id === 'doggins' || hero.id === 'tj';
+    ctx.imageSmoothingEnabled = hero.id === 'spree' || hero.id === 'doggins' || hero.id === 'tj' || hero.id === 'bodie';
     ctx.imageSmoothingQuality = 'high';
     ctx.translate(Math.round(x), Math.round(y - z + bobY));
     ctx.rotate(tilt * player.facing);
@@ -3386,7 +3638,7 @@
     if (player.swapFlash > 0 || player.state === 'special' || player.state === 'charging' || player.state === 'special_charging' || player.cancelBonus > 1) {
       ctx.shadowColor =
         player.state === 'special_charging'
-          ? (player.chargeTier >= 2 ? '#fde047' : '#c084fc')
+          ? (player.chargeTier >= 2 ? '#fde047' : hero.specialKind === 'drain_vines' ? '#4ade80' : '#c084fc')
           : player.state === 'charging'
             ? (player.chargeTier >= 2 ? '#f0abfc' : '#38bdf8')
             : player.cancelBonus > 1.2
@@ -3525,6 +3777,40 @@
         ctx.arc(span, 0, isHeavy ? 7 : 5.4, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+      } else if (p.kind === 'wind_wave' || p.kind === 'tempest_bramble') {
+        const isTempest = p.kind === 'tempest_bramble';
+        const rad = isTempest ? 38 : 28;
+        ctx.translate(p.x, py);
+        ctx.scale(p.facing, 1);
+        ctx.shadowColor = isTempest ? '#4ade80' : '#38bdf8';
+        ctx.shadowBlur = isTempest ? 18 : 14;
+        // Swirling cyan-white kineticist wind crescents
+        for (let k = 0; k < 3; k++) {
+          ctx.strokeStyle = k === 0 ? '#e0f2fe' : '#38bdf8';
+          ctx.lineWidth = isTempest ? (4.8 - k) : (3.8 - k * 0.8);
+          ctx.beginPath();
+          ctx.arc(-k * 9, 0, rad - k * 5, -1.15, 1.15);
+          ctx.stroke();
+        }
+        // Spinning emerald leaves / thorny briars inside the gale!
+        const leafCount = isTempest ? 6 : 4;
+        for (let k = 0; k < leafCount; k++) {
+          const ang = p.spin * 0.5 + (k / leafCount) * Math.PI * 2;
+          const lx = Math.cos(ang) * (rad * 0.65);
+          const ly = Math.sin(ang) * (rad * 0.85);
+          ctx.fillStyle = k % 2 === 0 ? '#4ade80' : '#86efac';
+          ctx.beginPath();
+          ctx.ellipse(lx, ly, isTempest ? 7 : 5.5, 3, ang, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (isTempest) {
+          // Coiling spiked thorny vine spirals!
+          ctx.strokeStyle = '#22c55e';
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, rad * 0.88, rad * 0.44, Math.sin(p.spin * 0.35) * 0.6, 0, Math.PI * 1.65);
+          ctx.stroke();
+        }
       } else {
         ctx.fillStyle = '#fef08a';
         ctx.shadowColor = '#f59e0b';
@@ -3738,6 +4024,43 @@
           ctx.ellipse(cx, cy + (r - 1) * 17, rad, 13.5, 0, worldTime * 18 + r, worldTime * 18 + r + 3.8);
           ctx.stroke();
         }
+      } else if (ef.kind === 'drain_orb') {
+        // Curved glowing green vitality orb flying from struck enemy into Bodie!
+        const u = Math.min(1, t);
+        const mx = (ef.sx + ef.tx) * 0.5;
+        const my = (ef.sy + ef.ty) * 0.5 + ef.arc;
+        const inv = 1 - u;
+        const ox = inv * inv * ef.sx + 2 * inv * u * mx + u * u * ef.tx;
+        const oy = inv * inv * ef.sy + 2 * inv * u * my + u * u * ef.ty;
+        const r = 6.5 + Math.sin(u * Math.PI) * 4.5;
+        ctx.globalAlpha = Math.min(1, alpha * 1.4);
+        ctx.shadowColor = ef.color;
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = ef.color;
+        ctx.beginPath();
+        ctx.arc(ox, oy, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(ox, oy, r * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (ef.kind === 'heal_pillar') {
+        // Radiant emerald-and-gold vitality healing column around Bodie!
+        const pulse = Math.sin(t * Math.PI);
+        const w = ef.r * (0.75 + pulse * 0.35);
+        const h = 165;
+        ctx.globalAlpha = pulse * 0.62;
+        const g = ctx.createLinearGradient(0, ef.y, 0, ef.y - h);
+        g.addColorStop(0, 'rgba(74, 222, 128, 0.85)');
+        g.addColorStop(0.55, 'rgba(134, 239, 172, 0.48)');
+        g.addColorStop(1, 'rgba(254, 240, 138, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(ef.x - w, ef.y - h, w * 2, h);
+        ctx.strokeStyle = '#86efac';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(ef.x, ef.y + 2, w * 1.15, 16, 0, 0, Math.PI * 2);
+        ctx.stroke();
       } else if (ef.kind === 'thrust') {
         ctx.globalAlpha = alpha;
         ctx.strokeStyle = ef.color;
@@ -3805,7 +4128,7 @@
     ctx.fill();
 
     ctx.save();
-    ctx.imageSmoothingEnabled = hero.id === 'spree' || hero.id === 'doggins' || hero.id === 'tj';
+    ctx.imageSmoothingEnabled = hero.id === 'spree' || hero.id === 'doggins' || hero.id === 'tj' || hero.id === 'bodie';
     ctx.imageSmoothingQuality = 'high';
     ctx.translate(Math.round(x), Math.round(y + bobY));
     ctx.scale(ally.facing, 1);
@@ -3860,10 +4183,11 @@
     drawParticlesAndTexts();
     ctx.restore();
 
+    const isMobileLandscape = window.innerHeight <= 540 && window.innerWidth > window.innerHeight;
     const mapW = 168;
     const mapH = 7.5;
     const mx = VIEW_W - mapW - 16;
-    const my = 14;
+    const my = isMobileLandscape ? 92 : 14;
     ctx.fillStyle = 'rgba(11, 16, 32, 0.72)';
     ctx.beginPath();
     ctx.roundRect(mx - 6, my - 5, mapW + 12, mapH + 10, 5);

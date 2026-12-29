@@ -170,12 +170,45 @@
       this.tone(990, 1760, 0.18, 'triangle', 0.11, 0.04);
     }
 
+    lifeDrain(healed = true) {
+      // Lush emerald-gold life siphon + rising vitality heal chord!
+      this.noise(0.16, 0.12, 650);
+      this.tone(240, 520, 0.22, 'sawtooth', 0.11);
+      if (healed) {
+        const chord = [440, 554, 659, 880];
+        chord.forEach((f, i) => {
+          this.tone(f, f * 1.06, 0.18, 'triangle', 0.095, 0.05 + i * 0.045);
+        });
+      }
+    }
+
     attack(kind) {
       switch (kind) {
         case 'bite':
           this.noise(0.08, 0.17, 750);
           this.tone(260, 92, 0.11, 'sawtooth', 0.14);
           this.tone(480, 190, 0.07, 'square', 0.09, 0.02);
+          break;
+        case 'knife_slash':
+          this.noise(0.07, 0.13, 2200);
+          this.tone(980, 360, 0.09, 'triangle', 0.11);
+          break;
+        case 'shield_bash':
+          this.noise(0.1, 0.16, 360);
+          this.tone(195, 72, 0.13, 'square', 0.13);
+          this.tone(310, 130, 0.08, 'triangle', 0.09, 0.02);
+          break;
+        case 'pan_clang':
+          // Iconic heavy cast-iron frying pan BONK + metallic ring!
+          this.noise(0.14, 0.2, 520);
+          this.tone(155, 52, 0.18, 'sawtooth', 0.16);
+          this.tone(680, 540, 0.24, 'triangle', 0.14, 0.01);
+          this.tone(1040, 860, 0.2, 'sine', 0.1, 0.02);
+          break;
+        case 'wind_gust':
+          this.noise(0.22, 0.15, 920);
+          this.tone(320, 740, 0.14, 'sine', 0.1);
+          this.tone(740, 260, 0.16, 'triangle', 0.09, 0.1);
           break;
         case 'solar_punch':
           this.tone(340, 140, 0.12, 'sawtooth', 0.12);
