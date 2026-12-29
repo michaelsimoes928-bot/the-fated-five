@@ -1204,15 +1204,15 @@ window.FATED_HEROES = [
       special: {
         name: 'Black Hole Crush',
         sfx: 'black_hole',
-        duration: 0.72,
+        duration: 0.84,
         activeStart: 0.14,
-        activeEnd: 0.62,
-        damage: 42,
-        reachX: 210,
-        offsetX: 70,
-        depthZ: 95,
-        knockback: 260,
-        lunge: 40,
+        activeEnd: 0.72,
+        damage: 48,
+        reachX: 290,
+        offsetX: 95,
+        depthZ: 135,
+        knockback: 280,
+        lunge: 45,
         heavy: true,
         pull: true,
         vfx: 'black_hole',
@@ -2125,8 +2125,10 @@ window.FATED_HEROES = [
         shake(0.14, 5);
         break;
       case 'black_hole':
-        effects.push({ kind: 'blackhole', x: player.x + f * 84, y: baseY - 10, r: 12, maxR: 62, color: '#a855f7', life: 0.68, maxLife: 0.68 });
-        shake(0.28, 7);
+        effects.push({ kind: 'blackhole', x: player.x + f * 104, y: baseY - 14, r: 22, maxR: 126, color: '#a855f7', life: 0.82, maxLife: 0.82 });
+        effects.push({ kind: 'ring', x: player.x + f * 104, y: baseY - 14, r: 14, maxR: 155, color: '#c084fc', life: 0.56, maxLife: 0.56 });
+        spawnBurst(player.x + f * 104, baseY - 14, '#c084fc', 24, 240);
+        shake(0.36, 9);
         break;
       case 'time_duplicate':
         effects.push({ kind: 'slash_arc', x: player.x + f * 52, y: baseY, facing: f, color: '#38bdf8', life: 0.24, maxLife: 0.24 });
@@ -2982,19 +2984,39 @@ window.FATED_HEROES = [
         }
       } else if (ef.kind === 'blackhole') {
         const pulse = Math.sin(t * Math.PI);
-        const r = 16 + ef.maxR * pulse;
-        const g = ctx.createRadialGradient(ef.x, ef.y, r * 0.22, ef.x, ef.y, r);
-        g.addColorStop(0, 'rgba(0, 0, 0, 0.96)');
-        g.addColorStop(0.45, 'rgba(147, 51, 234, 0.85)');
+        const r = 24 + ef.maxR * pulse;
+        // Outer gravitational lensing halo
+        const g = ctx.createRadialGradient(ef.x, ef.y, r * 0.24, ef.x, ef.y, r);
+        g.addColorStop(0, 'rgba(0, 0, 0, 0.98)');
+        g.addColorStop(0.32, 'rgba(30, 8, 60, 0.95)');
+        g.addColorStop(0.58, 'rgba(147, 51, 234, 0.88)');
+        g.addColorStop(0.82, 'rgba(192, 132, 252, 0.42)');
         g.addColorStop(1, 'rgba(168, 85, 247, 0)');
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.arc(ef.x, ef.y, r, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = 'rgba(233, 213, 255, 0.8)';
-        ctx.lineWidth = 2.5;
+
+        // Swirling tilted accretion rings
+        for (let k = 0; k < 3; k++) {
+          ctx.save();
+          ctx.translate(ef.x, ef.y);
+          ctx.rotate(k * 0.9 + worldTime * (k % 2 === 0 ? 5 : -6));
+          ctx.strokeStyle = k === 0 ? 'rgba(243, 232, 255, 0.92)' : 'rgba(192, 132, 252, 0.78)';
+          ctx.lineWidth = k === 0 ? 4 : 2.8;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, r * (0.72 + k * 0.14), r * (0.28 + k * 0.08), 0, 0, Math.PI * 1.45);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Solid jet-black event horizon core with glowing violet rim
+        ctx.fillStyle = '#04010a';
+        ctx.strokeStyle = '#f3e8ff';
+        ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.arc(ef.x, ef.y, r * 0.62, worldTime * 9, worldTime * 9 + Math.PI * 1.3);
+        ctx.arc(ef.x, ef.y, Math.max(8, r * 0.3), 0, Math.PI * 2);
+        ctx.fill();
         ctx.stroke();
       } else if (ef.kind === 'slash_arc') {
         ctx.globalAlpha = alpha;
