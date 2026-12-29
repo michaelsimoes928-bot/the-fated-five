@@ -1936,7 +1936,7 @@ window.FATED_HEROES = [
     doggins: 0.94, // Medium
     tj: 0.98,      // Tall, lean Gnoll Investigator
     bodie: 0.96,   // Medium
-    remy: 0.86,    // Small-sized Halfling
+    remy: 0.68,    // Small-sized Halfling
   };
 
   const HEROES = window.FATED_HEROES;
@@ -3668,7 +3668,7 @@ window.FATED_HEROES = [
         ownerId: hero.id,
         x: player.x + f * (56 + idx * 10),
         y: player.y + ang * 26,
-        z: player.z + (hero.id === 'tj' ? 58 : hero.id === 'remy' ? 46 : 52),
+        z: player.z + (hero.id === 'tj' ? 58 : hero.id === 'remy' ? 38 : 52),
         vx: f * Math.cos(ang) * p.speed,
         vy: p.vy ? p.vy * 0.45 : Math.sin(ang) * p.speed * 0.28,
         vz: p.vy ? -p.vy * 0.55 : 0,
@@ -3708,9 +3708,9 @@ window.FATED_HEROES = [
         projectiles.push({
           kind: c.kind,
           ownerId: hero.id,
-          x: player.x + f * (62 + (i % 3) * 10),
+          x: player.x + f * (52 + (i % 3) * 10),
           y: player.y + c.ang * 32,
-          z: player.z + 46 + ((i % 3) - 1) * 8,
+          z: player.z + 38 + ((i % 3) - 1) * 8,
           vx: f * Math.cos(c.ang) * c.speed,
           vy: Math.sin(c.ang) * (c.speed * 0.46),
           vz: 0,
