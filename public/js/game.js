@@ -210,7 +210,7 @@
     return HEROES[player.heroIdx];
   }
 
-  // ===== SPRITE LOADING (60 FRAMES) =====
+  // ===== SPRITE LOADING (SUPPORTS BOTH 12-FRAME & 36-FRAME MULTI-SHEET HEROES) =====
   async function loadAssets() {
     if (window.FATED_EMBEDDED_MANIFEST) {
       manifest = window.FATED_EMBEDDED_MANIFEST;
@@ -221,9 +221,9 @@
     const promises = [];
     for (const hero of HEROES) {
       spriteImages[hero.id] = {};
-      for (const anim of FRAMES_12) {
-        const entry = manifest[hero.id]?.[anim];
-        if (!entry) continue;
+      const heroEntries = manifest[hero.id] || {};
+      for (const [anim, entry] of Object.entries(heroEntries)) {
+        if (anim.startsWith('_') || !entry?.src) continue;
         const img = new Image();
         const p = new Promise((resolve) => {
           img.onload = resolve;
@@ -238,8 +238,27 @@
     await Promise.all(promises);
   }
 
+  function getHeroSeq(heroId, seqName) {
+    const seqs = manifest?.[heroId]?._seqs;
+    if (seqs && seqs[seqName] && seqs[seqName].length > 0) return seqs[seqName];
+    // Legacy 12-frame fallback
+    switch (seqName) {
+      case 'idle': return ['idle1', 'idle2'];
+      case 'walk': return ['walk1', 'walk2'];
+      case 'jump': return ['jump'];
+      case 'fall': return ['fall'];
+      case 'atk1': return ['attack1_windup', 'attack1'];
+      case 'atk2': return ['attack1_windup', 'attack2'];
+      case 'special': return ['special'];
+      case 'hurt': return ['hurt'];
+      case 'ko': return ['ko'];
+      default: return ['idle1'];
+    }
+  }
+
   function getSpriteSrc(heroId, anim) {
-    const src = manifest?.[heroId]?.[anim]?.src || `./sprites/${heroId}/${anim}.png`;
+    const key = anim === 'idle1' ? getHeroSeq(heroId, 'idle')[0] : anim;
+    const src = manifest?.[heroId]?.[key]?.src || `./sprites/${heroId}/${key}.png`;
     return src.startsWith('data:') ? src : (src.startsWith('/') ? `.${src}` : src);
   }
 
@@ -1703,31 +1722,54 @@
     }
   }
 
-  function pickSpriteFrameKey() {
-    const st = player.state;
-    const p = player.stateDuration > 0 ? Math.min(1, player.stateTime / player.stateDuration) : 0;
+  function pickFrameFromSeq(seq, progress) {
+    if (!seq || seq.length === 0) return 'idle1';
+    const idx = Math.min(seq.length - 1, Math.max(0, Math.floor(progress * seq.length)));
+    return seq[idx];
+  }
 
-    if (st === 'hurt') return 'hurt';
-    if (st === 'ko') return 'ko';
+  function pickSpriteFrameKey() {
+    const heroId = currentHero().id;
+    const st = player.state;
+    const p = player.stateDuration > 0 ? Math.min(0.999, player.stateTime / player.stateDuration) : 0;
+
+    if (st === 'hurt') return pickFrameFromSeq(getHeroSeq(heroId, 'hurt'), p);
+    if (st === 'ko') return pickFrameFromSeq(getHeroSeq(heroId, 'ko'), Math.min(0.999, p * 2.2));
+    if (st === 'special') return pickFrameFromSeq(getHeroSeq(heroId, 'special'), p);
     if (st === 'light1' || st === 'light2' || st === 'light3' || st === 'light4') {
-      return p < 0.2 ? 'attack1_windup' : 'attack1';
+      return pickFrameFromSeq(getHeroSeq(heroId, 'atk1'), p);
     }
-    if (st === 'light5') return p < 0.18 ? 'attack1_windup' : 'attack2';
-    if (st === 'heavy1' || st === 'heavy2') return p < 0.16 ? 'attack1_windup' : 'attack2';
-    if (st === 'heavy3') return p < 0.16 ? 'attack1_windup' : 'attack2';
-    if (st === 'air1') return 'attack1';
-    if (st === 'air2') return 'attack2';
-    if (st === 'special') return 'special';
-    if (player.z > 2) return player.vz > 40 ? 'jump' : 'fall';
-    if (st === 'walk') return Math.floor(player.walkCycle / Math.PI) % 2 === 0 ? 'walk1' : 'walk2';
-    return Math.floor(worldTime * 2.2) % 2 === 0 ? 'idle1' : 'idle2';
+    if (st === 'light5' || st === 'heavy1' || st === 'heavy2' || st === 'heavy3') {
+      return pickFrameFromSeq(getHeroSeq(heroId, 'atk2'), p);
+    }
+    if (st === 'air1') {
+      const seq = getHeroSeq(heroId, 'atk1');
+      return seq[Math.min(seq.length - 1, Math.floor(seq.length * 0.55))];
+    }
+    if (st === 'air2') {
+      const seq = getHeroSeq(heroId, 'atk2');
+      return seq[Math.min(seq.length - 1, Math.floor(seq.length * 0.55))];
+    }
+    if (player.z > 2) {
+      return player.vz > 40 ? getHeroSeq(heroId, 'jump')[0] : getHeroSeq(heroId, 'fall')[0];
+    }
+    if (st === 'walk') {
+      const seq = getHeroSeq(heroId, 'walk');
+      const fps = seq.length >= 6 ? 2.4 : 1.0;
+      const idx = Math.floor((player.walkCycle / Math.PI) * fps) % seq.length;
+      return seq[idx];
+    }
+    const idleSeq = getHeroSeq(heroId, 'idle');
+    const idleFps = idleSeq.length >= 4 ? 4.8 : 2.2;
+    return idleSeq[Math.floor(worldTime * idleFps) % idleSeq.length];
   }
 
   function drawPlayer() {
     const hero = currentHero();
     const frameKey = pickSpriteFrameKey();
-    const img = spriteImages[hero.id]?.[frameKey] || spriteImages[hero.id]?.idle1;
-    const meta = manifest?.[hero.id]?.[frameKey] || manifest?.[hero.id]?.idle1;
+    const fallbackKey = getHeroSeq(hero.id, 'idle')[0];
+    const img = spriteImages[hero.id]?.[frameKey] || spriteImages[hero.id]?.[fallbackKey];
+    const meta = manifest?.[hero.id]?.[frameKey] || manifest?.[hero.id]?.[fallbackKey];
     if (!img || !meta) return;
 
     const x = player.x;
@@ -2037,12 +2079,16 @@
 
   function drawAlly(ally) {
     const hero = HEROES[ally.heroIdx];
-    const frameKey =
+    const seq = ally.state === 'walk' ? getHeroSeq(hero.id, 'walk') : getHeroSeq(hero.id, 'idle');
+    const rate = ally.state === 'walk' ? (seq.length >= 6 ? 2.2 : 1.0) : (seq.length >= 4 ? 4.4 : 2.1);
+    const frameIdx =
       ally.state === 'walk'
-        ? Math.floor(ally.walkCycle / Math.PI) % 2 === 0 ? 'walk1' : 'walk2'
-        : Math.floor((worldTime + ally.phase) * 2.1) % 2 === 0 ? 'idle1' : 'idle2';
-    const img = spriteImages[hero.id]?.[frameKey] || spriteImages[hero.id]?.idle1;
-    const meta = manifest?.[hero.id]?.[frameKey] || manifest?.[hero.id]?.idle1;
+        ? Math.floor((ally.walkCycle / Math.PI) * rate) % seq.length
+        : Math.floor((worldTime + ally.phase) * rate) % seq.length;
+    const frameKey = seq[frameIdx];
+    const fallbackKey = getHeroSeq(hero.id, 'idle')[0];
+    const img = spriteImages[hero.id]?.[frameKey] || spriteImages[hero.id]?.[fallbackKey];
+    const meta = manifest?.[hero.id]?.[frameKey] || manifest?.[hero.id]?.[fallbackKey];
     if (!img || !meta) return;
 
     const x = ally.x;

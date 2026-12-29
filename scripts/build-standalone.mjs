@@ -26,6 +26,10 @@ const embeddedManifest = {};
 for (const [heroId, anims] of Object.entries(rawManifest)) {
   embeddedManifest[heroId] = {};
   for (const [anim, meta] of Object.entries(anims)) {
+    if (anim.startsWith('_')) {
+      embeddedManifest[heroId][anim] = meta;
+      continue;
+    }
     const rel = meta.src.replace(/^\.?\//, '');
     const pngPath = path.join(publicDir, rel);
     const b64 = fs.readFileSync(pngPath).toString('base64');
