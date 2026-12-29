@@ -4043,7 +4043,7 @@
       return seq[idx];
     }
     const idleSeq = getHeroSeq(heroId, 'idle');
-    const idleFps = 1.45;
+    const idleFps = idleSeq.length >= 4 ? 3.2 : 1.45;
     return idleSeq[Math.floor(worldTime * idleFps) % idleSeq.length];
   }
 
@@ -5089,7 +5089,7 @@
   function drawAlly(ally) {
     const hero = HEROES[ally.heroIdx];
     const seq = ally.state === 'walk' ? getHeroSeq(hero.id, 'walk') : getHeroSeq(hero.id, 'idle');
-    const rate = ally.state === 'walk' ? (seq.length >= 6 ? 2.2 : 1.0) : 1.35;
+    const rate = ally.state === 'walk' ? (seq.length >= 6 ? 2.2 : 1.0) : (seq.length >= 4 ? 3.0 : 1.35);
     const frameIdx =
       ally.state === 'walk'
         ? Math.floor((ally.walkCycle / Math.PI) * rate) % seq.length

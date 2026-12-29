@@ -255,7 +255,9 @@
     "_seqs": {
       "idle": [
         "idle_0",
-        "idle_3"
+        "idle_b1",
+        "idle_b2",
+        "idle_b1"
       ],
       "walk": [
         "walk_0",
@@ -305,6 +307,20 @@
         "ko_0",
         "ko_1"
       ]
+    },
+    "idle_b1": {
+      "w": 129,
+      "h": 148,
+      "anchorX": 61.6,
+      "anchorY": 148,
+      "src": "./sprites/spree/idle_b1.png"
+    },
+    "idle_b2": {
+      "w": 129,
+      "h": 148,
+      "anchorX": 61.6,
+      "anchorY": 148,
+      "src": "./sprites/spree/idle_b2.png"
     }
   },
   "doggins": {
@@ -563,7 +579,9 @@
     "_seqs": {
       "idle": [
         "idle_0",
-        "idle_3"
+        "idle_b1",
+        "idle_b2",
+        "idle_b1"
       ],
       "walk": [
         "walk_0",
@@ -667,6 +685,20 @@
         "ko_0",
         "ko_1"
       ]
+    },
+    "idle_b1": {
+      "w": 101,
+      "h": 137,
+      "anchorX": 52.8,
+      "anchorY": 137,
+      "src": "./sprites/doggins/idle_b1.png"
+    },
+    "idle_b2": {
+      "w": 101,
+      "h": 137,
+      "anchorX": 52.8,
+      "anchorY": 137,
+      "src": "./sprites/doggins/idle_b2.png"
     }
   },
   "tj": {
@@ -925,7 +957,9 @@
     "_seqs": {
       "idle": [
         "idle_0",
-        "idle_3"
+        "idle_b1",
+        "idle_b2",
+        "idle_b1"
       ],
       "walk": [
         "walk_0",
@@ -1042,6 +1076,20 @@
         "ko_0",
         "ko_1"
       ]
+    },
+    "idle_b1": {
+      "w": 90,
+      "h": 146,
+      "anchorX": 51.3,
+      "anchorY": 146,
+      "src": "./sprites/tj/idle_b1.png"
+    },
+    "idle_b2": {
+      "w": 90,
+      "h": 146,
+      "anchorX": 51.3,
+      "anchorY": 146,
+      "src": "./sprites/tj/idle_b2.png"
     }
   },
   "bodie": {
@@ -1062,14 +1110,14 @@
     "idle_2": {
       "w": 113,
       "h": 138,
-      "anchorX": 50,
+      "anchorX": 51.4,
       "anchorY": 138,
       "src": "./sprites/bodie/idle_2.png"
     },
     "idle_3": {
       "w": 114,
       "h": 137,
-      "anchorX": 52,
+      "anchorX": 53.6,
       "anchorY": 137,
       "src": "./sprites/bodie/idle_3.png"
     },
@@ -1300,7 +1348,9 @@
     "_seqs": {
       "idle": [
         "idle_0",
-        "idle_3"
+        "idle_2",
+        "idle_3",
+        "idle_2"
       ],
       "walk": [
         "walk_0",
@@ -1613,6 +1663,8 @@
     "_seqs": {
       "idle": [
         "idle_0",
+        "idle_1",
+        "idle_2",
         "idle_3"
       ],
       "walk": [
