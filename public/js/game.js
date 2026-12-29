@@ -55,6 +55,7 @@
   const lblAtk2 = document.getElementById('lbl-atk2');
   const lblSpc = document.getElementById('lbl-spc');
 
+  const btnParty = document.getElementById('btn-party');
   const btnHurt = document.getElementById('btn-hurt');
   const btnKo = document.getElementById('btn-ko');
   const btnHitboxes = document.getElementById('btn-hitboxes');
@@ -93,6 +94,7 @@
   let mode = 'select';
   let selectedIdx = 0;
   let showHitboxes = false;
+  let partyFollow = true;
   let cameraX = 0;
   let hitstop = 0;
   let shakeTime = 0;
@@ -118,11 +120,19 @@
   const HEAVY_CHAIN = ['heavy1', 'heavy2', 'heavy3'];
   const ATTACK_STATES = new Set([...LIGHT_CHAIN, ...HEAVY_CHAIN, 'air1', 'air2', 'special']);
 
+  // Formation slots for the 4 non-controlled party members around P1
+  const ALLY_SLOTS = [
+    { ox: -115, oy: -68 },
+    { ox: -235, oy: -46 },
+    { ox: -96, oy: 68 },
+    { ox: -225, oy: 52 },
+  ];
+
   // Player Entity (5-hit light chain, 3-hit heavy chain, cancel & air-juggle state)
   const player = {
     heroIdx: 0,
-    x: 260,
-    y: 430,
+    x: 340,
+    y: 425,
     z: 0,
     vx: 0,
     vy: 0,
@@ -154,6 +164,7 @@
     landSquash: 0,
   };
 
+  let allies = [];
   let dummies = [];
   let projectiles = [];
   let particles = [];
@@ -428,13 +439,33 @@
     setTimeout(() => btn.classList.remove('pressed'), 130);
   }
 
+  function spawnAllies() {
+    allies = [];
+    let slotIdx = 0;
+    for (let i = 0; i < HEROES.length; i++) {
+      if (i === player.heroIdx) continue;
+      const slot = ALLY_SLOTS[slotIdx % ALLY_SLOTS.length];
+      allies.push({
+        heroIdx: i,
+        slotIdx,
+        x: Math.max(70, Math.min(STAGE_WIDTH - 70, player.x + slot.ox)),
+        y: Math.max(LANE_MIN_Y + 8, Math.min(LANE_MAX_Y - 8, player.y + slot.oy)),
+        facing: 1,
+        state: 'idle',
+        walkCycle: i * 1.1,
+        phase: i * 0.6,
+      });
+      slotIdx++;
+    }
+  }
+
   function startGame(idx) {
     audio.confirm();
     selectedIdx = idx;
     player.heroIdx = idx;
     const hero = currentHero();
-    player.x = 260;
-    player.y = 430;
+    player.x = 360;
+    player.y = 428;
     player.z = 0;
     player.vx = 0;
     player.vy = 0;
@@ -461,13 +492,14 @@
     effects = [];
     floatTexts = [];
     resetJoystick();
+    spawnAllies();
     spawnDummies();
     syncHudToHero();
 
     selectScreen.classList.remove('active');
     gameScreen.classList.add('active');
     mode = 'play';
-    showCallout(`${hero.name} — READY! J×5 LIGHT · K×3 HEAVY!`, hero.accent);
+    showCallout(`THE FATED FIVE — CONTROLLING ${hero.name}!`, hero.accent);
   }
 
   function returnToRoster() {
@@ -480,12 +512,32 @@
   }
 
   function switchHeroInGame(idx) {
-    if (idx < 0 || idx >= HEROES.length) return;
+    if (idx < 0 || idx >= HEROES.length || idx === player.heroIdx) return;
+    const prevIdx = player.heroIdx;
+    const prevX = player.x;
+    const prevY = player.y;
+    const prevFacing = player.facing;
+
+    // Swap active control directly onto the target ally's position on screen!
+    const targetAlly = allies.find((a) => a.heroIdx === idx);
+    if (targetAlly) {
+      player.x = targetAlly.x;
+      player.y = targetAlly.y;
+      player.facing = targetAlly.facing;
+      targetAlly.heroIdx = prevIdx;
+      targetAlly.x = prevX;
+      targetAlly.y = prevY;
+      targetAlly.facing = prevFacing;
+      targetAlly.state = 'idle';
+    }
+
     player.heroIdx = idx;
     const hero = currentHero();
     player.maxHp = hero.maxHp;
     player.hp = hero.maxHp;
     player.sp = Math.max(player.sp, 60);
+    player.z = 0;
+    player.vz = 0;
     player.state = 'idle';
     player.stateTime = 0;
     player.lightStep = 0;
@@ -496,7 +548,7 @@
     syncHudToHero();
     audio.select();
     spawnBurst(player.x, player.y - 52, hero.accent, 14, 150);
-    showCallout(`TAG IN: ${hero.name}`, hero.accent);
+    showCallout(`NOW CONTROLLING: ${hero.name}`, hero.accent);
   }
 
   // ===== FLOATING CLICK/TOUCH-ANYWHERE JOYSTICK =====
@@ -1270,6 +1322,32 @@
     const targetCam = Math.max(0, Math.min(STAGE_WIDTH - VIEW_W, player.x - VIEW_W * 0.42));
     cameraX += (targetCam - cameraX) * Math.min(1, dt * 8.5);
 
+    // Update the 4 party allies on screen (follow in formation or hold position)
+    for (const ally of allies) {
+      const aHero = HEROES[ally.heroIdx];
+      if (!partyFollow) {
+        ally.state = 'idle';
+        continue;
+      }
+      const slot = ALLY_SLOTS[ally.slotIdx % ALLY_SLOTS.length];
+      const tx = Math.max(70, Math.min(STAGE_WIDTH - 70, player.x + slot.ox * player.facing));
+      const ty = Math.max(LANE_MIN_Y + 8, Math.min(LANE_MAX_Y - 8, player.y + slot.oy));
+      const dx = tx - ally.x;
+      const dy = ty - ally.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 14) {
+        const spd = Math.min(aHero.speedX * 0.96, dist * 4.5);
+        ally.x += (dx / dist) * spd * dt;
+        ally.y += (dy / dist) * (spd * 0.72) * dt;
+        if (Math.abs(dx) > 4) ally.facing = dx > 0 ? 1 : -1;
+        ally.state = 'walk';
+        ally.walkCycle += dt * (aHero.moveLabel === 'RUN' ? 12.5 : 10);
+      } else {
+        ally.state = 'idle';
+        ally.facing = player.facing;
+      }
+    }
+
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const p = projectiles[i];
       const stepX = p.vx * dt;
@@ -1657,6 +1735,16 @@
     const z = player.z;
 
     const shScale = Math.max(0.4, 1 - z / 300);
+    // Glowing P1 ring under the active controlled hero so you always know who you control
+    ctx.save();
+    ctx.strokeStyle = hero.accent;
+    ctx.lineWidth = 2.4;
+    ctx.globalAlpha = 0.78;
+    ctx.beginPath();
+    ctx.ellipse(x, y + 2, (hero.id === 'spree' ? 62 : hero.id === 'remy' ? 34 : 38) * shScale, (hero.id === 'spree' ? 17 : 13) * shScale, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
     ctx.fillStyle = 'rgba(5, 8, 18, 0.56)';
     ctx.beginPath();
     ctx.ellipse(x, y + 2, (hero.id === 'spree' ? 56 : hero.id === 'remy' ? 28 : 32) * shScale, (hero.id === 'spree' ? 14 : 11) * shScale, 0, 0, Math.PI * 2);
@@ -1947,6 +2035,54 @@
     }
   }
 
+  function drawAlly(ally) {
+    const hero = HEROES[ally.heroIdx];
+    const frameKey =
+      ally.state === 'walk'
+        ? Math.floor(ally.walkCycle / Math.PI) % 2 === 0 ? 'walk1' : 'walk2'
+        : Math.floor((worldTime + ally.phase) * 2.1) % 2 === 0 ? 'idle1' : 'idle2';
+    const img = spriteImages[hero.id]?.[frameKey] || spriteImages[hero.id]?.idle1;
+    const meta = manifest?.[hero.id]?.[frameKey] || manifest?.[hero.id]?.idle1;
+    if (!img || !meta) return;
+
+    const x = ally.x;
+    const y = ally.y;
+    const baseScale = HERO_DRAW_SCALE[hero.id] || 0.95;
+    const drawW = meta.w * baseScale;
+    const drawH = meta.h * baseScale;
+    const anchorX = meta.anchorX * baseScale;
+    const bobY = ally.state === 'walk' ? -Math.abs(Math.sin(ally.walkCycle)) * 6 : 0;
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(5, 8, 18, 0.48)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 2, hero.id === 'spree' ? 52 : hero.id === 'remy' ? 26 : 30, hero.id === 'spree' ? 13 : 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = hero.id === 'spree' || hero.id === 'tj';
+    ctx.imageSmoothingQuality = 'high';
+    ctx.translate(Math.round(x), Math.round(y + bobY));
+    ctx.scale(ally.facing, 1);
+    ctx.drawImage(img, -anchorX, -drawH, drawW, drawH);
+    ctx.restore();
+
+    // Crisp subtle hero name tag + swap key above ally
+    ctx.save();
+    ctx.font = 'bold 10px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(11, 16, 32, 0.72)';
+    const label = `[${ally.heroIdx + 1}] ${hero.name}`;
+    const tw = ctx.measureText(label).width + 10;
+    const ly = y - drawH - 12;
+    ctx.beginPath();
+    ctx.roundRect(x - tw / 2, ly - 10, tw, 14, 4);
+    ctx.fill();
+    ctx.fillStyle = hero.accent;
+    ctx.fillText(label, x, ly);
+    ctx.restore();
+  }
+
   function render() {
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1965,6 +2101,7 @@
 
     const drawables = [
       { y: player.y, draw: drawPlayer },
+      ...allies.map((a) => ({ y: a.y, draw: () => drawAlly(a) })),
       ...dummies.map((d) => ({ y: d.y, draw: () => drawDummy(d) })),
     ];
     drawables.sort((a, b) => a.y - b.y);
@@ -1992,6 +2129,12 @@
       ctx.fillStyle = '#f87171';
       ctx.fillRect(mx + (d.x / STAGE_WIDTH) * mapW - 2, my + 1, 4, mapH - 2);
     }
+    for (const a of allies) {
+      ctx.fillStyle = HEROES[a.heroIdx].accent;
+      ctx.globalAlpha = 0.65;
+      ctx.fillRect(mx + (a.x / STAGE_WIDTH) * mapW - 2, my + 1, 4, mapH - 2);
+    }
+    ctx.globalAlpha = 1;
     ctx.fillStyle = currentHero().accent;
     ctx.fillRect(mx + (player.x / STAGE_WIDTH) * mapW - 3, my - 1, 6, mapH + 2);
 
@@ -2041,6 +2184,7 @@
     else if (e.code === 'KeyL' || e.code === 'KeyC' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') triggerAction('special');
     else if (e.code === 'KeyH') triggerAction('hurt');
     else if (e.code === 'KeyO') triggerAction('ko');
+    else if (e.code === 'KeyP') togglePartyFollow();
     else if (e.code === 'KeyB') toggleHitboxes();
     else if (e.code === 'KeyR') resetDummies();
     else if (e.code === 'KeyM') toggleSound();
@@ -2051,6 +2195,13 @@
   window.addEventListener('keyup', (e) => {
     keys[e.code] = false;
   });
+
+  function togglePartyFollow() {
+    partyFollow = !partyFollow;
+    btnParty.textContent = partyFollow ? 'Party: Follow' : 'Party: Stand';
+    btnParty.classList.toggle('active', partyFollow);
+    showCallout(partyFollow ? 'PARTY: FOLLOW IN FORMATION' : 'PARTY: HOLD POSITION', '#57d8ff');
+  }
 
   function toggleHitboxes() {
     showHitboxes = !showHitboxes;
@@ -2070,6 +2221,7 @@
   }
 
   btnStart.addEventListener('click', () => startGame(selectedIdx));
+  btnParty.addEventListener('click', togglePartyFollow);
   btnHurt.addEventListener('click', () => triggerAction('hurt'));
   btnKo.addEventListener('click', () => triggerAction('ko'));
   btnHitboxes.addEventListener('click', toggleHitboxes);
