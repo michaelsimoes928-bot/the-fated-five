@@ -1,11 +1,12 @@
 (function () {
-  // Balanced arcade beat 'em up viewport (between 1280 and 920)
+  // Balanced arcade beat 'em up viewport
   const VIEW_W = 1120;
   const VIEW_H = 560;
   const STAGE_WIDTH = 2400;
   const LANE_MIN_Y = 324;
   const LANE_MAX_Y = 524;
   const GRAVITY = 1560;
+  const COMBO_TIMEOUT = 2.6;
 
   const FRAMES_12 = [
     'idle1', 'idle2', 'walk1', 'walk2',
@@ -13,7 +14,6 @@
     'attack2', 'special', 'hurt', 'ko',
   ];
 
-  // Uniform draw scale per hero (sprites are pre-normalized to ~115-148px tall)
   const HERO_DRAW_SCALE = {
     spree: 0.96,
     doggins: 0.94,
@@ -44,7 +44,10 @@
   const hudSp = document.getElementById('hud-sp');
   const hudSpText = document.getElementById('hud-sp-text');
   const comboBadge = document.getElementById('combo-badge');
+  const comboRank = document.getElementById('combo-rank');
   const comboCount = document.getElementById('combo-count');
+  const comboTimerFill = document.getElementById('combo-timer-fill');
+  const comboChainEl = document.getElementById('combo-chain');
   const hudSwitcher = document.getElementById('hud-switcher');
   const moveCallout = document.getElementById('move-callout');
 
@@ -110,7 +113,10 @@
     dy: 0,
   };
 
-  // Player Entity
+  // Attack move state keys (all supported moves)
+  const ATTACK_STATES = new Set(['attack1', 'combo2', 'combo3', 'air1', 'air2', 'attack2', 'special']);
+
+  // Player Entity (with full combo, cancel, buffer & air-juggle state!)
   const player = {
     heroIdx: 0,
     x: 260,
@@ -127,10 +133,18 @@
     stateTime: 0,
     stateDuration: 0,
     moveHitSet: new Set(),
+    hasHitThisMove: false,
     projectileFired: false,
     barrageFired: false,
     combo: 0,
     comboTimer: 0,
+    comboStep: 0,         // 0, 1, 2 for 3-hit ground light chain
+    chainWindow: 0,       // Grace window after Hit 1 / Hit 2 finishes to continue chain
+    airHitsUsed: 0,       // Up to 2 air1 hits per jump
+    airDiveUsed: false,   // 1 air2 meteor dive per jump
+    bufferedAction: null, // { action, timer }
+    chainHistory: [],     // Live move breadcrumb list
+    cancelBonus: 1,       // Damage multiplier on link/super cancels
     walkCycle: 0,
     dustTimer: 0,
     swapFlash: 0,
@@ -169,12 +183,12 @@
 
   function spawnDummies() {
     dummies = [
-      { id: 1, label: 'DUMMY 01', kind: 'dummy', x: 560, y: 425, z: 0, vx: 0, vz: 0, hp: 100, maxHp: 100, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0 },
-      { id: 2, label: 'DUMMY 02', kind: 'dummy', x: 780, y: 378, z: 0, vx: 0, vz: 0, hp: 100, maxHp: 100, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0 },
-      { id: 3, label: 'TARGET BOT', kind: 'bot', x: 1060, y: 462, z: 0, vx: 0, vz: 0, hp: 120, maxHp: 120, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, patrolOrigin: 1060 },
-      { id: 4, label: 'DUMMY 03', kind: 'dummy', x: 1380, y: 416, z: 0, vx: 0, vz: 0, hp: 100, maxHp: 100, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0 },
-      { id: 5, label: 'TARGET BOT', kind: 'bot', x: 1710, y: 382, z: 0, vx: 0, vz: 0, hp: 120, maxHp: 120, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, patrolOrigin: 1710 },
-      { id: 6, label: 'HEAVY BAG', kind: 'heavy', x: 2050, y: 444, z: 0, vx: 0, vz: 0, hp: 180, maxHp: 180, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0 },
+      { id: 1, label: 'DUMMY 01', kind: 'dummy', x: 560, y: 425, z: 0, vx: 0, vz: 0, hp: 140, maxHp: 140, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, spiked: false },
+      { id: 2, label: 'DUMMY 02', kind: 'dummy', x: 780, y: 378, z: 0, vx: 0, vz: 0, hp: 140, maxHp: 140, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, spiked: false },
+      { id: 3, label: 'TARGET BOT', kind: 'bot', x: 1060, y: 462, z: 0, vx: 0, vz: 0, hp: 160, maxHp: 160, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, patrolOrigin: 1060, spiked: false },
+      { id: 4, label: 'DUMMY 03', kind: 'dummy', x: 1380, y: 416, z: 0, vx: 0, vz: 0, hp: 140, maxHp: 140, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, spiked: false },
+      { id: 5, label: 'TARGET BOT', kind: 'bot', x: 1710, y: 382, z: 0, vx: 0, vz: 0, hp: 160, maxHp: 160, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, patrolOrigin: 1710, spiked: false },
+      { id: 6, label: 'HEAVY BAG', kind: 'heavy', x: 2050, y: 444, z: 0, vx: 0, vz: 0, hp: 240, maxHp: 240, hurtTimer: 0, downTimer: 0, wobble: 0, respawnTimer: 0, spiked: false },
     ];
   }
 
@@ -281,15 +295,15 @@
 
     detailMoves.innerHTML = `
       <div class="move-pill">
-        <div class="move-pill-key">J · Attack 1</div>
-        <div class="move-pill-name">${hero.moves.attack1.name}</div>
+        <div class="move-pill-key">J×3 · Combo Chain</div>
+        <div class="move-pill-name">${hero.moves.attack1.name} → ${hero.moves.combo3.name}</div>
       </div>
       <div class="move-pill">
-        <div class="move-pill-key">K · Attack 2</div>
+        <div class="move-pill-key">K · Link / Air Dive</div>
         <div class="move-pill-name">${hero.moves.attack2.name}</div>
       </div>
       <div class="move-pill">
-        <div class="move-pill-key">L · Special</div>
+        <div class="move-pill-key">L · Super Cancel</div>
         <div class="move-pill-name">${hero.moves.special.name}</div>
       </div>
     `;
@@ -311,19 +325,53 @@
       .join('');
   }
 
+  function updateActionLabels() {
+    const hero = currentHero();
+    if (player.z > 6) {
+      lblAtk1.textContent = hero.moves.air1.name;
+      lblAtk2.textContent = hero.moves.air2.name;
+    } else {
+      const nextLight =
+        player.state === 'attack1' || (player.chainWindow > 0 && player.comboStep === 1)
+          ? hero.moves.combo2.name
+          : player.state === 'combo2' || (player.chainWindow > 0 && player.comboStep === 2)
+          ? hero.moves.combo3.name
+          : hero.moves.attack1.name;
+      lblAtk1.textContent = nextLight;
+      lblAtk2.textContent = hero.moves.attack2.name;
+    }
+    lblSpc.textContent = hero.moves.special.name;
+  }
+
   function syncHudToHero() {
     const hero = currentHero();
     hudPortrait.src = getSpriteSrc(hero.id, 'idle1');
     hudName.textContent = hero.name;
     hudRole.textContent = hero.role;
     hudRole.style.color = hero.accent;
-    lblAtk1.textContent = hero.moves.attack1.name;
-    lblAtk2.textContent = hero.moves.attack2.name;
-    lblSpc.textContent = hero.moves.special.name;
+    updateActionLabels();
 
     const pills = hudSwitcher.querySelectorAll('.switch-pill');
     pills.forEach((p, i) => p.classList.toggle('active', i === player.heroIdx));
     updateHudBars();
+  }
+
+  function getComboRank(hits) {
+    if (hits >= 22) return { label: 'FATED!', cls: 'rank-fated' };
+    if (hits >= 15) return { label: 'S', cls: 'rank-s' };
+    if (hits >= 10) return { label: 'A', cls: 'rank-a' };
+    if (hits >= 6) return { label: 'B', cls: 'rank-b' };
+    if (hits >= 4) return { label: 'C', cls: 'rank-c' };
+    return { label: 'D', cls: '' };
+  }
+
+  function updateComboChainUI() {
+    if (player.chainHistory.length > 0 && player.comboTimer > 0) {
+      comboChainEl.textContent = player.chainHistory.slice(-4).join('  →  ');
+      comboChainEl.classList.remove('hidden');
+    } else {
+      comboChainEl.classList.add('hidden');
+    }
   }
 
   function updateHudBars() {
@@ -338,16 +386,28 @@
     if (player.combo >= 2) {
       comboBadge.classList.remove('hidden');
       comboCount.textContent = String(player.combo);
+      const rank = getComboRank(player.combo);
+      comboRank.textContent = rank.label;
+      comboRank.className = `combo-rank ${rank.cls}`;
+      const tPct = Math.max(0, Math.min(100, (player.comboTimer / COMBO_TIMEOUT) * 100));
+      comboTimerFill.style.width = `${tPct}%`;
     } else {
       comboBadge.classList.add('hidden');
     }
+    updateComboChainUI();
+    updateActionLabels();
+  }
+
+  function popComboBadge() {
+    comboBadge.classList.add('pop');
+    setTimeout(() => comboBadge.classList.remove('pop'), 90);
   }
 
   function showCallout(text, accent) {
     moveCallout.textContent = text;
     moveCallout.style.borderColor = accent || 'rgba(246, 198, 86, 0.6)';
     moveCallout.classList.add('show');
-    calloutTimer = 1.0;
+    calloutTimer = 1.05;
   }
 
   function flashDiamondBtn(action) {
@@ -376,6 +436,12 @@
     player.stateTime = 0;
     player.combo = 0;
     player.comboTimer = 0;
+    player.comboStep = 0;
+    player.chainWindow = 0;
+    player.airHitsUsed = 0;
+    player.airDiveUsed = false;
+    player.bufferedAction = null;
+    player.chainHistory = [];
     player.landSquash = 0;
     cameraX = 0;
     projectiles = [];
@@ -389,7 +455,7 @@
     selectScreen.classList.remove('active');
     gameScreen.classList.add('active');
     mode = 'play';
-    showCallout(`${hero.name} — READY!`, hero.accent);
+    showCallout(`${hero.name} — READY! TRY J → J → J → K!`, hero.accent);
   }
 
   function returnToRoster() {
@@ -410,6 +476,9 @@
     player.sp = Math.max(player.sp, 60);
     player.state = 'idle';
     player.stateTime = 0;
+    player.comboStep = 0;
+    player.chainWindow = 0;
+    player.bufferedAction = null;
     player.swapFlash = 0.28;
     syncHudToHero();
     audio.select();
@@ -478,20 +547,195 @@
   stageViewport.addEventListener('pointerup', endJoystick);
   stageViewport.addEventListener('pointercancel', endJoystick);
 
-  // ===== ACTIONS & JUMP =====
+  // ===== COMBO, CANCEL & INPUT BUFFER ENGINE =====
+  function resolveCancelMove(action) {
+    const hero = currentHero();
+    const st = player.state;
+    const isAttacking = ATTACK_STATES.has(st);
+    const curMove = isAttacking ? hero.moves[st] : null;
+    const pastCancel = !isAttacking || (curMove && player.stateTime >= (curMove.cancelStart ?? curMove.duration * 0.65));
+
+    if (st === 'hurt' || st === 'ko') return null;
+
+    // JUMP / JUMP CANCEL from Launcher (combo3)!
+    if (action === 'jump') {
+      if (player.z > 0.5) return null;
+      if (!isAttacking) return { moveKey: 'jump', cancelType: null };
+      if (curMove?.jumpCancelable && pastCancel) {
+        return { moveKey: 'jump', cancelType: 'JUMP CANCEL' };
+      }
+      return null;
+    }
+
+    // SPECIAL / SUPER CANCEL from any light, chain, air, or attack2 move!
+    if (action === 'special') {
+      if (player.sp < 25) return { blockedReason: 'CHARGING...' };
+      if (!isAttacking) return { moveKey: 'special', cancelType: null };
+      if (st !== 'special' && pastCancel) {
+        return { moveKey: 'special', cancelType: 'SUPER CANCEL' };
+      }
+      return null;
+    }
+
+    // AIR ATTACKS (when airborne!)
+    if (player.z > 6) {
+      if (action === 'attack1') {
+        if (player.airHitsUsed >= 2) return null;
+        if (!isAttacking) return { moveKey: 'air1', cancelType: null };
+        if (st === 'air1' && pastCancel) return { moveKey: 'air1', cancelType: 'AIR CHAIN' };
+        return null;
+      }
+      if (action === 'attack2') {
+        if (player.airDiveUsed) return null;
+        if (!isAttacking) return { moveKey: 'air2', cancelType: null };
+        if (st === 'air1' && pastCancel) return { moveKey: 'air2', cancelType: 'AIR FINISH' };
+        return null;
+      }
+      return null;
+    }
+
+    // GROUND ATTACK 1 -> 3-HIT LIGHT COMBO CHAIN (attack1 -> combo2 -> combo3)
+    if (action === 'attack1') {
+      if (!isAttacking) {
+        if (player.chainWindow > 0 && player.comboStep === 1) {
+          return { moveKey: 'combo2', cancelType: null };
+        }
+        if (player.chainWindow > 0 && player.comboStep === 2) {
+          return { moveKey: 'combo3', cancelType: null };
+        }
+        return { moveKey: 'attack1', cancelType: null };
+      }
+      if (st === 'attack1' && pastCancel) {
+        return { moveKey: 'combo2', cancelType: 'CHAIN' };
+      }
+      if (st === 'combo2' && pastCancel) {
+        return { moveKey: 'combo3', cancelType: 'LAUNCHER' };
+      }
+      return null;
+    }
+
+    // GROUND ATTACK 2 -> LINK CANCEL from any light chain hit (attack1 / combo2 / combo3 -> attack2)
+    if (action === 'attack2') {
+      if (!isAttacking) return { moveKey: 'attack2', cancelType: null };
+      if ((st === 'attack1' || st === 'combo2' || st === 'combo3') && pastCancel) {
+        return { moveKey: 'attack2', cancelType: 'LINK CANCEL' };
+      }
+      return null;
+    }
+
+    return null;
+  }
+
+  function executeResolvedAction(action, resolved) {
+    const hero = currentHero();
+    const { moveKey, cancelType } = resolved;
+
+    if (moveKey === 'jump') {
+      flashDiamondBtn('jump');
+      player.state = 'idle';
+      player.stateTime = 0;
+      player.vz = hero.jumpPower * (cancelType ? 1.08 : 1);
+      player.vx = player.facing * (cancelType ? hero.speedX * 0.55 : player.vx * 0.7);
+      player.landSquash = 0;
+      player.airHitsUsed = 0;
+      player.airDiveUsed = false;
+      audio.jump();
+      if (cancelType) {
+        audio.cancelFlash(false);
+        player.chainHistory.push('JUMP CANCEL');
+        addFloatText(player.x, player.y - 118, 'JUMP CANCEL!', '#4ade80');
+        showCallout(`${hero.name}: JUMP CANCEL!`, '#4ade80');
+        effects.push({ kind: 'ring', x: player.x, y: player.y - 20, r: 10, maxR: 54, color: '#4ade80', life: 0.25, maxLife: 0.25 });
+      }
+      spawnDust(player.x, player.y, 8);
+      effects.push({ kind: 'ring', x: player.x, y: player.y, r: 8, maxR: 38, color: 'rgba(226, 232, 240, 0.7)', life: 0.22, maxLife: 0.22 });
+      updateHudBars();
+      return;
+    }
+
+    const move = hero.moves[moveKey];
+    if (!move) return;
+
+    if (moveKey === 'special') {
+      player.sp = Math.max(0, player.sp - 25);
+    }
+
+    // Track 3-hit chain step and air counts
+    if (moveKey === 'attack1') {
+      player.comboStep = 1;
+      player.chainWindow = 0.44;
+    } else if (moveKey === 'combo2') {
+      player.comboStep = 2;
+      player.chainWindow = 0.44;
+    } else if (moveKey === 'combo3') {
+      player.comboStep = 0;
+      player.chainWindow = 0;
+    } else if (moveKey === 'air1') {
+      player.airHitsUsed++;
+      player.vz = Math.max(player.vz, 250); // Air-hang boost to juggle cleanly!
+    } else if (moveKey === 'air2') {
+      player.airDiveUsed = true;
+      if (move.diveVx) player.vx = player.facing * move.diveVx;
+      if (move.diveVz) player.vz = move.diveVz;
+    } else {
+      player.comboStep = 0;
+      player.chainWindow = 0;
+    }
+
+    // Cancel bonus & flashy anime cancel feedback
+    if (cancelType === 'SUPER CANCEL') {
+      player.cancelBonus = 1.25;
+      audio.cancelFlash(true);
+      effects.push({ kind: 'ring', x: player.x, y: player.y - player.z - 55, r: 12, maxR: 110, color: '#e879f9', life: 0.34, maxLife: 0.34 });
+      addFloatText(player.x, player.y - player.z - 128, 'SUPER CANCEL!', '#f0abfc');
+      hitstop = Math.max(hitstop, 0.06);
+    } else if (cancelType === 'LINK CANCEL' || cancelType === 'AIR FINISH') {
+      player.cancelBonus = 1.15;
+      audio.cancelFlash(false);
+      effects.push({ kind: 'ring', x: player.x, y: player.y - player.z - 55, r: 10, maxR: 68, color: '#38bdf8', life: 0.24, maxLife: 0.24 });
+      addFloatText(player.x, player.y - player.z - 120, `${cancelType}!`, '#38bdf8');
+    } else {
+      player.cancelBonus = 1;
+    }
+
+    // Update live combo breadcrumb
+    if (player.comboTimer <= 0) {
+      player.chainHistory = [];
+    }
+    player.chainHistory.push(move.name);
+    if (player.chainHistory.length > 6) player.chainHistory.shift();
+
+    flashDiamondBtn(action);
+    player.state = moveKey;
+    player.stateTime = 0;
+    player.stateDuration = move.duration;
+    player.moveHitSet = new Set();
+    player.hasHitThisMove = false;
+    player.projectileFired = false;
+    player.barrageFired = false;
+
+    if (move.lunge && moveKey !== 'air2') {
+      player.vx = player.facing * move.lunge;
+    }
+
+    audio.attack(move.sfx);
+    spawnMoveVfx(hero, move);
+    const prefix = cancelType === 'SUPER CANCEL' ? 'SUPER CANCEL · ' : cancelType === 'LINK CANCEL' ? 'LINK · ' : '';
+    showCallout(`${prefix}${hero.name}: ${move.name.toUpperCase()}!`, hero.accent);
+    updateHudBars();
+  }
+
   function triggerAction(action) {
     if (mode !== 'play') return;
     const hero = currentHero();
-
-    if (action === 'jump') {
-      triggerJump();
-      return;
-    }
 
     if (action === 'hurt') {
       player.state = 'hurt';
       player.stateTime = 0;
       player.stateDuration = 0.48;
+      player.comboStep = 0;
+      player.chainWindow = 0;
+      player.bufferedAction = null;
       player.vx = -player.facing * 170;
       player.hp = Math.max(15, player.hp - 12);
       audio.hurt();
@@ -507,6 +751,9 @@
       player.state = 'ko';
       player.stateTime = 0;
       player.stateDuration = 1.6;
+      player.comboStep = 0;
+      player.chainWindow = 0;
+      player.bufferedAction = null;
       player.vx = -player.facing * 220;
       player.vz = 260;
       player.hp = 0;
@@ -519,51 +766,22 @@
       return;
     }
 
-    if (player.state === 'hurt' || player.state === 'ko') return;
-    if (
-      (player.state === 'attack1' || player.state === 'attack2' || player.state === 'special') &&
-      player.stateTime < player.stateDuration * 0.72
-    ) {
+    const resolved = resolveCancelMove(action);
+    if (resolved?.blockedReason) {
+      addFloatText(player.x, player.y - player.z - 118, resolved.blockedReason, '#94a3b8');
       return;
     }
-
-    if (action === 'special') {
-      if (player.sp < 25) {
-        addFloatText(player.x, player.y - 118, 'CHARGING...', '#94a3b8');
-        return;
-      }
-      player.sp = Math.max(0, player.sp - 25);
+    if (resolved) {
+      player.bufferedAction = null;
+      executeResolvedAction(action, resolved);
+    } else if (ATTACK_STATES.has(player.state)) {
+      // Queue input buffer so pressing slightly early fires on the exact first cancel frame!
+      player.bufferedAction = { action, timer: 0.24 };
     }
-
-    const move = hero.moves[action];
-    if (!move) return;
-
-    flashDiamondBtn(action);
-    player.state = action;
-    player.stateTime = 0;
-    player.stateDuration = move.duration;
-    player.moveHitSet = new Set();
-    player.projectileFired = false;
-    player.barrageFired = false;
-
-    if (move.lunge) {
-      player.vx = player.facing * move.lunge;
-    }
-    audio.attack(move.sfx);
-    spawnMoveVfx(hero, move);
-    showCallout(`${hero.name}: ${move.name.toUpperCase()}!`, hero.accent);
-    updateHudBars();
   }
 
   function triggerJump() {
-    if (mode !== 'play') return;
-    if (player.z > 0.5 || player.state === 'hurt' || player.state === 'ko') return;
-    flashDiamondBtn('jump');
-    player.vz = currentHero().jumpPower;
-    player.landSquash = 0;
-    audio.jump();
-    spawnDust(player.x, player.y, 8);
-    effects.push({ kind: 'ring', x: player.x, y: player.y, r: 8, maxR: 38, color: 'rgba(226, 232, 240, 0.7)', life: 0.22, maxLife: 0.22 });
+    triggerAction('jump');
   }
 
   // ===== VFX & PARTICLES =====
@@ -605,7 +823,7 @@
   }
 
   function addFloatText(x, y, text, color = '#ffe18d') {
-    floatTexts.push({ x, y, text, color, life: 0.85, maxLife: 0.85 });
+    floatTexts.push({ x, y, text, color, life: 0.88, maxLife: 0.88 });
   }
 
   function spawnMoveVfx(hero, move) {
@@ -702,7 +920,7 @@
       vy: 0,
       traveled: 0,
       range: p.range,
-      damage: p.damage,
+      damage: Math.round(p.damage * player.cancelBonus),
       radius: p.radius,
       color: p.color,
       facing: f,
@@ -726,7 +944,7 @@
           vy: Math.sin(dir) * 180,
           traveled: 0,
           range: 460,
-          damage: 14,
+          damage: Math.round(14 * player.cancelBonus),
           radius: 20,
           color: '#93c5fd',
           facing: Math.cos(dir) >= 0 ? 1 : -1,
@@ -746,7 +964,7 @@
           vy: Math.sin(ang) * 250,
           traveled: 0,
           range: 540,
-          damage: 14,
+          damage: Math.round(14 * player.cancelBonus),
           radius: 17,
           color: '#fde047',
           facing: f,
@@ -759,9 +977,7 @@
 
   // ===== COMBAT & HIT DETECTION =====
   function getActiveHitbox() {
-    if (player.state !== 'attack1' && player.state !== 'attack2' && player.state !== 'special') {
-      return null;
-    }
+    if (!ATTACK_STATES.has(player.state)) return null;
     const move = currentHero().moves[player.state];
     if (!move) return null;
     if (player.stateTime < move.activeStart || player.stateTime > move.activeEnd) {
@@ -778,8 +994,8 @@
       };
     }
     const cx = player.x + f * move.offsetX;
-    const x0 = f === 1 ? cx - 22 : cx - move.reachX;
-    const x1 = f === 1 ? cx + move.reachX : cx + 22;
+    const x0 = f === 1 ? cx - 24 : cx - move.reachX;
+    const x1 = f === 1 ? cx + move.reachX : cx + 24;
     return {
       x0,
       x1,
@@ -791,32 +1007,54 @@
 
   function applyHitToDummy(dummy, damage, knockback, dir, opts = {}) {
     if (dummy.respawnTimer > 0) return;
-    dummy.hp = Math.max(0, dummy.hp - damage);
-    dummy.hurtTimer = 0.26;
+    const finalDmg = Math.max(1, Math.round(damage * (opts.mult || 1)));
+    dummy.hp = Math.max(0, dummy.hp - finalDmg);
+    dummy.hurtTimer = 0.28;
     dummy.wobble = dir * (opts.heavy ? 1.0 : 0.65);
+    player.hasHitThisMove = true;
 
     if (opts.pull) {
-      const pullTargetX = player.x + player.facing * 82;
+      const pullTargetX = player.x + player.facing * 92;
       dummy.vx = (pullTargetX - dummy.x) * 3.8;
     } else {
       dummy.vx = dir * knockback;
     }
 
-    if (opts.trip || opts.heavy) {
-      dummy.vz = opts.trip ? 260 : 185;
+    if (opts.spike) {
+      // Meteor air spike slams target downward for a juicy ground bounce!
+      dummy.vz = -540;
+      dummy.spiked = true;
+      dummy.downTimer = 0.5;
+    } else if (opts.launchZ) {
+      dummy.vz = opts.launchZ;
+      dummy.z = Math.max(dummy.z, 4);
+      audio.launch();
+      addFloatText(dummy.x, dummy.y - dummy.z - 98, 'LAUNCH!', '#38bdf8');
+    } else if (opts.juggleZ) {
+      dummy.vz = Math.max(dummy.vz, opts.juggleZ);
+      dummy.z = Math.max(dummy.z, 10);
+    } else if (dummy.z > 6) {
+      // Any hit on an airborne dummy keeps the juggle alive slightly!
+      dummy.vz = Math.max(dummy.vz, 220);
+    } else if (opts.trip || opts.heavy) {
+      dummy.vz = opts.trip ? 250 : 185;
       if (opts.trip) dummy.downTimer = 0.72;
     }
 
     player.combo++;
-    player.comboTimer = 2.4;
-    player.sp = Math.min(100, player.sp + 7);
-    hitstop = opts.heavy ? 0.052 : 0.03;
-    shake(opts.heavy ? 0.16 : 0.08, opts.heavy ? 5.5 : 2.8);
-    audio.hit(!!opts.heavy);
+    player.comboTimer = COMBO_TIMEOUT;
+    // Higher combo rank charges Special faster!
+    const spGain = 6 + Math.min(6, Math.floor(player.combo / 4));
+    player.sp = Math.min(100, player.sp + spGain);
+
+    hitstop = opts.heavy ? 0.052 : 0.028;
+    shake(opts.heavy ? 0.16 : 0.075, opts.heavy ? 5.5 : 2.6);
+    audio.hit(!!opts.heavy, player.combo);
+    popComboBadge();
 
     const hitY = dummy.y - dummy.z - 54;
     spawnBurst(dummy.x, hitY, opts.color || '#ffe18d', opts.heavy ? 14 : 8, opts.heavy ? 210 : 140);
-    addFloatText(dummy.x + (Math.random() - 0.5) * 18, hitY - 22, `-${damage}`, opts.heavy ? '#fde047' : '#ffffff');
+    addFloatText(dummy.x + (Math.random() - 0.5) * 18, hitY - 22, `-${finalDmg}`, opts.heavy ? '#fde047' : '#ffffff');
 
     if (dummy.hp <= 0) {
       dummy.downTimer = 1.1;
@@ -837,6 +1075,10 @@
 
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
     if (player.landSquash > 0) player.landSquash = Math.max(0, player.landSquash - dt);
+    if (player.chainWindow > 0 && !ATTACK_STATES.has(player.state)) {
+      player.chainWindow = Math.max(0, player.chainWindow - dt);
+      if (player.chainWindow <= 0) player.comboStep = 0;
+    }
 
     if (hitstop > 0) {
       hitstop -= dt;
@@ -851,23 +1093,37 @@
       player.comboTimer -= dt;
       if (player.comboTimer <= 0) {
         player.combo = 0;
+        player.chainHistory = [];
         updateHudBars();
       }
     }
 
-    const isLocked =
-      player.state === 'attack1' ||
-      player.state === 'attack2' ||
-      player.state === 'special' ||
-      player.state === 'hurt' ||
-      player.state === 'ko';
+    // Consume buffered input on the exact first cancelable frame!
+    if (player.bufferedAction) {
+      player.bufferedAction.timer -= dt;
+      if (player.bufferedAction.timer <= 0) {
+        player.bufferedAction = null;
+      } else {
+        const res = resolveCancelMove(player.bufferedAction.action);
+        if (res && !res.blockedReason) {
+          const act = player.bufferedAction.action;
+          player.bufferedAction = null;
+          executeResolvedAction(act, res);
+        }
+      }
+    }
+
+    const isAttacking = ATTACK_STATES.has(player.state);
+    const isLocked = isAttacking || player.state === 'hurt' || player.state === 'ko';
 
     if (isLocked) {
       player.stateTime += dt;
-      player.vx *= Math.pow(0.03, dt);
-      player.vy *= Math.pow(0.02, dt);
+      if (player.state !== 'air2') {
+        player.vx *= Math.pow(0.03, dt);
+        player.vy *= Math.pow(0.02, dt);
+      }
 
-      if (player.state === 'attack1' || player.state === 'attack2' || player.state === 'special') {
+      if (isAttacking) {
         const move = hero.moves[player.state];
         if (move.projectile && !player.projectileFired && player.stateTime >= move.activeStart) {
           player.projectileFired = true;
@@ -881,13 +1137,19 @@
         if (hb) {
           for (const d of dummies) {
             if (d.respawnTimer > 0 || player.moveHitSet.has(d.id)) continue;
-            if (d.x + 28 >= hb.x0 && d.x - 28 <= hb.x1 && d.y >= hb.y0 && d.y <= hb.y1) {
+            // Generous vertical check so air attacks & launchers connect cleanly!
+            const zDiff = Math.abs(player.z - d.z);
+            if (d.x + 28 >= hb.x0 && d.x - 28 <= hb.x1 && d.y >= hb.y0 && d.y <= hb.y1 && zDiff < 115) {
               player.moveHitSet.add(d.id);
               const dir = hb.move.radial ? (d.x >= player.x ? 1 : -1) : player.facing;
               applyHitToDummy(d, hb.move.damage, hb.move.knockback, dir, {
                 heavy: hb.move.heavy,
                 trip: hb.move.trip,
                 pull: hb.move.pull,
+                launchZ: hb.move.launchZ,
+                juggleZ: hb.move.juggleZ,
+                spike: hb.move.spike,
+                mult: player.cancelBonus,
                 color: hero.accent,
               });
             }
@@ -903,6 +1165,7 @@
         }
         player.state = 'idle';
         player.stateTime = 0;
+        player.cancelBonus = 1;
       }
     } else {
       let mx = 0;
@@ -949,13 +1212,22 @@
       if (player.z <= 0) {
         player.z = 0;
         player.vz = 0;
+        player.airHitsUsed = 0;
+        player.airDiveUsed = false;
         player.landSquash = 0.16;
+        if (player.state === 'air1' || player.state === 'air2') {
+          if (player.state === 'air2') {
+            audio.groundBounce();
+            shake(0.16, 5.5);
+          }
+          player.state = 'idle';
+          player.stateTime = 0;
+        }
         spawnDust(player.x, player.y, 6);
         effects.push({ kind: 'ring', x: player.x, y: player.y, r: 8, maxR: 34, color: 'rgba(203, 213, 225, 0.55)', life: 0.18, maxLife: 0.18 });
       }
     }
 
-    // Balanced camera follow
     const targetCam = Math.max(0, Math.min(STAGE_WIDTH - VIEW_W, player.x - VIEW_W * 0.42));
     cameraX += (targetCam - cameraX) * Math.min(1, dt * 8.5);
 
@@ -986,6 +1258,7 @@
       }
     }
 
+    // Update dummies with floaty juggle gravity & ground bounce!
     for (const d of dummies) {
       if (d.respawnTimer > 0) {
         d.respawnTimer -= dt;
@@ -994,6 +1267,7 @@
           d.downTimer = 0;
           d.hurtTimer = 0;
           d.vx = 0;
+          d.spiked = false;
           spawnBurst(d.x, d.y - 46, '#57d8ff', 10, 110);
         }
       }
@@ -1002,20 +1276,33 @@
       if (d.downTimer > 0) d.downTimer = Math.max(0, d.downTimer - dt);
       d.wobble *= Math.pow(0.015, dt);
 
-      if (d.kind === 'bot' && d.respawnTimer <= 0 && d.hurtTimer <= 0 && d.downTimer <= 0) {
+      if (d.kind === 'bot' && d.respawnTimer <= 0 && d.hurtTimer <= 0 && d.downTimer <= 0 && d.z <= 0) {
         const patrolTarget = d.patrolOrigin + Math.sin(worldTime * 1.1 + d.id) * 85;
         d.x += (patrolTarget - d.x) * Math.min(1, dt * 1.8);
       }
 
       d.x = Math.max(95, Math.min(STAGE_WIDTH - 95, d.x + d.vx * dt));
-      d.vx *= Math.pow(0.008, dt);
+      d.vx *= Math.pow(d.z > 2 ? 0.14 : 0.008, dt);
 
       if (d.z > 0 || d.vz !== 0) {
         d.z += d.vz * dt;
-        d.vz -= GRAVITY * dt;
+        // Slightly floatier gravity on juggled dummies so air combos connect smoothly
+        d.vz -= GRAVITY * (d.spiked ? 1.1 : 0.72) * dt;
         if (d.z <= 0) {
           d.z = 0;
-          d.vz = 0;
+          if (d.spiked) {
+            // Ground Bounce!!
+            d.spiked = false;
+            d.vz = 250;
+            d.downTimer = 0;
+            audio.groundBounce();
+            shake(0.14, 5);
+            spawnDust(d.x, d.y, 10);
+            effects.push({ kind: 'ring', x: d.x, y: d.y, r: 10, maxR: 54, color: '#facc15', life: 0.28, maxLife: 0.28 });
+            addFloatText(d.x, d.y - 72, 'BOUNCE!', '#fde047');
+          } else {
+            d.vz = 0;
+          }
         }
       }
     }
@@ -1206,7 +1493,7 @@
     const fading = d.respawnTimer > 0;
 
     ctx.save();
-    const shScale = Math.max(0.45, 1 - z / 320);
+    const shScale = Math.max(0.42, 1 - z / 340);
     ctx.fillStyle = 'rgba(5, 8, 18, 0.5)';
     ctx.beginPath();
     ctx.ellipse(x, y + 2, 29 * shScale, 9.5 * shScale, 0, 0, Math.PI * 2);
@@ -1218,6 +1505,9 @@
     if (knocked) {
       ctx.rotate((Math.PI / 2) * (d.wobble >= 0 ? 1 : -1));
       ctx.translate(0, -15);
+    } else if (z > 6) {
+      // Tumbling spin slightly while juggled mid-air!
+      ctx.rotate(d.wobble * 0.45);
     } else {
       ctx.rotate(d.wobble * 0.25);
     }
@@ -1292,7 +1582,7 @@
     if (showHitboxes && !fading) {
       ctx.strokeStyle = 'rgba(74, 222, 128, 0.85)';
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(x - 27, y - 93, 54, 95);
+      ctx.strokeRect(x - 27, y - z - 93, 54, 95);
     }
   }
 
@@ -1302,7 +1592,11 @@
 
     if (st === 'hurt') return 'hurt';
     if (st === 'ko') return 'ko';
-    if (st === 'attack1') return p < 0.24 ? 'attack1_windup' : 'attack1';
+    if (st === 'attack1') return p < 0.22 ? 'attack1_windup' : 'attack1';
+    if (st === 'combo2') return p < 0.18 ? 'attack1_windup' : 'attack1';
+    if (st === 'combo3') return p < 0.2 ? 'attack1_windup' : 'attack2';
+    if (st === 'air1') return 'attack1';
+    if (st === 'air2') return 'attack2';
     if (st === 'attack2') return 'attack2';
     if (st === 'special') return 'special';
     if (player.z > 2) return player.vz > 40 ? 'jump' : 'fall';
@@ -1321,14 +1615,12 @@
     const y = player.y;
     const z = player.z;
 
-    // Ground shadow
     const shScale = Math.max(0.4, 1 - z / 300);
     ctx.fillStyle = 'rgba(5, 8, 18, 0.56)';
     ctx.beginPath();
     ctx.ellipse(x, y + 2, (hero.id === 'spree' ? 42 : 32) * shScale, 11 * shScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Subtle procedural squash/stretch & bounce enhancing the real multi-frame sprites
     let bobY = 0;
     let scaleX = 1;
     let scaleY = 1;
@@ -1338,21 +1630,30 @@
       const k = Math.sin((player.landSquash / 0.16) * Math.PI);
       scaleX = 1 + k * 0.14;
       scaleY = 1 - k * 0.12;
-    } else if (player.z > 2 && player.state !== 'attack1' && player.state !== 'attack2' && player.state !== 'special') {
+    } else if (player.state === 'air2') {
+      tilt = 0.28;
+      scaleX = 1.06;
+      scaleY = 0.94;
+    } else if (player.state === 'combo3') {
+      const p = player.stateDuration > 0 ? player.stateTime / player.stateDuration : 0;
+      tilt = p > 0.18 ? -0.14 : 0.1;
+      scaleX = p > 0.18 && p < 0.55 ? 1.12 : 1;
+      scaleY = p > 0.18 && p < 0.55 ? 1.06 : 1;
+    } else if (player.z > 2 && !ATTACK_STATES.has(player.state)) {
       scaleX = 0.96;
       scaleY = 1.05;
     } else if (player.state === 'walk') {
       const stride = Math.sin(player.walkCycle);
       bobY = -Math.abs(stride) * 7;
       tilt = stride * 0.035;
-    } else if (player.state === 'attack1' || player.state === 'attack2' || player.state === 'special') {
+    } else if (ATTACK_STATES.has(player.state)) {
       const p = player.stateDuration > 0 ? player.stateTime / player.stateDuration : 0;
       if (p < 0.22) {
         scaleX = 0.95;
         scaleY = 1.05;
       } else if (p < 0.55) {
-        scaleX = 1.08;
-        scaleY = 0.96;
+        scaleX = 1.09;
+        scaleY = 0.95;
       }
       if (hero.id === 'bodie' && player.state === 'special') {
         bobY = -10 - Math.sin(worldTime * 28) * 5;
@@ -1369,16 +1670,15 @@
     const anchorX = meta.anchorX * baseScale;
 
     ctx.save();
-    // Smooth high-res sprites for HD Spree/TJ; crisp nearest-neighbor for upscaled pixel art
-    ctx.imageSmoothingEnabled = (hero.id === 'spree' || hero.id === 'tj');
+    ctx.imageSmoothingEnabled = hero.id === 'spree' || hero.id === 'tj';
     ctx.imageSmoothingQuality = 'high';
     ctx.translate(Math.round(x), Math.round(y - z + bobY));
     ctx.rotate(tilt * player.facing);
     ctx.scale(player.facing * scaleX, scaleY);
 
-    if (player.swapFlash > 0 || player.state === 'special') {
-      ctx.shadowColor = hero.accent;
-      ctx.shadowBlur = player.state === 'special' ? 18 : 16;
+    if (player.swapFlash > 0 || player.state === 'special' || player.cancelBonus > 1) {
+      ctx.shadowColor = player.cancelBonus > 1.2 ? '#f0abfc' : hero.accent;
+      ctx.shadowBlur = player.state === 'special' ? 20 : 16;
     }
 
     ctx.drawImage(img, -anchorX, -drawH, drawW, drawH);
@@ -1483,7 +1783,6 @@
       } else if (ef.kind === 'blackhole') {
         const pulse = Math.sin(t * Math.PI);
         const r = 24 + ef.maxR * pulse;
-        // Outer gravitational lensing halo
         const g = ctx.createRadialGradient(ef.x, ef.y, r * 0.24, ef.x, ef.y, r);
         g.addColorStop(0, 'rgba(0, 0, 0, 0.98)');
         g.addColorStop(0.32, 'rgba(30, 8, 60, 0.95)');
@@ -1495,7 +1794,6 @@
         ctx.arc(ef.x, ef.y, r, 0, Math.PI * 2);
         ctx.fill();
 
-        // Swirling tilted accretion rings
         for (let k = 0; k < 3; k++) {
           ctx.save();
           ctx.translate(ef.x, ef.y);
@@ -1508,7 +1806,6 @@
           ctx.restore();
         }
 
-        // Solid jet-black event horizon core with glowing violet rim
         ctx.fillStyle = '#04010a';
         ctx.strokeStyle = '#f3e8ff';
         ctx.lineWidth = 3;
@@ -1635,7 +1932,6 @@
     drawParticlesAndTexts();
     ctx.restore();
 
-    // Minimap progress strip
     const mapW = 168;
     const mapH = 7.5;
     const mx = VIEW_W - mapW - 16;

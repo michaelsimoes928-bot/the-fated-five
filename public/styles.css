@@ -476,30 +476,84 @@ html, body {
 .combo-badge {
   display: flex;
   flex-direction: column;
-  align-items: center;
   justify-content: center;
-  min-width: 54px;
-  padding: 4px 9px;
+  gap: 4px;
+  min-width: 96px;
+  padding: 5px 10px;
   border-radius: 10px;
-  background: linear-gradient(180deg, rgba(246, 198, 86, 0.2), rgba(217, 119, 6, 0.25));
-  border: 1px solid rgba(246, 198, 86, 0.65);
+  background: linear-gradient(180deg, rgba(246, 198, 86, 0.2), rgba(217, 119, 6, 0.26));
+  border: 1.5px solid rgba(246, 198, 86, 0.72);
   color: var(--gold-bright);
+  transition: transform 0.08s ease;
 }
 
 .combo-badge.hidden {
   visibility: hidden;
 }
 
-.combo-badge span {
+.combo-badge.pop {
+  transform: scale(1.1);
+}
+
+.combo-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.combo-rank {
   font-size: 20px;
   font-weight: 900;
+  font-style: italic;
+  line-height: 1;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(11, 16, 32, 0.6);
+  color: #93c5fd;
+}
+
+.combo-rank.rank-c { color: #57d8ff; }
+.combo-rank.rank-b { color: #4ade80; }
+.combo-rank.rank-a { color: #facc15; }
+.combo-rank.rank-s { color: #f472b6; text-shadow: 0 0 10px rgba(244, 114, 182, 0.7); }
+.combo-rank.rank-fated {
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  background: linear-gradient(90deg, #facc15, #c084fc, #38bdf8);
+  color: #0b1020;
+}
+
+.combo-nums {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
   line-height: 1;
 }
 
-.combo-badge small {
-  font-size: 9px;
+.combo-nums span {
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.combo-nums small {
+  font-size: 8.5px;
   font-weight: 800;
   letter-spacing: 0.12em;
+}
+
+.combo-timer-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(5, 9, 18, 0.65);
+  overflow: hidden;
+}
+
+.combo-timer-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #facc15);
+  transition: width 0.06s linear;
 }
 
 .hud-switcher {
@@ -624,6 +678,29 @@ html, body {
 
 .move-callout.show {
   opacity: 1;
+}
+
+.combo-chain {
+  position: absolute;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 6;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(9, 14, 28, 0.72);
+  border: 1px solid rgba(87, 216, 255, 0.35);
+  color: #bae6fd;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  backdrop-filter: blur(4px);
+}
+
+.combo-chain.hidden {
+  display: none;
 }
 
 /* Floating Click/Touch-Anywhere Joystick */

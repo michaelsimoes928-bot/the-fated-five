@@ -63,8 +63,16 @@
             </div>
           </div>
           <div id="combo-badge" class="combo-badge hidden">
-            <span id="combo-count">0</span>
-            <small>HITS</small>
+            <div class="combo-top-row">
+              <span id="combo-rank" class="combo-rank">D</span>
+              <div class="combo-nums">
+                <span id="combo-count">0</span>
+                <small>HITS</small>
+              </div>
+            </div>
+            <div class="combo-timer-track">
+              <div id="combo-timer-fill" class="combo-timer-fill" style="width: 100%"></div>
+            </div>
           </div>
         </div>
 
@@ -83,6 +91,7 @@
       <main class="stage-viewport" id="stage-viewport">
         <canvas id="game-canvas"></canvas>
         <div id="move-callout" class="move-callout" aria-live="polite"></div>
+        <div id="combo-chain" class="combo-chain hidden" aria-live="polite"></div>
 
         <!-- Click / Touch Anywhere Floating Joystick -->
         <div id="floating-joystick" class="floating-joystick hidden" aria-hidden="true">

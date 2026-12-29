@@ -82,9 +82,29 @@
       this.tone(220, 520, 0.13, 'triangle', 0.1);
     }
 
-    hit(heavy = false) {
+    hit(heavy = false, comboStep = 0) {
+      const pitchBoost = 1 + Math.min(comboStep, 8) * 0.08;
       this.noise(heavy ? 0.14 : 0.08, heavy ? 0.2 : 0.14, heavy ? 220 : 600);
-      this.tone(heavy ? 160 : 240, 55, heavy ? 0.14 : 0.09, 'sawtooth', heavy ? 0.15 : 0.1);
+      this.tone((heavy ? 165 : 240) * pitchBoost, 55 * pitchBoost, heavy ? 0.14 : 0.09, 'sawtooth', heavy ? 0.15 : 0.1);
+    }
+
+    cancelFlash(isSuper = false) {
+      if (isSuper) {
+        this.tone(420, 1180, 0.22, 'sawtooth', 0.13);
+        this.tone(640, 1480, 0.18, 'triangle', 0.11, 0.04);
+      } else {
+        this.tone(520, 860, 0.1, 'triangle', 0.1);
+      }
+    }
+
+    launch() {
+      this.tone(240, 740, 0.16, 'triangle', 0.13);
+      this.noise(0.09, 0.11, 900);
+    }
+
+    groundBounce() {
+      this.noise(0.16, 0.22, 180);
+      this.tone(140, 42, 0.18, 'sawtooth', 0.16);
     }
 
     hurt() {
