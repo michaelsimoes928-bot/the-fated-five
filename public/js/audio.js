@@ -542,13 +542,33 @@
       });
     }
 
+    victorySlam() {
+      // Massive arcade BOOM impact + bright shimmering golden chord for "VICTORY: LYRA DEFEATED"!
+      this.noise(0.42, 0.36, 95);
+      this.tone(130, 26, 0.55, 'sawtooth', 0.28);
+      this.tone(82, 24, 0.62, 'triangle', 0.26, 0.01);
+      // Bright triumphant brass/chime hit on top of the boom
+      const hitChord = [523.25, 659.25, 783.99, 1046.5];
+      hitChord.forEach((f, i) => {
+        this.tone(f, f * 1.005, 0.65, 'triangle', 0.14, 0.04 + i * 0.015);
+        this.tone(f * 2, f * 2.01, 0.42, 'sine', 0.07, 0.06 + i * 0.02);
+      });
+    }
+
+    passOutThud() {
+      // Dizzy descend + soft comic thud as Lyra passes out cold
+      this.tone(420, 140, 0.22, 'triangle', 0.11);
+      this.noise(0.14, 0.18, 220, 0.18);
+      this.tone(110, 38, 0.2, 'sine', 0.18, 0.18);
+    }
+
     victoryFanfare() {
       const fanfare = [
         [523, 0.0, 0.14],
         [659, 0.13, 0.14],
         [784, 0.26, 0.16],
-        [1046, 0.42, 0.36],
-        [784, 0.42, 0.36],
+        [1046, 0.42, 0.48],
+        [784, 0.42, 0.48],
       ];
       fanfare.forEach(([f, d, dur]) => {
         this.tone(f, f * 1.01, dur, 'triangle', 0.13, d);

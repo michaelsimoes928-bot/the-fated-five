@@ -62,6 +62,7 @@
   const bossHpTextEl = document.getElementById('boss-hp-text');
   const bossHpFillEl = document.getElementById('boss-hp-fill');
   const victoryOverlayEl = document.getElementById('victory-overlay');
+  const victorySlamEl = document.getElementById('victory-slam');
   const victorySubEl = document.getElementById('victory-sub');
   const victoryStatsEl = document.getElementById('victory-stats');
   const btnPlayAgain = document.getElementById('btn-play-again');
@@ -266,6 +267,8 @@
     bossActivated: false,
     bossEnraged: false,
     bossDefeated: false,
+    victoryCheer: false,
+    victorySlamShown: false,
     victoryShown: false,
     victoryDelay: 0,
     kills: 0,
@@ -274,6 +277,7 @@
   };
   const cutscene = {
     active: false,
+    kind: 'intro',
     lines: [],
     index: 0,
     charIdx: 0,
@@ -377,12 +381,16 @@
       bossActivated: false,
       bossEnraged: false,
       bossDefeated: false,
+      victoryCheer: false,
+      victorySlamShown: false,
       victoryShown: false,
       victoryDelay: 0,
       kills: 0,
       startTime: worldTime,
       currentZone: 0,
     };
+    victorySlamEl?.classList.add('hidden');
+    victorySlamEl?.classList.remove('slam-active');
     bossHudEl?.classList.add('hidden');
     bossHudEl?.classList.remove('enraged');
     goArrowEl?.classList.add('hidden');
@@ -776,6 +784,8 @@
     floatTexts = [];
     cutscene.active = false;
     cutsceneOverlayEl?.classList.add('hidden');
+    victorySlamEl?.classList.add('hidden');
+    victorySlamEl?.classList.remove('slam-active');
     gameScreen.classList.remove('in-cutscene');
     resetJoystick();
     spawnAllies();
@@ -794,6 +804,8 @@
     audio.playTrack('select');
     cutscene.active = false;
     cutsceneOverlayEl?.classList.add('hidden');
+    victorySlamEl?.classList.add('hidden');
+    victorySlamEl?.classList.remove('slam-active');
     gameScreen.classList.remove('in-cutscene');
     resetJoystick();
     clearChargeAndStack(false);
@@ -2489,20 +2501,31 @@
         dummy.dead = true;
         dummy.respawnTimer = 999999;
         dummy.deathFade = 1.8;
+        dummy.stayVisibleAfterKo = true;
+        dummy.showMechWreckage = true;
         stageState.bossDefeated = true;
-        stageState.victoryDelay = 1.35;
+        stageState.victoryDelay = 0;
         stageState.kills++;
         bossHudEl?.classList.add('hidden');
         audio.stopMusic();
-        audio.victoryFanfare();
         hitstop = 0.16;
         shake(0.6, 14);
-        effects.push({ kind: 'ring', x: dummy.x, y: hitY, r: 18, maxR: 240, color: '#fde047', life: 0.68, maxLife: 0.68 });
-        effects.push({ kind: 'starburst', x: dummy.x, y: hitY, r: 24, maxR: 180, color: '#c084fc', life: 0.62, maxLife: 0.62 });
-        spawnBurst(dummy.x, hitY, '#fde047', 34, 320);
-        spawnBurst(dummy.x, hitY, '#a855f7', 28, 280);
-        addFloatText(dummy.x, hitY - 78, 'MECH SUIT DESTROYED!', '#fde047');
-        showCallout('PRINCIPAL LYRA DEFEATED — NEXUS ACADEMY LIBERATED!', '#fde047');
+        effects.push({ kind: 'ring', x: dummy.x, y: hitY, r: 22, maxR: 270, color: '#fde047', life: 0.68, maxLife: 0.68 });
+        effects.push({ kind: 'starburst', x: dummy.x, y: hitY, r: 28, maxR: 210, color: '#c084fc', life: 0.62, maxLife: 0.62 });
+        spawnBurst(dummy.x, hitY, '#fde047', 38, 340);
+        spawnBurst(dummy.x, hitY, '#a855f7', 30, 290);
+        addFloatText(dummy.x, hitY - 96, 'TITAN MECH DESTROYED!', '#fde047');
+
+        // Clear remaining Sanctum minions so the pass-out & cheering finale is spotless
+        for (const bot of dummies) {
+          if (bot !== dummy && !bot.dead) {
+            bot.dead = true;
+            bot.hp = 0;
+            bot.deathFade = 0.6;
+            spawnBurst(bot.x, bot.y - 44, '#38bdf8', 10, 160);
+          }
+        }
+        startBossCutscene(dummy, 'defeat');
       } else {
         dummy.dead = true;
         dummy.respawnTimer = 999999;
@@ -2587,16 +2610,27 @@
     updateHudBars();
   }
 
-  function startBossCutscene(boss) {
-    const lines = CURRENT_LEVEL?.bossCutscene;
+  function startBossCutscene(boss, kind = 'intro') {
+    const lines =
+      kind === 'phase2'
+        ? CURRENT_LEVEL?.bossPhase2Cutscene
+        : kind === 'defeat'
+          ? CURRENT_LEVEL?.bossDefeatCutscene
+          : CURRENT_LEVEL?.bossCutscene;
+
     if (!lines || !lines.length) {
-      audio.playTrack('boss1');
-      showCallout('BOSS ENCOUNTER — PRINCIPAL LYRA (PHASE 1)!', '#c084fc');
-      updateStageHud();
+      if (kind === 'phase2') launchPhase2MechDrop(boss);
+      else if (kind === 'defeat') triggerVictorySlam();
+      else {
+        audio.playTrack('boss1');
+        showCallout('BOSS ENCOUNTER — PRINCIPAL LYRA (PHASE 1)!', '#c084fc');
+        updateStageHud();
+      }
       return;
     }
 
     cutscene.active = true;
+    cutscene.kind = kind;
     cutscene.lines = lines;
     cutscene.index = 0;
     cutscene.charIdx = 0;
@@ -2612,6 +2646,7 @@
     projectiles = [];
     enemyProjectiles = [];
     sigilHazards = [];
+    floatTexts = [];
     player.vx = 0;
     player.vy = 0;
     player.vz = 0;
@@ -2637,55 +2672,63 @@
       cutscene.heroLineup.push({ ref: a, tx: heroBaseX + slot.ox, ty: heroBaseY + slot.oy, isPlayer: false });
     });
 
-    // Line up Principal Lyra front-center-right + ALL living enemies cleanly behind/flanking her!
-    const bossX = BOSS_ARENA_X + 790;
+    // Position Principal Lyra front-center-right
+    const bossX = kind === 'defeat' ? BOSS_ARENA_X + 740 : BOSS_ARENA_X + 790;
     const bossY = 424;
     boss.aiState = 'idle';
     boss.vx = 0;
     boss.vz = 0;
     boss.z = 0;
+    boss.hurtTimer = 0;
+    boss.downTimer = 0;
+    boss.snareTimer = 0;
     boss.facing = -1;
     cutscene.villainLineup.push({ ref: boss, tx: bossX, ty: bossY });
 
-    // Gather every living enemy on the stage so ANY surviving faculty bots line up dramatically with Lyra!
-    const livingBots = dummies.filter((d) => !d.dead && d.kind !== 'boss');
-    // Sort closest-to-Sanctum first so escorts take the front flanking spots
-    livingBots.sort((a, b) => b.x - a.x);
-    const botSlots = [
-      { ox: 96, oy: -54 },
-      { ox: 108, oy: 56 },
-      { ox: 186, oy: -34 },
-      { ox: 196, oy: 42 },
-      { ox: 268, oy: -56 },
-      { ox: 276, oy: 54 },
-      { ox: 342, oy: -18 },
-      { ox: 346, oy: 28 },
-    ];
-    livingBots.forEach((bot, idx) => {
-      const slot = botSlots[idx % botSlots.length];
-      const rowExtra = Math.floor(idx / botSlots.length) * 44;
-      bot.aiState = 'idle';
-      bot.vx = 0;
-      bot.vz = 0;
-      bot.z = 0;
-      bot.hurtTimer = 0;
-      bot.downTimer = 0;
-      bot.snareTimer = 0;
-      bot.facing = -1;
-      bot.aggroed = true;
-      cutscene.villainLineup.push({
-        ref: bot,
-        tx: Math.min(STAGE_WIDTH - 95, bossX + slot.ox + rowExtra),
-        ty: Math.max(LANE_MIN_Y + 14, Math.min(LANE_MAX_Y - 14, bossY + slot.oy)),
+    // During intro (and phase2 if any minions remain), line up all living Faculty Robots beside Lyra!
+    if (kind !== 'defeat') {
+      const livingBots = dummies.filter((d) => !d.dead && d.kind !== 'boss');
+      livingBots.sort((a, b) => b.x - a.x);
+      const botSlots = [
+        { ox: 96, oy: -54 },
+        { ox: 108, oy: 56 },
+        { ox: 186, oy: -34 },
+        { ox: 196, oy: 42 },
+        { ox: 268, oy: -56 },
+        { ox: 276, oy: 54 },
+        { ox: 342, oy: -18 },
+        { ox: 346, oy: 28 },
+      ];
+      livingBots.forEach((bot, idx) => {
+        const slot = botSlots[idx % botSlots.length];
+        const rowExtra = Math.floor(idx / botSlots.length) * 44;
+        bot.aiState = 'idle';
+        bot.vx = 0;
+        bot.vz = 0;
+        bot.z = 0;
+        bot.hurtTimer = 0;
+        bot.downTimer = 0;
+        bot.snareTimer = 0;
+        bot.facing = -1;
+        bot.aggroed = true;
+        cutscene.villainLineup.push({
+          ref: bot,
+          tx: Math.min(STAGE_WIDTH - 95, bossX + slot.ox + rowExtra),
+          ty: Math.max(LANE_MIN_Y + 14, Math.min(LANE_MAX_Y - 14, bossY + slot.oy)),
+        });
       });
-    });
+    }
 
     cutscene.targetCamX = Math.max(0, Math.min(STAGE_WIDTH - VIEW_W, (heroBaseX + bossX) * 0.5 - VIEW_W * 0.5));
 
     gameScreen.classList.add('in-cutscene');
     bossHudEl?.classList.add('hidden');
     cutsceneOverlayEl?.classList.remove('hidden');
-    audio.playTrack('cutscene');
+    if (kind === 'intro' || kind === 'phase2') {
+      audio.playTrack('cutscene');
+    } else {
+      audio.stopMusic();
+    }
     showCutsceneBeat(0);
   }
 
@@ -2700,7 +2743,14 @@
     if (cutsceneStepEl) cutsceneStepEl.textContent = `${idx + 1} / ${cutscene.lines.length}`;
     if (cutsceneTextEl) cutsceneTextEl.textContent = '';
     if (btnCutsceneNext) {
-      btnCutsceneNext.innerHTML = idx === cutscene.lines.length - 1 ? 'FIGHT! &#9876;' : 'NEXT &#9654;';
+      const isLast = idx === cutscene.lines.length - 1;
+      const finalLabel =
+        cutscene.kind === 'phase2'
+          ? 'DEPLOY MECH! &#9889;'
+          : cutscene.kind === 'defeat'
+            ? 'VICTORY! &#9733;'
+            : 'FIGHT! &#9876;';
+      btnCutsceneNext.innerHTML = isLast ? finalLabel : 'NEXT &#9654;';
     }
     if (cutscenePortraitEl) {
       const pid = beat.portrait || 'principal_lyra_p1';
@@ -2709,11 +2759,21 @@
       if (src) cutscenePortraitEl.src = src.startsWith('data:') ? src : (src.startsWith('/') ? `.${src}` : src);
     }
     if (cutscene.boss) {
+      cutscene.boss.cutsceneSpriteId = beat.forceSprite || null;
       cutscene.boss.cutscenePose = beat.pose || 'idle_0';
       if (beat.shake) {
-        shake(0.24, 6.5);
-        effects.push({ kind: 'ring', x: cutscene.boss.x, y: cutscene.boss.y - 76, r: 14, maxR: 135, color: '#c084fc', life: 0.42, maxLife: 0.42 });
+        shake(0.28, 7.5);
+        effects.push({ kind: 'ring', x: cutscene.boss.x, y: cutscene.boss.y - 76, r: 16, maxR: 155, color: '#c084fc', life: 0.44, maxLife: 0.44 });
+        spawnBurst(cutscene.boss.x, cutscene.boss.y - 82, '#c084fc', 16, 190);
       }
+      if (beat.thud) {
+        audio.passOutThud();
+        shake(0.16, 4.5);
+        spawnDust(cutscene.boss.x, cutscene.boss.y, 12);
+      }
+    }
+    if (beat.cheerHeroes) {
+      stageState.victoryCheer = true;
     }
   }
 
@@ -2725,7 +2785,6 @@
       return;
     }
     if (cutscene.charIdx < beat.text.length) {
-      // Reveal full line immediately on tap/press
       cutscene.charIdx = beat.text.length;
       if (cutsceneTextEl) cutsceneTextEl.textContent = beat.text;
       audio.select();
@@ -2739,20 +2798,80 @@
     }
   }
 
+  function triggerVictorySlam() {
+    if (stageState.victorySlamShown) return;
+    stageState.victorySlamShown = true;
+    stageState.victoryCheer = true;
+    stageState.victoryDelay = 2.4;
+
+    // Keep Lyra passed out cold on the Sanctum floor while the Fated Five cheer!
+    if (cutscene.boss) {
+      cutscene.boss.cutsceneSpriteId = 'principal_lyra_p1';
+      cutscene.boss.cutscenePose = 'passed_out';
+      cutscene.boss.stayVisibleAfterKo = true;
+      cutscene.boss.showMechWreckage = true;
+    }
+
+    // SLAM "VICTORY: LYRA DEFEATED" onto the screen with a massive BOOM!
+    calloutTimer = 0;
+    player.chainHistory = [];
+    player.combo = 0;
+    moveCallout?.classList.remove('show');
+    comboChainEl?.classList.add('hidden');
+    if (victorySlamEl) {
+      victorySlamEl.classList.remove('hidden', 'slam-active');
+      void victorySlamEl.offsetWidth;
+      victorySlamEl.classList.add('slam-active');
+    }
+    audio.stopMusic();
+    audio.victorySlam();
+    shake(0.52, 15);
+    setTimeout(() => {
+      if (mode === 'play' && stageState.bossDefeated) audio.victoryFanfare();
+    }, 480);
+
+    // Celebratory golden & cosmic starbursts + confetti across the Sanctum!
+    const midX = cameraX + VIEW_W * 0.5;
+    effects.push({ kind: 'ring', x: midX, y: 240, r: 28, maxR: 340, color: '#fde047', life: 0.72, maxLife: 0.72 });
+    effects.push({ kind: 'starburst', x: midX, y: 240, r: 30, maxR: 220, color: '#c084fc', life: 0.65, maxLife: 0.65 });
+    for (const c of ['#fde047', '#c084fc', '#38bdf8', '#4ade80', '#ffffff']) {
+      spawnBurst(player.x, player.y - 90, c, 12, 260);
+      spawnBurst(midX, 220, c, 14, 320);
+    }
+    updateStageHud();
+  }
+
   function endBossCutscene() {
     if (!cutscene.active) return;
+    const finishedKind = cutscene.kind;
+    const bossRef = cutscene.boss;
     cutscene.active = false;
-    if (cutscene.boss) {
-      cutscene.boss.cutscenePose = null;
-      cutscene.boss.attackCd = 0.85;
-    }
     cutsceneOverlayEl?.classList.add('hidden');
     gameScreen.classList.remove('in-cutscene');
+
+    if (finishedKind === 'phase2' && bossRef) {
+      bossRef.cutscenePose = null;
+      bossRef.cutsceneSpriteId = null;
+      launchPhase2MechDrop(bossRef);
+      return;
+    }
+
+    if (finishedKind === 'defeat') {
+      triggerVictorySlam();
+      return;
+    }
+
+    // Default: 'intro' -> start Boss Phase 1 combat!
+    if (bossRef) {
+      bossRef.cutscenePose = null;
+      bossRef.cutsceneSpriteId = null;
+      bossRef.attackCd = 0.85;
+    }
     audio.bossWarning();
     audio.playTrack('boss1');
     shake(0.3, 7.5);
-    if (cutscene.boss) {
-      effects.push({ kind: 'ring', x: cutscene.boss.x, y: cutscene.boss.y - 72, r: 16, maxR: 175, color: '#c084fc', life: 0.48, maxLife: 0.48 });
+    if (bossRef) {
+      effects.push({ kind: 'ring', x: bossRef.x, y: bossRef.y - 72, r: 16, maxR: 175, color: '#c084fc', life: 0.48, maxLife: 0.48 });
     }
     showCallout('BOSS FIGHT — PRINCIPAL LYRA (PHASE 1)!', '#c084fc');
     updateStageHud();
@@ -2770,34 +2889,33 @@
     esc2.aggroed = true;
     dummies.push(esc1, esc2);
 
-    startBossCutscene(boss);
+    startBossCutscene(boss, 'intro');
   }
 
-  function triggerBossEnrage(boss) {
-    stageState.bossEnraged = true;
+  function launchPhase2MechDrop(boss) {
     boss.bossPhase = 2;
-    boss.label = CURRENT_LEVEL?.bossNameP2 || "PRINCIPAL LYRA · MECH SUIT";
+    boss.label = CURRENT_LEVEL?.bossNameP2 || "PRINCIPAL LYRA · TITAN MECH";
     boss.aiState = 'phase_transition';
     boss.phaseTransTimer = 1.75;
-    boss.mechDropZ = 440;
+    boss.mechDropZ = 480;
     boss.z = 0;
     boss.vz = 0;
     boss.vx = 0;
     boss.hurtTimer = 0;
     boss.downTimer = 0;
     boss.snareTimer = 0;
-    boss.speed = boss.phase2Speed || 132;
-    boss.atkRange = boss.phase2AtkRange || 154;
-    boss.atkDamage = boss.phase2AtkDamage || 20;
+    boss.speed = boss.phase2Speed || 128;
+    boss.atkRange = boss.phase2AtkRange || 186;
+    boss.atkDamage = boss.phase2AtkDamage || 22;
     boss.windupDur = 0.56;
     boss.recoverDur = 0.54;
     audio.bossWarning();
     audio.playTrack('boss2');
-    shake(0.38, 10);
-    effects.push({ kind: 'ring', x: boss.x, y: boss.y - 76, r: 20, maxR: 210, color: '#c084fc', life: 0.52, maxLife: 0.52 });
-    spawnBurst(boss.x, boss.y - 76, '#c084fc', 24, 240);
-    addFloatText(boss.x, boss.y - 160, 'FOR TOMMEN! MECH SUIT!', '#fde047');
-    showCallout('PHASE 2 — "THIS IS FOR TOMMEN!" MECH SUIT ACTIVATED!', '#f43f5e');
+    shake(0.42, 11);
+    effects.push({ kind: 'ring', x: boss.x, y: boss.y - 76, r: 22, maxR: 230, color: '#c084fc', life: 0.54, maxLife: 0.54 });
+    spawnBurst(boss.x, boss.y - 76, '#c084fc', 28, 250);
+    addFloatText(boss.x, boss.y - 170, 'FOR TOMMEN! TITAN MECH!', '#fde047');
+    showCallout('PHASE 2 — NEXUS TITAN ARMOR DEPLOYED!', '#f43f5e');
 
     // Reinforce with a Librarian Construct + Hall Monitor Drone + Arena Med-Pack
     const r1 = createEnemy({ id: nextEnemyId++, label: 'SANCTUM LIBRARIAN', kind: 'librarian_construct', x: Math.min(STAGE_WIDTH - 120, boss.x + 165), y: 374, hp: 100 });
@@ -2809,9 +2927,17 @@
     updateStageHud();
   }
 
+  function triggerBossEnrage(boss) {
+    if (stageState.bossEnraged) return;
+    stageState.bossEnraged = true;
+    // Start Lyra's frustrated Phase 2 Mech-summoning cutscene first!
+    startBossCutscene(boss, 'phase2');
+  }
+
   function showVictoryScreen() {
     if (stageState.victoryShown) return;
     stageState.victoryShown = true;
+    victorySlamEl?.classList.add('hidden');
     const elapsed = Math.max(1, Math.round(worldTime - stageState.startTime));
     const mins = Math.floor(elapsed / 60);
     const secs = String(elapsed % 60).padStart(2, '0');
@@ -2829,7 +2955,7 @@
     if (boss && !boss.dead && stageState.bossActivated && !cutscene.active) {
       bossHudEl?.classList.remove('hidden');
       bossHudEl?.classList.toggle('enraged', stageState.bossEnraged);
-      bossPhaseEl.textContent = boss.bossPhase === 2 ? 'PHASE 2 · MECH' : 'PHASE 1';
+      bossPhaseEl.textContent = boss.bossPhase === 2 ? 'PHASE 2 · TITAN MECH' : 'PHASE 1';
       bossNameEl.textContent = boss.label;
       bossHpTextEl.textContent = `${Math.ceil(boss.hp)} / ${boss.maxHp}`;
       bossHpFillEl.style.width = `${Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100))}%`;
@@ -2887,14 +3013,21 @@
         v.ref.facing = -1;
         v.ref.aiState = 'idle';
       }
-      // Still animate subtle visual rings/particles during monologue
       for (let i = effects.length - 1; i >= 0; i--) {
         effects[i].life -= dt;
         if (effects[i].life <= 0) effects.splice(i, 1);
       }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 260 * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
       const beat = cutscene.lines[cutscene.index];
       if (beat && cutscene.charIdx < beat.text.length) {
-        cutscene.charTimer += dt * 46;
+        cutscene.charTimer += dt * 48;
         const nextIdx = Math.min(beat.text.length, Math.floor(cutscene.charTimer));
         if (nextIdx > cutscene.charIdx) {
           if (nextIdx % 3 === 0) audio.dialogBlip(true);
@@ -2924,7 +3057,7 @@
       }
     }
 
-    if (stageState.bossDefeated && !stageState.victoryShown) {
+    if (stageState.bossDefeated && stageState.victorySlamShown && !stageState.victoryShown) {
       stageState.victoryDelay -= dt;
       if (stageState.victoryDelay <= 0) {
         showVictoryScreen();
@@ -3418,7 +3551,9 @@
     }
 
     for (let i = projectiles.length - 1; i >= 0; i--) {
+      if (cutscene.active) break;
       const p = projectiles[i];
+      if (!p) continue;
 
       if (p.kind === 'black_hole') {
         p.x = Math.max(85, Math.min(STAGE_WIDTH - 85, p.x + p.vx * dt));
@@ -3560,6 +3695,7 @@
             finisher: !!p.finisher,
             launchZ: p.launchZ || 0,
           });
+          if (cutscene.active) break;
           if (p.kind.startsWith('elem_')) {
             effects.push({ kind: 'ring', x: d.x, y: d.y - d.z - 52, r: 8, maxR: 46, color: p.color, life: 0.24, maxLife: 0.24 });
             spawnBurst(d.x, d.y - d.z - 52, p.color, 9, 175);
@@ -3570,6 +3706,7 @@
           }
         }
       }
+      if (cutscene.active) break;
 
       if (consumed || p.traveled >= p.range || p.x < 0 || p.x > STAGE_WIDTH) {
         projectiles.splice(i, 1);
@@ -3738,11 +3875,11 @@
                 d.aiTimer = 0.34;
                 audio.enemyStrike(true);
                 shake(0.32, 9.5);
-                effects.push({ kind: 'ring', x: d.x, y: d.y - 10, r: 22, maxR: 205, color: '#c084fc', life: 0.46, maxLife: 0.46 });
-                effects.push({ kind: 'ring', x: d.x, y: d.y - 10, r: 12, maxR: 145, color: '#fde047', life: 0.36, maxLife: 0.36 });
-                spawnDust(d.x, d.y, 18);
-                if (Math.hypot(player.x - d.x, (player.y - d.y) * 1.45) <= 198 && player.z < 56) {
-                  damagePlayer(22, player.x >= d.x ? 1 : -1, true);
+                effects.push({ kind: 'ring', x: d.x, y: d.y - 10, r: 26, maxR: 255, color: '#c084fc', life: 0.48, maxLife: 0.48 });
+                effects.push({ kind: 'ring', x: d.x, y: d.y - 10, r: 14, maxR: 185, color: '#fde047', life: 0.38, maxLife: 0.38 });
+                spawnDust(d.x, d.y, 22);
+                if (Math.hypot(player.x - d.x, (player.y - d.y) * 1.45) <= 235 && player.z < 64) {
+                  damagePlayer(24, player.x >= d.x ? 1 : -1, true);
                 }
                 d.attackHitDone = true;
               } else if (d.attackPattern === 'plasma') {
@@ -4106,7 +4243,7 @@
 
   function pickEnemySpriteFrame(d) {
     const isBoss = d.kind === 'boss';
-    const spriteId = isBoss && d.bossPhase === 2 ? 'principal_lyra_mech_p2' : d.spriteId;
+    const spriteId = d.cutsceneSpriteId || (isBoss && d.bossPhase === 2 ? 'principal_lyra_mech_p2' : d.spriteId);
     if (d.cutscenePose && manifest?.[spriteId]?.[d.cutscenePose]) {
       return { spriteId, frameKey: d.cutscenePose };
     }
@@ -4158,17 +4295,37 @@
   }
 
   function drawDummy(d) {
-    if (d.dead && d.deathFade <= 0) return;
+    if (d.dead && d.deathFade <= 0 && !d.stayVisibleAfterKo) return;
     const x = d.x;
     const y = d.y;
     const z = d.z;
     const flash = d.hurtTimer > 0.12;
-    const fading = d.dead || d.respawnTimer > 0;
+    const fading = (d.dead || d.respawnTimer > 0) && !d.stayVisibleAfterKo;
     const isBoss = d.kind === 'boss';
-    const isMech = isBoss && d.bossPhase === 2 && (d.aiState !== 'phase_transition' || d.phaseTransTimer <= 0.72);
-    const isWindup = !fading && d.aiState === 'windup';
-    const hoverBob = !fading && d.hoverHeight > 0 ? d.hoverHeight + Math.sin(worldTime * 4.4 + d.id) * 5 : 0;
-    const walkBob = !fading && d.aiState === 'stalk' && z <= 2 && d.hoverHeight === 0 ? -Math.abs(Math.sin(d.walkPhase)) * 3 : 0;
+    const isMech = isBoss && !d.cutsceneSpriteId && d.bossPhase === 2 && (d.aiState !== 'phase_transition' || d.phaseTransTimer <= 0.72);
+    const isWindup = !fading && !d.dead && d.aiState === 'windup';
+    const hoverBob = !fading && !d.dead && d.hoverHeight > 0 ? d.hoverHeight + Math.sin(worldTime * 4.4 + d.id) * 5 : 0;
+    const walkBob = !fading && !d.dead && d.aiState === 'stalk' && z <= 2 && d.hoverHeight === 0 ? -Math.abs(Math.sin(d.walkPhase)) * 3 : 0;
+
+    // Render smoking destroyed Mech Suit wreckage behind Lyra after defeat!
+    if (isBoss && d.showMechWreckage) {
+      const wreckImg = spriteImages.principal_lyra_mech_p2?.ko;
+      const wreckMeta = manifest?.principal_lyra_mech_p2?.ko;
+      if (wreckImg && wreckMeta) {
+        const ws = d.phase2Scale || 1.52;
+        const wx = x + 125;
+        const wy = y - 16;
+        ctx.save();
+        ctx.fillStyle = 'rgba(5, 8, 18, 0.52)';
+        ctx.beginPath();
+        ctx.ellipse(wx, wy + 4, 96, 24, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.translate(Math.round(wx), Math.round(wy));
+        ctx.scale(-1, 1);
+        ctx.drawImage(wreckImg, -wreckMeta.anchorX * ws, -wreckMeta.h * ws, wreckMeta.w * ws, wreckMeta.h * ws);
+        ctx.restore();
+      }
+    }
 
     // Boss telegraph floor danger indicators (drawn beneath!)
     if (isBoss && isWindup && d.attackPattern === 'slam') {
@@ -4179,35 +4336,35 @@
       ctx.lineWidth = 3;
       ctx.setLineDash([10, 6]);
       ctx.beginPath();
-      ctx.ellipse(x, y + 2, 195, 82, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, y + 2, 235, 96, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
     } else if (isBoss && isWindup && (d.attackPattern === 'charge' || d.attackPattern === 'plasma')) {
-      const len = d.attackPattern === 'plasma' ? 520 : 410;
+      const len = d.attackPattern === 'plasma' ? 560 : 440;
       const x0 = d.facing === 1 ? x : x - len;
       ctx.save();
       ctx.fillStyle = d.attackPattern === 'plasma' ? 'rgba(168, 85, 247, 0.22)' : 'rgba(249, 115, 22, 0.22)';
       ctx.strokeStyle = d.attackPattern === 'plasma' ? '#c084fc' : '#fb923c';
       ctx.lineWidth = 2.4;
       ctx.setLineDash([12, 8]);
-      ctx.fillRect(x0, y - 24, len, 48);
-      ctx.strokeRect(x0, y - 24, len, 48);
+      ctx.fillRect(x0, y - 28, len, 56);
+      ctx.strokeRect(x0, y - 28, len, 56);
       ctx.setLineDash([]);
       ctx.restore();
     }
 
     // Glowing colored elliptical ground ring + dark shadow beneath EVERY enemy & boss
     const shScale = Math.max(0.42, 1 - z / 340);
-    const rx = (isMech ? d.phase2ShadowRx || 66 : d.shadowRx || 30) * shScale;
-    const ry = (isMech ? d.phase2ShadowRy || 18 : d.shadowRy || 9.5) * shScale;
+    const rx = (isMech ? d.phase2ShadowRx || 92 : d.shadowRx || 30) * shScale;
+    const ry = (isMech ? d.phase2ShadowRy || 24 : d.shadowRy || 9.5) * shScale;
     const ringCol = isMech ? '#f43f5e' : (d.ringColor || '#c084fc');
 
     ctx.save();
     if (!d.dead) {
       ctx.strokeStyle = d.shieldHp > 0 ? '#38bdf8' : ringCol;
-      ctx.lineWidth = isMech ? 3.2 : 2.1;
+      ctx.lineWidth = isMech ? 3.5 : 2.1;
       ctx.globalAlpha = isWindup ? 0.95 : 0.72;
       ctx.beginPath();
       ctx.ellipse(x, y + 2, rx + 4, ry + 2.5, 0, 0, Math.PI * 2);
@@ -4219,18 +4376,18 @@
     ctx.ellipse(x, y + 2, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    if (d.dead) {
+    if (d.dead && !d.stayVisibleAfterKo) {
       ctx.globalAlpha = Math.max(0.22, d.deathFade / (isBoss ? 1.8 : 0.95));
     } else if (fading) {
       ctx.globalAlpha = 0.28;
     }
 
-    // Phase 2 Transition Visual: Principal Lyra vaults upward as her towering Mech Suit drops into the Sanctum!
+    // Phase 2 Transition Visual: Principal Lyra vaults upward as her HUGE Mech Suit drops into the Sanctum!
     if (isBoss && d.aiState === 'phase_transition' && d.phaseTransTimer > 0.72) {
       const mechImg = spriteImages.principal_lyra_mech_p2?.idle_0;
       const mechMeta = manifest?.principal_lyra_mech_p2?.idle_0;
       if (mechImg && mechMeta) {
-        const ms = d.phase2Scale || 1.12;
+        const ms = d.phase2Scale || 1.52;
         const mw = mechMeta.w * ms;
         const mh = mechMeta.h * ms;
         const maxX = mechMeta.anchorX * ms;
@@ -4244,10 +4401,10 @@
       const leapMeta = manifest?.principal_lyra_p1?.phase_leap;
       if (leapImg && leapMeta) {
         const prog = 1 - (d.phaseTransTimer - 0.72) / 1.03;
-        const arcZ = Math.sin(prog * Math.PI) * 155 + prog * 45;
+        const arcZ = Math.sin(prog * Math.PI) * 185 + prog * 75;
         const ls = d.drawScale || 1.02;
         ctx.save();
-        ctx.translate(Math.round(x - (d.facing || -1) * (1 - prog) * 44), Math.round(y - arcZ));
+        ctx.translate(Math.round(x - (d.facing || -1) * (1 - prog) * 52), Math.round(y - arcZ));
         ctx.scale(d.facing || -1, 1);
         ctx.drawImage(leapImg, -leapMeta.anchorX * ls, -leapMeta.h * ls, leapMeta.w * ls, leapMeta.h * ls);
         ctx.restore();
@@ -4259,8 +4416,8 @@
     const { spriteId, frameKey } = pickEnemySpriteFrame(d);
     const img = spriteImages[spriteId]?.[frameKey] || spriteImages[spriteId]?.idle_0;
     const meta = manifest?.[spriteId]?.[frameKey] || manifest?.[spriteId]?.idle_0;
-    const scale = isMech ? (d.phase2Scale || 1.12) : (d.drawScale || 1.0);
-    const drawH = meta ? meta.h * scale : (isMech ? 235 : 132);
+    const scale = isMech ? (d.phase2Scale || 1.52) : (d.drawScale || 1.0);
+    const drawH = meta ? meta.h * scale : (isMech ? 320 : 132);
 
     ctx.translate(Math.round(x), Math.round(y - z - hoverBob + walkBob));
     if (z > 6 && !d.dead) {
@@ -4441,6 +4598,12 @@
   function pickSpriteFrameKey() {
     const hero = currentHero();
     const heroId = hero.id;
+    if (stageState.victoryCheer) {
+      const cheerSeq = getHeroSeq(heroId, 'cheer');
+      if (cheerSeq && cheerSeq.length) {
+        return cheerSeq[Math.floor(worldTime * 3.4) % cheerSeq.length];
+      }
+    }
     const st = player.state;
     const p = player.stateDuration > 0 ? Math.min(0.999, player.stateTime / player.stateDuration) : 0;
 
@@ -4928,7 +5091,7 @@
     ctx.ellipse(x, y + 2, (hero.id === 'spree' ? 56 : hero.id === 'remy' ? 28 : 32) * shScale, (hero.id === 'spree' ? 14 : 11) * shScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    let bobY = 0;
+    let bobY = stageState.victoryCheer ? -Math.abs(Math.sin(worldTime * 5.8)) * 9 : 0;
     let scaleX = 1;
     let scaleY = 1;
     let tilt = 0;
@@ -5581,10 +5744,19 @@
 
   function drawAlly(ally) {
     const hero = HEROES[ally.heroIdx];
-    const seq = ally.state === 'walk' ? getHeroSeq(hero.id, 'walk') : getHeroSeq(hero.id, 'idle');
-    const rate = ally.state === 'walk' ? (seq.length >= 4 ? seq.length * 0.4 : 1.0) : (seq.length >= 4 ? 3.0 : 1.35);
+    const isCheering = !!stageState.victoryCheer;
+    const seq = isCheering
+      ? getHeroSeq(hero.id, 'cheer')
+      : ally.state === 'walk'
+        ? getHeroSeq(hero.id, 'walk')
+        : getHeroSeq(hero.id, 'idle');
+    const rate = isCheering
+      ? 3.4
+      : ally.state === 'walk'
+        ? (seq.length >= 4 ? seq.length * 0.4 : 1.0)
+        : (seq.length >= 4 ? 3.0 : 1.35);
     const frameIdx =
-      ally.state === 'walk'
+      !isCheering && ally.state === 'walk'
         ? Math.floor((ally.walkCycle / Math.PI) * rate) % seq.length
         : Math.floor((worldTime + ally.phase) * rate) % seq.length;
     const frameKey = seq[frameIdx];
@@ -5599,7 +5771,11 @@
     const drawW = meta.w * baseScale;
     const drawH = meta.h * baseScale;
     const anchorX = meta.anchorX * baseScale;
-    const bobY = ally.state === 'walk' ? -Math.abs(Math.sin(ally.walkCycle)) * 2.5 : 0;
+    const bobY = isCheering
+      ? -Math.abs(Math.sin(worldTime * 5.8 + ally.phase)) * 9
+      : ally.state === 'walk'
+        ? -Math.abs(Math.sin(ally.walkCycle)) * 2.5
+        : 0;
 
     // Glowing colored elliptical ground ring + shadow beneath every party hero
     ctx.save();

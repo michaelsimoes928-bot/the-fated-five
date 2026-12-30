@@ -1780,7 +1780,9 @@ html, body {
 
 #game-screen.in-cutscene .diamond-pad,
 #game-screen.in-cutscene .stage-hint,
-#game-screen.in-cutscene .go-arrow {
+#game-screen.in-cutscene .go-arrow,
+#game-screen.in-cutscene .combo-chain,
+#game-screen.in-cutscene .move-callout {
   opacity: 0;
   pointer-events: none;
 }
@@ -1825,5 +1827,120 @@ html, body {
     font-size: 10px;
   }
 }
+
+/* ===== BRIGHT "VICTORY: LYRA DEFEATED" IMPACT SLAM BANNER ===== */
+.victory-slam {
+  position: absolute;
+  inset: 0;
+  z-index: 26;
+  pointer-events: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 64px;
+}
+
+.victory-slam.hidden {
+  display: none;
+}
+
+.victory-slam-burst {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 34%, rgba(254, 249, 195, 0.85), rgba(250, 204, 21, 0.32) 32%, rgba(168, 85, 247, 0) 68%);
+  opacity: 0;
+}
+
+.victory-slam.slam-active .victory-slam-burst {
+  animation: victoryFlash 0.72s ease-out forwards;
+}
+
+.victory-slam-inner {
+  position: relative;
+  text-align: center;
+  padding: 14px 36px 16px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(25, 16, 56, 0.92), rgba(11, 15, 34, 0.94));
+  border: 3px solid #fef08a;
+  box-shadow:
+    0 0 0 4px rgba(250, 204, 21, 0.35),
+    0 0 55px rgba(250, 204, 21, 0.85),
+    0 18px 46px rgba(0, 0, 0, 0.72);
+  transform-origin: center center;
+}
+
+.victory-slam.slam-active .victory-slam-inner {
+  animation: victorySlamIn 0.56s cubic-bezier(0.14, 0.92, 0.28, 1.15) forwards;
+}
+
+.victory-slam-main {
+  font-size: clamp(38px, 6.4vw, 66px);
+  font-weight: 950;
+  letter-spacing: 0.14em;
+  line-height: 1.02;
+  background: linear-gradient(180deg, #ffffff 0%, #fef08a 42%, #f59e0b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 0 #451a03) drop-shadow(0 0 22px rgba(254, 240, 138, 0.95));
+}
+
+.victory-slam-sub {
+  margin-top: 6px;
+  display: inline-block;
+  padding: 4px 18px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(168, 85, 247, 0.9), rgba(245, 158, 11, 0.95), rgba(168, 85, 247, 0.9));
+  border: 1.5px solid #fef08a;
+  color: #ffffff;
+  font-size: clamp(13px, 2vw, 19px);
+  font-weight: 900;
+  letter-spacing: 0.2em;
+  text-shadow: 0 2px 6px rgba(9, 12, 26, 0.85);
+}
+
+@keyframes victorySlamIn {
+  0% {
+    opacity: 0;
+    transform: scale(2.85) translateY(-28px) rotate(-4deg);
+    filter: brightness(2.4);
+  }
+  52% {
+    opacity: 1;
+    transform: scale(0.92) translateY(6px) rotate(1.2deg);
+    filter: brightness(1.45);
+  }
+  76% {
+    transform: scale(1.05) translateY(-2px) rotate(-0.4deg);
+    filter: brightness(1.1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0) rotate(0deg);
+    filter: brightness(1);
+  }
+}
+
+@keyframes victoryFlash {
+  0% { opacity: 0.95; }
+  100% { opacity: 0; }
+}
+
+@media (max-height: 540px) and (orientation: landscape), (max-width: 960px) and (orientation: landscape), (orientation: portrait) and (pointer: coarse) and (max-width: 960px) {
+  .victory-slam {
+    padding-top: 38px;
+  }
+  .victory-slam-inner {
+    padding: 8px 22px 10px;
+  }
+  .victory-slam-main {
+    font-size: 32px;
+  }
+  .victory-slam-sub {
+    font-size: 11.5px;
+    padding: 2px 12px;
+  }
+}
+
 
 

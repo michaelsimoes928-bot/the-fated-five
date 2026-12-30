@@ -305,6 +305,10 @@
       "ko": [
         "ko_0",
         "ko_1"
+      ],
+      "cheer": [
+        "cheer_0",
+        "cheer_1"
       ]
     },
     "idle_b1": {
@@ -320,6 +324,18 @@
       "anchorX": 61.6,
       "anchorY": 148,
       "src": "./sprites/spree/idle_b2.png"
+    },
+    "cheer_0": {
+      "src": "./sprites/spree/cheer_0.png",
+      "w": 127,
+      "h": 162,
+      "anchorX": 68
+    },
+    "cheer_1": {
+      "src": "./sprites/spree/cheer_1.png",
+      "w": 133,
+      "h": 163,
+      "anchorX": 68
     }
   },
   "doggins": {
@@ -681,6 +697,10 @@
       "ko": [
         "ko_0",
         "ko_1"
+      ],
+      "cheer": [
+        "cheer_0",
+        "cheer_1"
       ]
     },
     "idle_b1": {
@@ -696,6 +716,18 @@
       "anchorX": 52.8,
       "anchorY": 137,
       "src": "./sprites/doggins/idle_b2.png"
+    },
+    "cheer_0": {
+      "src": "./sprites/doggins/cheer_0.png",
+      "w": 86,
+      "h": 148,
+      "anchorX": 43
+    },
+    "cheer_1": {
+      "src": "./sprites/doggins/cheer_1.png",
+      "w": 90,
+      "h": 152,
+      "anchorX": 47
     }
   },
   "tj": {
@@ -1070,6 +1102,10 @@
       "ko": [
         "ko_0",
         "ko_1"
+      ],
+      "cheer": [
+        "cheer_0",
+        "cheer_1"
       ]
     },
     "idle_b1": {
@@ -1085,6 +1121,18 @@
       "anchorX": 51.3,
       "anchorY": 146,
       "src": "./sprites/tj/idle_b2.png"
+    },
+    "cheer_0": {
+      "src": "./sprites/tj/cheer_0.png",
+      "w": 123,
+      "h": 160,
+      "anchorX": 55
+    },
+    "cheer_1": {
+      "src": "./sprites/tj/cheer_1.png",
+      "w": 109,
+      "h": 177,
+      "anchorX": 62
     }
   },
   "bodie": {
@@ -1468,6 +1516,10 @@
       "ko": [
         "ko_0",
         "ko_1"
+      ],
+      "cheer": [
+        "cheer_0",
+        "cheer_1"
       ]
     },
     "idle_b1": {
@@ -1483,6 +1535,18 @@
       "anchorX": 51,
       "anchorY": 139,
       "src": "./sprites/bodie/idle_b2.png"
+    },
+    "cheer_0": {
+      "src": "./sprites/bodie/cheer_0.png",
+      "w": 124,
+      "h": 154,
+      "anchorX": 58
+    },
+    "cheer_1": {
+      "src": "./sprites/bodie/cheer_1.png",
+      "w": 143,
+      "h": 146,
+      "anchorX": 70
     }
   },
   "remy": {
@@ -1780,6 +1844,10 @@
         "erratta_fire_2",
         "erratta_recoil",
         "erratta_follow"
+      ],
+      "cheer": [
+        "cheer_0",
+        "cheer_1"
       ]
     },
     "erratta_draw": {
@@ -1865,6 +1933,18 @@
       "anchorX": 48,
       "anchorY": 81,
       "src": "./sprites/remy/ko_1.png"
+    },
+    "cheer_0": {
+      "src": "./sprites/remy/cheer_0.png",
+      "w": 95,
+      "h": 138,
+      "anchorX": 46
+    },
+    "cheer_1": {
+      "src": "./sprites/remy/cheer_1.png",
+      "w": 101,
+      "h": 138,
+      "anchorX": 48
     }
   },
   "hall_monitor_drone": {
@@ -2228,6 +2308,30 @@
       "w": 109,
       "h": 161,
       "anchorX": 52
+    },
+    "frustrated": {
+      "src": "./sprites/bosses/principal_lyra_p1/frustrated.png",
+      "w": 113,
+      "h": 159,
+      "anchorX": 58
+    },
+    "dizzy": {
+      "src": "./sprites/bosses/principal_lyra_p1/dizzy.png",
+      "w": 89,
+      "h": 158,
+      "anchorX": 45
+    },
+    "collapse": {
+      "src": "./sprites/bosses/principal_lyra_p1/collapse.png",
+      "w": 107,
+      "h": 100,
+      "anchorX": 60
+    },
+    "passed_out": {
+      "src": "./sprites/bosses/principal_lyra_p1/passed_out.png",
+      "w": 147,
+      "h": 65,
+      "anchorX": 86
     }
   },
   "principal_lyra_mech_p2": {
