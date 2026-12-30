@@ -1539,3 +1539,94 @@ html, body {
     width: min(310px, 44dvh);
   }
 }
+
+/* ===== PATHFINDER 2E 3-ACTION ECONOMY PIPS & ZONE BANNER ===== */
+.boss-badge,
+.boss-hp-num {
+  white-space: nowrap;
+}
+
+.action-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(11, 16, 34, 0.72);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+}
+
+.act-pip {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  border: 1.5px solid rgba(250, 204, 21, 0.45);
+  background: rgba(30, 41, 59, 0.7);
+  transition: background 120ms ease, box-shadow 120ms ease, transform 120ms ease;
+}
+
+.act-pip.ready {
+  background: linear-gradient(135deg, #fef08a, #f59e0b);
+  border-color: #fef08a;
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.75);
+}
+
+.act-pip.synergy {
+  background: linear-gradient(135deg, #e9d5ff, #a855f7);
+  border-color: #f3e8ff;
+  box-shadow: 0 0 10px rgba(192, 132, 252, 0.9);
+  transform: rotate(45deg) scale(1.18);
+}
+
+.zone-pill {
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  z-index: 9;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(10, 14, 30, 0.78);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(4px);
+}
+
+.zone-code {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #7dd3fc;
+}
+
+.zone-name {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #fde047;
+}
+
+@media (max-height: 540px) and (orientation: landscape), (max-width: 960px) and (orientation: landscape), (orientation: portrait) and (pointer: coarse) and (max-width: 960px) {
+  .zone-pill {
+    top: max(50px, calc(env(safe-area-inset-top) + 46px));
+    left: max(10px, env(safe-area-inset-left));
+    padding: 2px 8px;
+    gap: 5px;
+  }
+  .zone-code {
+    font-size: 8px;
+  }
+  .zone-name {
+    font-size: 9.5px;
+  }
+  .act-pip {
+    width: 6.5px;
+    height: 6.5px;
+  }
+}
+

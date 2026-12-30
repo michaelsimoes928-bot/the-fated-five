@@ -1866,5 +1866,440 @@
       "anchorY": 81,
       "src": "./sprites/remy/ko_1.png"
     }
+  },
+  "hall_monitor_drone": {
+    "_seqs": {
+      "idle": [
+        "idle_0",
+        "idle_1"
+      ],
+      "move": [
+        "move_0",
+        "move_1"
+      ],
+      "attack_windup": [
+        "attack_windup"
+      ],
+      "attack": [
+        "attack_fire"
+      ],
+      "hurt": [
+        "hurt"
+      ],
+      "ko": [
+        "ko"
+      ]
+    },
+    "idle_0": {
+      "src": "./sprites/enemies/hall_monitor_drone/idle_0.png",
+      "w": 99,
+      "h": 112,
+      "anchorX": 45
+    },
+    "idle_1": {
+      "src": "./sprites/enemies/hall_monitor_drone/idle_1.png",
+      "w": 100,
+      "h": 118,
+      "anchorX": 46
+    },
+    "move_0": {
+      "src": "./sprites/enemies/hall_monitor_drone/move_0.png",
+      "w": 127,
+      "h": 113,
+      "anchorX": 69
+    },
+    "move_1": {
+      "src": "./sprites/enemies/hall_monitor_drone/move_1.png",
+      "w": 132,
+      "h": 115,
+      "anchorX": 73
+    },
+    "attack_windup": {
+      "src": "./sprites/enemies/hall_monitor_drone/attack_windup.png",
+      "w": 114,
+      "h": 113,
+      "anchorX": 49
+    },
+    "attack_fire": {
+      "src": "./sprites/enemies/hall_monitor_drone/attack_fire.png",
+      "w": 142,
+      "h": 118,
+      "anchorX": 49
+    },
+    "hurt": {
+      "src": "./sprites/enemies/hall_monitor_drone/hurt.png",
+      "w": 111,
+      "h": 127,
+      "anchorX": 52
+    },
+    "ko": {
+      "src": "./sprites/enemies/hall_monitor_drone/ko.png",
+      "w": 115,
+      "h": 171,
+      "anchorX": 62
+    }
+  },
+  "automaton_professor": {
+    "_seqs": {
+      "idle": [
+        "idle_0",
+        "idle_1"
+      ],
+      "move": [
+        "move_0",
+        "move_1"
+      ],
+      "attack_windup": [
+        "cast_windup"
+      ],
+      "attack": [
+        "cast_fire"
+      ],
+      "hurt": [
+        "hurt"
+      ],
+      "ko": [
+        "ko"
+      ]
+    },
+    "idle_0": {
+      "src": "./sprites/enemies/automaton_professor/idle_0.png",
+      "w": 87,
+      "h": 148,
+      "anchorX": 34
+    },
+    "idle_1": {
+      "src": "./sprites/enemies/automaton_professor/idle_1.png",
+      "w": 109,
+      "h": 148,
+      "anchorX": 45
+    },
+    "move_0": {
+      "src": "./sprites/enemies/automaton_professor/move_0.png",
+      "w": 120,
+      "h": 138,
+      "anchorX": 53
+    },
+    "move_1": {
+      "src": "./sprites/enemies/automaton_professor/move_1.png",
+      "w": 122,
+      "h": 138,
+      "anchorX": 55
+    },
+    "cast_windup": {
+      "src": "./sprites/enemies/automaton_professor/cast_windup.png",
+      "w": 118,
+      "h": 158,
+      "anchorX": 53
+    },
+    "cast_fire": {
+      "src": "./sprites/enemies/automaton_professor/cast_fire.png",
+      "w": 171,
+      "h": 130,
+      "anchorX": 47
+    },
+    "hurt": {
+      "src": "./sprites/enemies/automaton_professor/hurt.png",
+      "w": 92,
+      "h": 136,
+      "anchorX": 44
+    },
+    "ko": {
+      "src": "./sprites/enemies/automaton_professor/ko.png",
+      "w": 144,
+      "h": 56,
+      "anchorX": 74
+    }
+  },
+  "gym_coach_mech": {
+    "_seqs": {
+      "idle": [
+        "idle_0",
+        "idle_1"
+      ],
+      "move": [
+        "move_0",
+        "move_1"
+      ],
+      "attack_windup": [
+        "punch_windup"
+      ],
+      "attack": [
+        "punch_slam"
+      ],
+      "hurt": [
+        "hurt"
+      ],
+      "ko": [
+        "ko"
+      ]
+    },
+    "idle_0": {
+      "src": "./sprites/enemies/gym_coach_mech/idle_0.png",
+      "w": 121,
+      "h": 152,
+      "anchorX": 57
+    },
+    "idle_1": {
+      "src": "./sprites/enemies/gym_coach_mech/idle_1.png",
+      "w": 157,
+      "h": 159,
+      "anchorX": 78
+    },
+    "move_0": {
+      "src": "./sprites/enemies/gym_coach_mech/move_0.png",
+      "w": 141,
+      "h": 156,
+      "anchorX": 65
+    },
+    "move_1": {
+      "src": "./sprites/enemies/gym_coach_mech/move_1.png",
+      "w": 144,
+      "h": 156,
+      "anchorX": 66
+    },
+    "punch_windup": {
+      "src": "./sprites/enemies/gym_coach_mech/punch_windup.png",
+      "w": 157,
+      "h": 165,
+      "anchorX": 79
+    },
+    "punch_slam": {
+      "src": "./sprites/enemies/gym_coach_mech/punch_slam.png",
+      "w": 174,
+      "h": 161,
+      "anchorX": 68
+    },
+    "hurt": {
+      "src": "./sprites/enemies/gym_coach_mech/hurt.png",
+      "w": 150,
+      "h": 158,
+      "anchorX": 68
+    },
+    "ko": {
+      "src": "./sprites/enemies/gym_coach_mech/ko.png",
+      "w": 174,
+      "h": 95,
+      "anchorX": 82
+    }
+  },
+  "librarian_construct": {
+    "_seqs": {
+      "idle": [
+        "idle_0",
+        "idle_1"
+      ],
+      "move": [
+        "move_0",
+        "move_1"
+      ],
+      "shield": [
+        "shield_cast"
+      ],
+      "attack_windup": [
+        "idle_1"
+      ],
+      "attack": [
+        "bolt_cast"
+      ],
+      "hurt": [
+        "hurt"
+      ],
+      "ko": [
+        "ko"
+      ]
+    },
+    "idle_0": {
+      "src": "./sprites/enemies/librarian_construct/idle_0.png",
+      "w": 147,
+      "h": 144,
+      "anchorX": 72
+    },
+    "idle_1": {
+      "src": "./sprites/enemies/librarian_construct/idle_1.png",
+      "w": 148,
+      "h": 143,
+      "anchorX": 71
+    },
+    "move_0": {
+      "src": "./sprites/enemies/librarian_construct/move_0.png",
+      "w": 154,
+      "h": 130,
+      "anchorX": 70
+    },
+    "move_1": {
+      "src": "./sprites/enemies/librarian_construct/move_1.png",
+      "w": 150,
+      "h": 130,
+      "anchorX": 65
+    },
+    "shield_cast": {
+      "src": "./sprites/enemies/librarian_construct/shield_cast.png",
+      "w": 167,
+      "h": 143,
+      "anchorX": 84
+    },
+    "bolt_cast": {
+      "src": "./sprites/enemies/librarian_construct/bolt_cast.png",
+      "w": 164,
+      "h": 142,
+      "anchorX": 53
+    },
+    "hurt": {
+      "src": "./sprites/enemies/librarian_construct/hurt.png",
+      "w": 150,
+      "h": 144,
+      "anchorX": 70
+    },
+    "ko": {
+      "src": "./sprites/enemies/librarian_construct/ko.png",
+      "w": 164,
+      "h": 75,
+      "anchorX": 79
+    }
+  },
+  "principal_lyra_p1": {
+    "_seqs": {
+      "idle": [
+        "idle_0",
+        "idle_1"
+      ],
+      "move": [
+        "move_0",
+        "move_1"
+      ],
+      "attack_windup": [
+        "sigil_windup"
+      ],
+      "attack": [
+        "rift_slash"
+      ],
+      "hurt": [
+        "hurt"
+      ],
+      "phase_leap": [
+        "phase_leap"
+      ]
+    },
+    "idle_0": {
+      "src": "./sprites/bosses/principal_lyra_p1/idle_0.png",
+      "w": 96,
+      "h": 152,
+      "anchorX": 43
+    },
+    "idle_1": {
+      "src": "./sprites/bosses/principal_lyra_p1/idle_1.png",
+      "w": 105,
+      "h": 152,
+      "anchorX": 53
+    },
+    "move_0": {
+      "src": "./sprites/bosses/principal_lyra_p1/move_0.png",
+      "w": 107,
+      "h": 144,
+      "anchorX": 51
+    },
+    "move_1": {
+      "src": "./sprites/bosses/principal_lyra_p1/move_1.png",
+      "w": 125,
+      "h": 136,
+      "anchorX": 65
+    },
+    "sigil_windup": {
+      "src": "./sprites/bosses/principal_lyra_p1/sigil_windup.png",
+      "w": 98,
+      "h": 163,
+      "anchorX": 51
+    },
+    "rift_slash": {
+      "src": "./sprites/bosses/principal_lyra_p1/rift_slash.png",
+      "w": 151,
+      "h": 135,
+      "anchorX": 54
+    },
+    "hurt": {
+      "src": "./sprites/bosses/principal_lyra_p1/hurt.png",
+      "w": 94,
+      "h": 134,
+      "anchorX": 44
+    },
+    "phase_leap": {
+      "src": "./sprites/bosses/principal_lyra_p1/phase_leap.png",
+      "w": 109,
+      "h": 161,
+      "anchorX": 52
+    }
+  },
+  "principal_lyra_mech_p2": {
+    "_seqs": {
+      "idle": [
+        "idle_0",
+        "idle_1"
+      ],
+      "move": [
+        "move_0",
+        "move_1"
+      ],
+      "cannon": [
+        "plasma_barrage"
+      ],
+      "slam": [
+        "ground_slam"
+      ],
+      "hurt": [
+        "hurt"
+      ],
+      "ko": [
+        "ko"
+      ]
+    },
+    "idle_0": {
+      "src": "./sprites/bosses/principal_lyra_mech_p2/idle_0.png",
+      "w": 177,
+      "h": 212,
+      "anchorX": 82
+    },
+    "idle_1": {
+      "src": "./sprites/bosses/principal_lyra_mech_p2/idle_1.png",
+      "w": 178,
+      "h": 211,
+      "anchorX": 83
+    },
+    "move_0": {
+      "src": "./sprites/bosses/principal_lyra_mech_p2/move_0.png",
+      "w": 178,
+      "h": 213,
+      "anchorX": 85
+    },
+    "move_1": {
+      "src": "./sprites/bosses/principal_lyra_mech_p2/move_1.png",
+      "w": 180,
+      "h": 211,
+      "anchorX": 82
+    },
+    "plasma_barrage": {
+      "src": "./sprites/bosses/principal_lyra_mech_p2/plasma_barrage.png",
+      "w": 199,
+      "h": 226,
+      "anchorX": 82
+    },
+    "ground_slam": {
+      "src": "./sprites/bosses/principal_lyra_mech_p2/ground_slam.png",
+      "w": 202,
+      "h": 198,
+      "anchorX": 108
+    },
+    "hurt": {
+      "src": "./sprites/bosses/principal_lyra_mech_p2/hurt.png",
+      "w": 196,
+      "h": 213,
+      "anchorX": 92
+    },
+    "ko": {
+      "src": "./sprites/bosses/principal_lyra_mech_p2/ko.png",
+      "w": 188,
+      "h": 162,
+      "anchorX": 92
+    }
   }
 }

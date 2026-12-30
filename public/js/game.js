@@ -1,9 +1,10 @@
 (function () {
   // Balanced arcade beat 'em up viewport
+  const CURRENT_LEVEL = window.FATED_LEVELS?.level1 || null;
   const VIEW_W = 1120;
   const VIEW_H = 560;
-  const STAGE_WIDTH = 5200;
-  const BOSS_ARENA_X = 3900;
+  const STAGE_WIDTH = CURRENT_LEVEL?.stageWidth || 5200;
+  const BOSS_ARENA_X = CURRENT_LEVEL?.bossArenaX || 3840;
   const LANE_MIN_Y = 324;
   const LANE_MAX_Y = 524;
   const GRAVITY = 1560;
@@ -44,6 +45,7 @@
   const hudHpText = document.getElementById('hud-hp-text');
   const hudSp = document.getElementById('hud-sp');
   const hudSpText = document.getElementById('hud-sp-text');
+  const actionPipEls = Array.from(document.querySelectorAll('#action-pips .act-pip'));
   const comboBadge = document.getElementById('combo-badge');
   const comboRank = document.getElementById('combo-rank');
   const comboCount = document.getElementById('combo-count');
@@ -51,6 +53,8 @@
   const comboChainEl = document.getElementById('combo-chain');
   const hudSwitcher = document.getElementById('hud-switcher');
   const moveCallout = document.getElementById('move-callout');
+  const zoneCodeEl = document.getElementById('zone-code');
+  const zoneNameEl = document.getElementById('zone-name');
   const goArrowEl = document.getElementById('go-arrow');
   const bossHudEl = document.getElementById('boss-hud');
   const bossPhaseEl = document.getElementById('boss-phase');
@@ -229,6 +233,9 @@
     summonFired: false,
     invulnTimer: 0,           // Brief invulnerability frames after taking a hit
     maxCombo: 0,
+    actionPips: 3,            // Pathfinder 2e 3-Action Economy pips (◆ ◆ ◆)
+    actionPipTimer: 0,
+    actionSynergyTimer: 0,
   };
 
   let allies = [];
@@ -237,6 +244,8 @@
   let dummies = [];
   let pickups = [];           // +HP Med-Pack drops along the stage
   let projectiles = [];
+  let enemyProjectiles = [];  // Enemy & Boss ranged bolts, detention beams, rift slashes & plasma
+  let sigilHazards = [];      // Telegraphed floor dimensional sigils (Principal Lyra Phase 1)
   let particles = [];
   let effects = [];
   let floatTexts = [];
@@ -251,55 +260,62 @@
     victoryDelay: 0,
     kills: 0,
     startTime: 0,
+    currentZone: 0,
   };
 
   function initScenery() {
     stars = [];
-    for (let i = 0; i < 110; i++) {
-      stars.push({
-        x: (i * 197 + 43) % 1600,
-        y: (i * 67 + 16) % 162,
-        size: i % 3 === 0 ? 2 : 1,
-        phase: i * 0.7,
-      });
-    }
     skyline = [];
-    let bx = 0;
-    let idx = 0;
-    while (bx < 3400) {
-      const bw = 58 + ((idx * 37) % 78);
-      const bh = 62 + ((idx * 53) % 108);
-      skyline.push({ x: bx, w: bw, h: bh, lit: idx % 2 === 0, spire: idx % 4 === 0 });
-      bx += bw + 13;
-      idx++;
-    }
   }
 
   function createEnemy(opts) {
+    const arch = CURRENT_LEVEL?.enemyArchetypes?.[opts.kind] || {};
     const isBoss = opts.kind === 'boss';
-    const isEnforcer = opts.kind === 'enforcer';
-    const isStriker = opts.kind === 'striker';
     return {
       id: opts.id,
       label: opts.label,
       kind: opts.kind,
+      spriteId: arch.spriteId || opts.kind,
+      drawScale: arch.drawScale || 1.0,
+      phase2Scale: arch.phase2Scale || 1.12,
+      hoverHeight: arch.hoverHeight || 0,
+      ringColor: arch.ringColor || '#c084fc',
+      shadowRx: arch.shadowRx || 30,
+      shadowRy: arch.shadowRy || 9.5,
+      phase2ShadowRx: arch.phase2ShadowRx || 66,
+      phase2ShadowRy: arch.phase2ShadowRy || 18,
+      minimapColor: arch.minimapColor || '#fb7185',
       x: opts.x,
       y: opts.y,
       z: 0,
       vx: 0,
       vz: 0,
       facing: -1,
-      hp: opts.hp,
-      maxHp: opts.hp,
-      speed: opts.speed || (isBoss ? 136 : isStriker ? 186 : isEnforcer ? 108 : 138),
-      atkRange: opts.atkRange || (isBoss ? 114 : isEnforcer ? 90 : isStriker ? 74 : 78),
-      atkDamage: opts.atkDamage || (isBoss ? 16 : isEnforcer ? 14 : isStriker ? 8 : 9),
-      windupDur: opts.windupDur || (isBoss ? 0.54 : isEnforcer ? 0.56 : isStriker ? 0.36 : 0.44),
-      strikeDur: 0.18,
-      recoverDur: opts.recoverDur || (isBoss ? 0.62 : isEnforcer ? 0.72 : 0.52),
+      hp: opts.hp || arch.hp || 100,
+      maxHp: opts.hp || arch.hp || 100,
+      speed: opts.speed || arch.speed || 132,
+      phase2Speed: arch.phase2Speed || 132,
+      atkRange: opts.atkRange || arch.atkRange || 88,
+      phase2AtkRange: arch.phase2AtkRange || 154,
+      preferredRange: arch.preferredRange || 82,
+      atkDamage: opts.atkDamage || arch.atkDamage || 10,
+      phase2AtkDamage: arch.phase2AtkDamage || 20,
+      windupDur: opts.windupDur || arch.windupDur || 0.48,
+      strikeDur: arch.strikeDur || 0.24,
+      recoverDur: opts.recoverDur || arch.recoverDur || 0.62,
+      isRanged: !!arch.isRanged,
+      isSupport: !!arch.isSupport,
+      heavyArmor: !!arch.heavyArmor,
+      shieldAmount: arch.shieldAmount || 42,
+      shieldCd: arch.shieldCd || 6.2,
+      projColor: arch.projColor || '#a855f7',
+      projCore: arch.projCore || '#fde047',
+      projSpeed: arch.projSpeed || 380,
+      projKind: arch.projKind || 'rune_bolt',
       aiState: 'idle',
       aiTimer: 0,
       attackCd: 0.55 + (opts.id % 4) * 0.22,
+      supportCd: 1.8 + (opts.id % 3) * 0.7,
       attackHitDone: false,
       attackPattern: 'strike',
       attackCount: 0,
@@ -315,16 +331,27 @@
       respawnTimer: 0,
       spiked: false,
       snareTimer: 0,
+      shieldHp: 0,
+      shieldMax: 0,
+      shieldTimer: 0,
       stratagemMarked: false,
       stratagemTimer: 0,
       walkPhase: opts.id * 0.9,
       chargeTargetX: 0,
+      bossPhase: isBoss ? 1 : 0,
+      phaseTransTimer: 0,
+      mechDropZ: 0,
     };
   }
 
   function spawnDummies() {
     nextEnemyId = 100;
     pickups = [];
+    enemyProjectiles = [];
+    sigilHazards = [];
+    player.actionPips = 3;
+    player.actionPipTimer = 0;
+    player.actionSynergyTimer = 0;
     stageState = {
       bossActivated: false,
       bossEnraged: false,
@@ -333,42 +360,22 @@
       victoryDelay: 0,
       kills: 0,
       startTime: worldTime,
+      currentZone: 0,
     };
     bossHudEl?.classList.add('hidden');
     bossHudEl?.classList.remove('enraged');
     goArrowEl?.classList.add('hidden');
     victoryOverlayEl?.classList.add('hidden');
 
-    dummies = [
-      // Sector 01 — Starport Gate (3 Moving Raiders)
-      createEnemy({ id: 1, label: 'RAIDER 01', kind: 'raider', x: 660, y: 422, hp: 95 }),
-      createEnemy({ id: 2, label: 'RAIDER 02', kind: 'raider', x: 920, y: 376, hp: 95 }),
-      createEnemy({ id: 3, label: 'RAIDER 03', kind: 'raider', x: 1160, y: 468, hp: 100 }),
-
-      // Sector 02 — Neon Plaza (3 Raiders + 2 Fast Strikers)
-      createEnemy({ id: 4, label: 'STRIKER 01', kind: 'striker', x: 1580, y: 384, hp: 80 }),
-      createEnemy({ id: 5, label: 'RAIDER 04', kind: 'raider', x: 1780, y: 454, hp: 100 }),
-      createEnemy({ id: 6, label: 'STRIKER 02', kind: 'striker', x: 2040, y: 412, hp: 85 }),
-      createEnemy({ id: 7, label: 'RAIDER 05', kind: 'raider', x: 2260, y: 372, hp: 105, dropsHeal: true }),
-      createEnemy({ id: 8, label: 'RAIDER 06', kind: 'raider', x: 2420, y: 466, hp: 105 }),
-
-      // Sector 03 — Cargo Overpass (2 Heavy Enforcers + 3 Raiders)
-      createEnemy({ id: 9, label: 'ENFORCER 01', kind: 'enforcer', x: 2820, y: 426, hp: 165, dropsHeal: true }),
-      createEnemy({ id: 10, label: 'RAIDER 07', kind: 'raider', x: 3040, y: 370, hp: 105 }),
-      createEnemy({ id: 11, label: 'RAIDER 08', kind: 'raider', x: 3260, y: 472, hp: 110 }),
-      createEnemy({ id: 12, label: 'ENFORCER 02', kind: 'enforcer', x: 3520, y: 418, hp: 175, dropsHeal: true }),
-      createEnemy({ id: 13, label: 'STRIKER 03', kind: 'striker', x: 3720, y: 388, hp: 90 }),
-
-      // Sector 04 — Final Boss Arena (OVERSEER MK-X)
-      createEnemy({ id: 99, label: 'OVERSEER MK-X', kind: 'boss', x: 4680, y: 428, hp: 760 }),
-    ];
+    const spawns = CURRENT_LEVEL?.enemySpawns || [];
+    dummies = spawns.map((s) => createEnemy(s));
   }
 
   function currentHero() {
     return HEROES[player.heroIdx];
   }
 
-  // ===== SPRITE LOADING (SUPPORTS BOTH 12-FRAME & 36-FRAME MULTI-SHEET HEROES) =====
+  // ===== SPRITE LOADING (LOADS ALL HEROES, CORRUPTED FACULTY ROBOTS & BOSS PHASES) =====
   async function loadAssets() {
     if (window.FATED_EMBEDDED_MANIFEST) {
       manifest = window.FATED_EMBEDDED_MANIFEST;
@@ -377,10 +384,9 @@
       manifest = await res.json();
     }
     const promises = [];
-    for (const hero of HEROES) {
-      spriteImages[hero.id] = {};
-      const heroEntries = manifest[hero.id] || {};
-      for (const [anim, entry] of Object.entries(heroEntries)) {
+    for (const [entityId, entries] of Object.entries(manifest || {})) {
+      spriteImages[entityId] = {};
+      for (const [anim, entry] of Object.entries(entries || {})) {
         if (anim.startsWith('_') || !entry?.src) continue;
         const img = new Image();
         const p = new Promise((resolve) => {
@@ -389,7 +395,7 @@
         });
         const src = entry.src;
         img.src = src.startsWith('data:') ? src : (src.startsWith('/') ? `.${src}` : src);
-        spriteImages[hero.id][anim] = img;
+        spriteImages[entityId][anim] = img;
         promises.push(p);
       }
     }
@@ -639,6 +645,13 @@
       comboTimerFill.style.width = `${tPct}%`;
     } else {
       comboBadge.classList.add('hidden');
+    }
+    if (actionPipEls && actionPipEls.length) {
+      const synergy = player.actionSynergyTimer > 0;
+      actionPipEls.forEach((pip, idx) => {
+        pip.classList.toggle('ready', !synergy && idx < player.actionPips);
+        pip.classList.toggle('synergy', synergy);
+      });
     }
     updateComboChainUI();
     updateActionLabels();
@@ -2302,6 +2315,23 @@
 
   function applyHitToDummy(dummy, damage, knockback, dir, opts = {}) {
     if (dummy.respawnTimer > 0) return;
+    if (dummy.kind === 'boss' && dummy.aiState === 'phase_transition') return;
+
+    // Pathfinder 2e 3-Action Economy Synergy (non-blocking bonus on 3-action chains!)
+    let actionMult = 1;
+    if (!opts.fromSummon && !player.hasHitThisMove) {
+      if (player.actionSynergyTimer > 0) {
+        actionMult = 1.25;
+      } else if (player.actionPips > 0) {
+        player.actionPips--;
+        player.actionPipTimer = 0;
+        if (player.actionPips === 0) {
+          player.actionSynergyTimer = 1.35;
+          actionMult = 1.25;
+          addFloatText(player.x, player.y - player.z - 134, '3-ACTION SYNERGY! ◆◆◆', '#e9d5ff');
+        }
+      }
+    }
 
     // TJ Stratagem +50% bonus crit chance on TJ's next hit against a highlighted enemy!
     let critMult = 1;
@@ -2315,7 +2345,7 @@
         usedStratagem = true;
         dummy.stratagemMarked = false;
         dummy.stratagemTimer = 0;
-        critChance += 0.5; // +50% crit chance!
+        critChance += 0.5;
       }
       if (Math.random() < critChance) {
         isCrit = true;
@@ -2323,8 +2353,22 @@
       }
     }
 
-    const finalDmg = Math.max(1, Math.round(damage * (opts.mult || 1) * critMult));
-    dummy.hp = Math.max(0, dummy.hp - finalDmg);
+    const finalDmg = Math.max(1, Math.round(damage * (opts.mult || 1) * critMult * actionMult));
+    let remainingDmg = finalDmg;
+    let hitShield = false;
+    if (dummy.shieldHp > 0) {
+      hitShield = true;
+      const absorbed = Math.min(dummy.shieldHp, remainingDmg);
+      dummy.shieldHp -= absorbed;
+      remainingDmg -= absorbed;
+      spawnBurst(dummy.x, dummy.y - dummy.z - 58, '#38bdf8', 10, 170);
+      if (dummy.shieldHp <= 0) {
+        addFloatText(dummy.x, dummy.y - dummy.z - 108, 'SHIELD BROKEN!', '#38bdf8');
+      }
+    }
+    if (remainingDmg > 0) {
+      dummy.hp = Math.max(0, dummy.hp - remainingDmg);
+    }
     dummy.hurtTimer = 0.28;
     dummy.wobble = dir * (opts.heavy || isCrit ? 1.0 : 0.65);
     player.hasHitThisMove = true;
@@ -2344,29 +2388,26 @@
     }
 
     if (opts.spike) {
-      // Meteor air spike slams target downward for a juicy ground bounce!
       dummy.vz = -540;
       dummy.spiked = true;
       dummy.downTimer = 0.5;
-    } else if (opts.launchZ && dummy.snareTimer <= 0) {
+    } else if (opts.launchZ && dummy.snareTimer <= 0 && !(dummy.kind === 'boss' && dummy.bossPhase === 2)) {
       dummy.vz = opts.launchZ;
       dummy.z = Math.max(dummy.z, 4);
       audio.launch();
       addFloatText(dummy.x, dummy.y - dummy.z - 98, 'LAUNCH!', '#38bdf8');
-    } else if (opts.juggleZ) {
+    } else if (opts.juggleZ && !(dummy.kind === 'boss' && dummy.bossPhase === 2)) {
       dummy.vz = Math.max(dummy.vz, opts.juggleZ);
       dummy.z = Math.max(dummy.z, 10);
     } else if (dummy.z > 6) {
-      // Any hit on an airborne dummy keeps the juggle alive slightly!
       dummy.vz = Math.max(dummy.vz, 220);
-    } else if ((opts.trip || opts.heavy) && !opts.snare && dummy.snareTimer <= 0) {
+    } else if ((opts.trip || opts.heavy) && !opts.snare && dummy.snareTimer <= 0 && !(dummy.kind === 'boss' && dummy.bossPhase === 2)) {
       dummy.vz = opts.trip ? 250 : 185;
       if (opts.trip) dummy.downTimer = 0.72;
     }
 
     player.combo++;
     player.comboTimer = COMBO_TIMEOUT;
-    // Higher combo rank charges Special faster!
     const spGain = opts.fromSummon ? 2 : 6 + Math.min(6, Math.floor(player.combo / 4));
     player.sp = Math.min(100, player.sp + spGain);
 
@@ -2401,14 +2442,15 @@
       spawnBurst(dummy.x, hitY, '#fde047', 18, 250);
       addFloatText(dummy.x, hitY - 34, usedStratagem ? `STRATAGEM CRIT! -${finalDmg}` : `CRIT! -${finalDmg}`, '#fde047');
     } else {
-      spawnBurst(dummy.x, hitY, opts.color || '#ffe18d', opts.heavy ? 14 : 8, opts.heavy ? 210 : 140);
-      const dmgLabel = usedStratagem ? `MARKED -${finalDmg}` : isSpreeFinisher ? `SMASH! -${finalDmg}` : opts.tag ? `${opts.tag} -${finalDmg}` : `-${finalDmg}`;
-      addFloatText(dummy.x + (Math.random() - 0.5) * 18, hitY - (isFinisher ? 28 : 22), dmgLabel, usedStratagem || isFinisher ? '#fde047' : opts.color && opts.tag ? opts.color : opts.heavy ? '#fde047' : '#ffffff');
+      spawnBurst(dummy.x, hitY, hitShield ? '#38bdf8' : (opts.color || '#ffe18d'), opts.heavy ? 14 : 8, opts.heavy ? 210 : 140);
+      const dmgLabel = hitShield && remainingDmg === 0 ? `SHIELD -${finalDmg}` : usedStratagem ? `MARKED -${finalDmg}` : isSpreeFinisher ? `SMASH! -${finalDmg}` : opts.tag ? `${opts.tag} -${finalDmg}` : `-${finalDmg}`;
+      addFloatText(dummy.x + (Math.random() - 0.5) * 18, hitY - (isFinisher ? 28 : 22), dmgLabel, hitShield && remainingDmg === 0 ? '#7dd3fc' : usedStratagem || isFinisher ? '#fde047' : opts.color && opts.tag ? opts.color : opts.heavy ? '#fde047' : '#ffffff');
     }
 
     if (dummy.hp <= 0) {
       dummy.downTimer = 0.9;
       dummy.snareTimer = 0;
+      dummy.shieldHp = 0;
       dummy.stratagemMarked = false;
       dummy.stratagemTimer = 0;
       dummy.aiState = 'idle';
@@ -2417,24 +2459,24 @@
       if (dummy.kind === 'boss') {
         dummy.dead = true;
         dummy.respawnTimer = 999999;
-        dummy.deathFade = 1.4;
+        dummy.deathFade = 1.8;
         stageState.bossDefeated = true;
-        stageState.victoryDelay = 1.15;
+        stageState.victoryDelay = 1.35;
         stageState.kills++;
         bossHudEl?.classList.add('hidden');
         audio.victoryFanfare();
         hitstop = 0.16;
-        shake(0.55, 13);
-        effects.push({ kind: 'ring', x: dummy.x, y: hitY, r: 18, maxR: 220, color: '#fde047', life: 0.65, maxLife: 0.65 });
-        effects.push({ kind: 'starburst', x: dummy.x, y: hitY, r: 24, maxR: 165, color: '#f43f5e', life: 0.6, maxLife: 0.6 });
+        shake(0.6, 14);
+        effects.push({ kind: 'ring', x: dummy.x, y: hitY, r: 18, maxR: 240, color: '#fde047', life: 0.68, maxLife: 0.68 });
+        effects.push({ kind: 'starburst', x: dummy.x, y: hitY, r: 24, maxR: 180, color: '#c084fc', life: 0.62, maxLife: 0.62 });
         spawnBurst(dummy.x, hitY, '#fde047', 34, 320);
-        spawnBurst(dummy.x, hitY, '#f43f5e', 28, 280);
-        addFloatText(dummy.x, hitY - 58, 'BOSS DEFEATED!', '#fde047');
-        showCallout('OVERSEER MK-X DESTROYED — STAGE CLEAR!', '#fde047');
+        spawnBurst(dummy.x, hitY, '#a855f7', 28, 280);
+        addFloatText(dummy.x, hitY - 78, 'MECH SUIT DESTROYED!', '#fde047');
+        showCallout('PRINCIPAL LYRA DEFEATED — NEXUS ACADEMY LIBERATED!', '#fde047');
       } else {
         dummy.dead = true;
         dummy.respawnTimer = 999999;
-        dummy.deathFade = 0.75;
+        dummy.deathFade = 0.95;
         stageState.kills++;
         addFloatText(dummy.x, hitY - 46, 'KO!', '#4ade80');
         if (dummy.dropsHeal) {
@@ -2451,12 +2493,12 @@
       dummy.aggroed = true;
       player.maxCombo = Math.max(player.maxCombo, player.combo);
 
-      // Interrupt windup on hit (Boss keeps brief super-armor during telegraph unless hit by a finisher or snared!)
+      // Interrupt windup on hit (Boss & heavy Gym Coach Mech resist light interrupts)
       if (dummy.aiState === 'windup') {
         const canInterrupt =
           dummy.kind === 'boss'
             ? (isFinisher || !!opts.snare)
-            : dummy.kind === 'enforcer'
+            : dummy.heavyArmor
               ? (!!opts.heavy || isFinisher || isCrit || !!opts.snare)
               : true;
         if (canInterrupt) {
@@ -2468,9 +2510,8 @@
 
       if (dummy.kind === 'boss') {
         if (!stageState.bossActivated) triggerBossIntro(dummy);
-        // Reduce knockback slightly on towering Boss so he stays threatening
-        dummy.vx *= 0.48;
-        if (opts.snare && opts.snare > 0) dummy.snareTimer = Math.min(dummy.snareTimer, 1.8);
+        dummy.vx *= dummy.bossPhase === 2 ? 0.25 : 0.5;
+        if (opts.snare && opts.snare > 0) dummy.snareTimer = Math.min(dummy.snareTimer, 1.6);
         if (!stageState.bossEnraged && dummy.hp <= dummy.maxHp * 0.5) {
           triggerBossEnrage(dummy);
         }
@@ -2522,30 +2563,50 @@
     boss.aggroed = true;
     audio.bossWarning();
     shake(0.32, 7.5);
-    effects.push({ kind: 'ring', x: boss.x, y: boss.y - 64, r: 16, maxR: 155, color: '#f43f5e', life: 0.48, maxLife: 0.48 });
-    showCallout('WARNING! BOSS: OVERSEER MK-X!', '#f43f5e');
+    effects.push({ kind: 'ring', x: boss.x, y: boss.y - 72, r: 16, maxR: 165, color: '#c084fc', life: 0.48, maxLife: 0.48 });
+    showCallout('BOSS ENCOUNTER — PRINCIPAL LYRA (PHASE 1)!', '#c084fc');
+
+    // Principal Lyra commands 2 Faculty escorts at Sanctum entry!
+    const esc1 = createEnemy({ id: nextEnemyId++, label: 'HALL MONITOR', kind: 'hall_monitor_drone', x: Math.min(STAGE_WIDTH - 140, boss.x - 160), y: 368, hp: 80 });
+    const esc2 = createEnemy({ id: nextEnemyId++, label: 'PROF. ESCORT', kind: 'automaton_professor', x: Math.min(STAGE_WIDTH - 120, boss.x + 110), y: 482, hp: 90 });
+    esc1.aggroed = true;
+    esc2.aggroed = true;
+    dummies.push(esc1, esc2);
     updateStageHud();
   }
 
   function triggerBossEnrage(boss) {
     stageState.bossEnraged = true;
-    boss.speed = 176;
-    boss.windupDur = 0.46;
-    boss.recoverDur = 0.5;
+    boss.bossPhase = 2;
+    boss.label = CURRENT_LEVEL?.bossNameP2 || "PRINCIPAL LYRA · MECH SUIT";
+    boss.aiState = 'phase_transition';
+    boss.phaseTransTimer = 1.75;
+    boss.mechDropZ = 440;
+    boss.z = 0;
+    boss.vz = 0;
+    boss.vx = 0;
+    boss.hurtTimer = 0;
+    boss.downTimer = 0;
+    boss.snareTimer = 0;
+    boss.speed = boss.phase2Speed || 132;
+    boss.atkRange = boss.phase2AtkRange || 154;
+    boss.atkDamage = boss.phase2AtkDamage || 20;
+    boss.windupDur = 0.56;
+    boss.recoverDur = 0.54;
     audio.bossWarning();
-    shake(0.36, 9.5);
-    effects.push({ kind: 'ring', x: boss.x, y: boss.y - 64, r: 20, maxR: 195, color: '#f97316', life: 0.52, maxLife: 0.52 });
-    spawnBurst(boss.x, boss.y - 64, '#f97316', 24, 240);
-    addFloatText(boss.x, boss.y - 148, 'PHASE 2 · ENRAGED!', '#fb923c');
-    showCallout('OVERSEER MK-X ENRAGED! REINFORCEMENTS INBOUND!', '#f97316');
+    shake(0.38, 10);
+    effects.push({ kind: 'ring', x: boss.x, y: boss.y - 76, r: 20, maxR: 210, color: '#c084fc', life: 0.52, maxLife: 0.52 });
+    spawnBurst(boss.x, boss.y - 76, '#c084fc', 24, 240);
+    addFloatText(boss.x, boss.y - 160, 'PHASE 2 · BOARDING MECH SUIT!', '#fde047');
+    showCallout('PHASE 2 — PRINCIPAL LYRA ACTIVATES HER MECH SUIT!', '#f43f5e');
 
-    // Spawn 2 Raider reinforcements + 1 Arena Med-Pack
-    const r1 = createEnemy({ id: nextEnemyId++, label: 'BACKUP 01', kind: 'raider', x: Math.max(BOSS_ARENA_X + 80, player.x - 240), y: 368, hp: 85 });
-    const r2 = createEnemy({ id: nextEnemyId++, label: 'BACKUP 02', kind: 'raider', x: Math.min(STAGE_WIDTH - 120, boss.x + 150), y: 486, hp: 85 });
+    // Reinforce with a Librarian Construct + Hall Monitor Drone + Arena Med-Pack
+    const r1 = createEnemy({ id: nextEnemyId++, label: 'SANCTUM LIBRARIAN', kind: 'librarian_construct', x: Math.min(STAGE_WIDTH - 120, boss.x + 165), y: 374, hp: 100 });
+    const r2 = createEnemy({ id: nextEnemyId++, label: 'HALL MONITOR', kind: 'hall_monitor_drone', x: Math.max(BOSS_ARENA_X + 100, player.x - 230), y: 476, hp: 85 });
     r1.aggroed = true;
     r2.aggroed = true;
     dummies.push(r1, r2);
-    pickups.push({ x: Math.max(BOSS_ARENA_X + 180, Math.min(STAGE_WIDTH - 200, (player.x + boss.x) * 0.5)), y: 428, heal: 35, bobPhase: worldTime });
+    pickups.push({ x: Math.max(BOSS_ARENA_X + 180, Math.min(STAGE_WIDTH - 200, (player.x + boss.x) * 0.5)), y: 428, heal: 40, bobPhase: worldTime });
     updateStageHud();
   }
 
@@ -2555,9 +2616,9 @@
     const elapsed = Math.max(1, Math.round(worldTime - stageState.startTime));
     const mins = Math.floor(elapsed / 60);
     const secs = String(elapsed % 60).padStart(2, '0');
-    victorySubEl.textContent = `${currentHero().name} & THE FATED FIVE DEFEATED OVERSEER MK-X!`;
+    victorySubEl.textContent = `${currentHero().name} & THE FATED FIVE DEFEATED PRINCIPAL LYRA!`;
     victoryStatsEl.innerHTML = `
-      <div class="v-stat"><strong>${stageState.kills}</strong><span>FOES KO'D</span></div>
+      <div class="v-stat"><strong>${stageState.kills}</strong><span>BOTS KO'D</span></div>
       <div class="v-stat"><strong>${player.maxCombo}</strong><span>MAX COMBO</span></div>
       <div class="v-stat"><strong>${mins}:${secs}</strong><span>CLEAR TIME</span></div>
     `;
@@ -2569,12 +2630,25 @@
     if (boss && !boss.dead && stageState.bossActivated) {
       bossHudEl?.classList.remove('hidden');
       bossHudEl?.classList.toggle('enraged', stageState.bossEnraged);
-      bossPhaseEl.textContent = stageState.bossEnraged ? 'ENRAGED' : 'BOSS';
+      bossPhaseEl.textContent = boss.bossPhase === 2 ? 'PHASE 2 · MECH' : 'PHASE 1';
       bossNameEl.textContent = boss.label;
       bossHpTextEl.textContent = `${Math.ceil(boss.hp)} / ${boss.maxHp}`;
       bossHpFillEl.style.width = `${Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100))}%`;
     } else {
       bossHudEl?.classList.add('hidden');
+    }
+
+    // Update Nexus Academy Zone Pill (Courtyard -> Hallway -> Sanctum)
+    if (CURRENT_LEVEL && CURRENT_LEVEL.getZoneInfo && zoneCodeEl && zoneNameEl) {
+      const zInfo = CURRENT_LEVEL.getZoneInfo(player.x);
+      if (stageState.currentZone !== zInfo.index) {
+        stageState.currentZone = zInfo.index;
+        zoneCodeEl.textContent = zInfo.code;
+        zoneNameEl.textContent = zInfo.name;
+        if (mode === 'play' && zInfo.index > 1) {
+          showCallout(`${zInfo.code} · ${zInfo.name}`, zInfo.accent);
+        }
+      }
     }
 
     // Show arcade GO -> arrow when no living enemy is nearby on-screen and more enemies wait ahead!
@@ -2599,6 +2673,22 @@
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
     if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
     if (player.landSquash > 0) player.landSquash = Math.max(0, player.landSquash - dt);
+
+    // Pathfinder 2e 3-Action Economy Pip recharge & synergy window
+    if (player.actionSynergyTimer > 0) {
+      player.actionSynergyTimer = Math.max(0, player.actionSynergyTimer - dt);
+      if (player.actionSynergyTimer <= 0) {
+        player.actionPips = 3;
+        player.actionPipTimer = 0;
+      }
+    } else if (player.actionPips < 3) {
+      player.actionPipTimer += dt;
+      if (player.actionPipTimer >= 0.68) {
+        player.actionPipTimer = 0;
+        player.actionPips = Math.min(3, player.actionPips + 1);
+      }
+    }
+
     if (stageState.bossDefeated && !stageState.victoryShown) {
       stageState.victoryDelay -= dt;
       if (stageState.victoryDelay <= 0) {
@@ -3251,7 +3341,46 @@
       }
     }
 
-    // Update moving enemies & Boss OVERSEER MK-X AI, snares, juggle physics, and ground bounce!
+    // Update enemy projectiles (Hall Monitor beams, Professor rune bolts, Librarian tome bolts, Lyra rift waves & Mech plasma!)
+    for (let i = enemyProjectiles.length - 1; i >= 0; i--) {
+      const ep = enemyProjectiles[i];
+      ep.x += ep.vx * dt;
+      ep.y += (ep.vy || 0) * dt;
+      ep.life -= dt;
+      let hit = false;
+      if (player.state !== 'ko' && !stageState.bossDefeated) {
+        const hitX = Math.abs(player.x - ep.x) < (ep.radius || 24);
+        const hitY = Math.abs(player.y - ep.y) < 26;
+        const hitZ = Math.abs((player.z + 44) - ep.z) < 42;
+        if (hitX && hitY && hitZ) {
+          damagePlayer(ep.damage, ep.facing, !!ep.heavy);
+          spawnBurst(ep.x, ep.y - ep.z, ep.color, 10, 150);
+          hit = true;
+        }
+      }
+      if (hit || ep.life <= 0 || ep.x < 0 || ep.x > STAGE_WIDTH) {
+        enemyProjectiles.splice(i, 1);
+      }
+    }
+
+    // Update telegraphed Dimensional Sigil floor hazards (Principal Lyra Phase 1!)
+    for (let i = sigilHazards.length - 1; i >= 0; i--) {
+      const h = sigilHazards[i];
+      h.timer -= dt;
+      if (h.timer <= 0) {
+        audio.enemyStrike(true);
+        shake(0.18, 6);
+        effects.push({ kind: 'ring', x: h.x, y: h.y, r: 12, maxR: h.radius * 1.15, color: '#c084fc', life: 0.36, maxLife: 0.36 });
+        effects.push({ kind: 'starburst', x: h.x, y: h.y - 26, r: 14, maxR: h.radius * 0.85, color: '#fde047', life: 0.34, maxLife: 0.34 });
+        spawnBurst(h.x, h.y - 24, '#a855f7', 18, 220);
+        if (player.state !== 'ko' && !stageState.bossDefeated && Math.hypot(player.x - h.x, (player.y - h.y) * 1.7) <= h.radius && player.z < 52) {
+          damagePlayer(h.damage, player.x >= h.x ? 1 : -1, true);
+        }
+        sigilHazards.splice(i, 1);
+      }
+    }
+
+    // Update Corrupted Faculty Robots & 2-Phase Principal Lyra AI!
     for (const d of dummies) {
       if (d.dead) {
         if (d.deathFade > 0) d.deathFade = Math.max(0, d.deathFade - dt);
@@ -3270,15 +3399,47 @@
       if (d.downTimer > 0) d.downTimer = Math.max(0, d.downTimer - dt);
       if (d.snareTimer > 0) d.snareTimer = Math.max(0, d.snareTimer - dt);
       if (d.attackCd > 0) d.attackCd = Math.max(0, d.attackCd - dt);
+      if (d.supportCd > 0) d.supportCd = Math.max(0, d.supportCd - dt);
+      if (d.shieldTimer > 0) {
+        d.shieldTimer -= dt;
+        if (d.shieldTimer <= 0) d.shieldHp = 0;
+      }
       if (d.stratagemTimer > 0) {
         d.stratagemTimer = Math.max(0, d.stratagemTimer - dt);
         if (d.stratagemTimer <= 0) d.stratagemMarked = false;
       }
       d.wobble *= Math.pow(0.015, dt);
 
-      // Boss arena activation when player approaches final sector
+      // Boss arena activation when player enters The Principal's Sanctum
       if (d.kind === 'boss' && !stageState.bossActivated && player.x >= BOSS_ARENA_X - 40) {
         triggerBossIntro(d);
+      }
+
+      // Boss Phase 2 Mech Suit Boarding Transition!
+      if (d.kind === 'boss' && d.aiState === 'phase_transition') {
+        const prevT = d.phaseTransTimer;
+        d.phaseTransTimer -= dt;
+        if (d.phaseTransTimer > 0.72) {
+          const prog = 1 - (d.phaseTransTimer - 0.72) / 1.03;
+          d.mechDropZ = Math.max(0, 440 * Math.pow(1 - Math.min(1, prog * 1.15), 2));
+        } else {
+          d.mechDropZ = 0;
+          if (prevT > 0.72) {
+            // Mech Suit slams onto the Sanctum floor as Lyra drops into the cockpit!
+            audio.bossWarning();
+            shake(0.45, 12);
+            spawnDust(d.x, d.y, 20);
+            effects.push({ kind: 'ring', x: d.x, y: d.y - 12, r: 20, maxR: 230, color: '#c084fc', life: 0.55, maxLife: 0.55 });
+            effects.push({ kind: 'ring', x: d.x, y: d.y - 12, r: 12, maxR: 165, color: '#fde047', life: 0.45, maxLife: 0.45 });
+            spawnBurst(d.x, d.y - 80, '#c084fc', 26, 260);
+            addFloatText(d.x, d.y - 210, 'MECH SUIT ENGAGED!', '#fde047');
+          }
+        }
+        if (d.phaseTransTimer <= 0) {
+          d.aiState = 'stalk';
+          d.attackCd = 0.65;
+        }
+        continue;
       }
 
       const canAct = d.hurtTimer <= 0 && d.downTimer <= 0 && d.snareTimer <= 0 && d.z <= 2 && player.state !== 'ko' && !stageState.bossDefeated;
@@ -3287,60 +3448,148 @@
       const absX = Math.abs(distX);
       const absY = Math.abs(distY);
 
-      if (!d.aggroed && absX < (d.kind === 'boss' ? 820 : 660)) {
+      if (!d.aggroed && absX < (d.kind === 'boss' ? 840 : 660)) {
         d.aggroed = true;
       }
 
       if (canAct && d.aggroed) {
-        if (d.aiState === 'windup') {
+        if (d.aiState === 'shield') {
+          d.aiTimer -= dt;
+          if (d.aiTimer <= 0) {
+            d.aiState = 'stalk';
+            d.attackCd = 0.85;
+          }
+        } else if (d.aiState === 'windup') {
           d.aiTimer -= dt;
           if (d.aiTimer <= 0) {
             d.aiState = 'strike';
             d.attackHitDone = false;
-            if (d.kind === 'boss' && d.attackPattern === 'slam') {
-              d.aiTimer = 0.24;
-              audio.enemyStrike(true);
-              shake(0.24, 7.5);
-              effects.push({ kind: 'ring', x: d.x, y: d.y - 10, r: 18, maxR: 180, color: '#f43f5e', life: 0.42, maxLife: 0.42 });
-              effects.push({ kind: 'ring', x: d.x, y: d.y - 10, r: 10, maxR: 125, color: '#fb923c', life: 0.34, maxLife: 0.34 });
-              spawnDust(d.x, d.y, 14);
-              if (Math.hypot(player.x - d.x, (player.y - d.y) * 1.45) <= 178 && player.z < 52) {
-                damagePlayer(20, player.x >= d.x ? 1 : -1, true);
+
+            if (d.kind === 'boss' && d.bossPhase === 1) {
+              // Phase 1 Principal Lyra attacks
+              if (d.attackPattern === 'sigil') {
+                d.aiTimer = 0.34;
+                d.attackHitDone = true;
+                audio.enemyStrike(true);
+                sigilHazards.push(
+                  { x: player.x, y: player.y, radius: 74, timer: 0.82, maxTimer: 0.82, damage: 15 },
+                  { x: Math.max(BOSS_ARENA_X + 100, Math.min(STAGE_WIDTH - 100, player.x + (player.facing * 125))), y: Math.max(LANE_MIN_Y + 20, Math.min(LANE_MAX_Y - 20, player.y + (Math.random() > 0.5 ? 36 : -36))), radius: 68, timer: 0.96, maxTimer: 0.96, damage: 14 }
+                );
+                effects.push({ kind: 'ring', x: d.x, y: d.y - 96, r: 10, maxR: 84, color: '#c084fc', life: 0.32, maxLife: 0.32 });
+              } else {
+                // Dark-Arcane Rift Slash wave projectile!
+                d.aiTimer = 0.28;
+                d.attackHitDone = true;
+                d.vx = d.facing * 130;
+                audio.enemyStrike(true);
+                enemyProjectiles.push({
+                  kind: 'rift_wave',
+                  x: d.x + d.facing * 48,
+                  y: d.y,
+                  z: 54,
+                  vx: d.facing * 440,
+                  facing: d.facing,
+                  color: '#a855f7',
+                  core: '#fde047',
+                  damage: 14,
+                  radius: 30,
+                  heavy: true,
+                  life: 1.45,
+                });
               }
-              d.attackHitDone = true;
-            } else if (d.kind === 'boss' && d.attackPattern === 'charge') {
-              d.aiTimer = 0.44;
-              d.vx = d.facing * 620;
-              audio.enemyStrike(true);
-              effects.push({ kind: 'ring', x: d.x, y: d.y - 54, r: 14, maxR: 72, color: '#f97316', life: 0.3, maxLife: 0.3 });
-            } else {
+            } else if (d.kind === 'boss' && d.bossPhase === 2) {
+              // Phase 2 Principal Lyra Mech Suit attacks!
+              if (d.attackPattern === 'slam') {
+                d.aiTimer = 0.34;
+                audio.enemyStrike(true);
+                shake(0.32, 9.5);
+                effects.push({ kind: 'ring', x: d.x, y: d.y - 10, r: 22, maxR: 205, color: '#c084fc', life: 0.46, maxLife: 0.46 });
+                effects.push({ kind: 'ring', x: d.x, y: d.y - 10, r: 12, maxR: 145, color: '#fde047', life: 0.36, maxLife: 0.36 });
+                spawnDust(d.x, d.y, 18);
+                if (Math.hypot(player.x - d.x, (player.y - d.y) * 1.45) <= 198 && player.z < 56) {
+                  damagePlayer(22, player.x >= d.x ? 1 : -1, true);
+                }
+                d.attackHitDone = true;
+              } else if (d.attackPattern === 'plasma') {
+                d.aiTimer = 0.42;
+                d.attackHitDone = true;
+                audio.enemyStrike(true);
+                shake(0.18, 5);
+                for (let b = 0; b < 2; b++) {
+                  enemyProjectiles.push({
+                    kind: 'plasma_beam',
+                    x: d.x + d.facing * (76 + b * 48),
+                    y: d.y + (b === 0 ? -6 : 8),
+                    z: 62 - b * 14,
+                    vx: d.facing * 520,
+                    facing: d.facing,
+                    color: '#a855f7',
+                    core: '#fde047',
+                    damage: 16,
+                    radius: 30,
+                    heavy: true,
+                    life: 1.5,
+                  });
+                }
+              } else if (d.attackPattern === 'charge') {
+                d.aiTimer = 0.48;
+                d.vx = d.facing * 590;
+                audio.enemyStrike(true);
+                effects.push({ kind: 'ring', x: d.x, y: d.y - 78, r: 16, maxR: 88, color: '#f97316', life: 0.3, maxLife: 0.3 });
+              } else {
+                d.aiTimer = 0.28;
+                d.vx = d.facing * 185;
+                audio.enemyStrike(true);
+                effects.push({ kind: 'slash_arc', x: d.x + d.facing * 92, y: d.y - 72, facing: d.facing, color: '#c084fc', life: 0.2, maxLife: 0.2 });
+              }
+            } else if (d.isRanged) {
+              // Ranged Faculty Robots (Hall Monitor Drone, Automaton Professor, Librarian Construct)
               d.aiTimer = d.strikeDur;
-              d.vx = d.facing * (d.kind === 'boss' ? 175 : d.kind === 'striker' ? 155 : 115);
-              audio.enemyStrike(d.kind === 'boss' || d.kind === 'enforcer');
-              effects.push({ kind: 'slash_arc', x: d.x + d.facing * (d.atkRange * 0.65), y: d.y - 52, facing: d.facing, color: d.kind === 'boss' ? '#f43f5e' : '#fb7185', life: 0.18, maxLife: 0.18 });
+              d.attackHitDone = true;
+              audio.enemyStrike(false);
+              enemyProjectiles.push({
+                kind: d.projKind || 'rune_bolt',
+                x: d.x + d.facing * 42,
+                y: d.y,
+                z: 48 + (d.hoverHeight || 0) * 0.6,
+                vx: d.facing * (d.projSpeed || 380),
+                facing: d.facing,
+                color: d.projColor || '#a855f7',
+                core: d.projCore || '#fde047',
+                damage: d.atkDamage,
+                radius: 22,
+                heavy: false,
+                life: 1.5,
+              });
+            } else {
+              // Heavy Melee Bruiser (Gym Coach Mech)
+              d.aiTimer = d.strikeDur;
+              d.vx = d.facing * 155;
+              audio.enemyStrike(true);
+              effects.push({ kind: 'slash_arc', x: d.x + d.facing * (d.atkRange * 0.72), y: d.y - 62, facing: d.facing, color: '#f59e0b', life: 0.2, maxLife: 0.2 });
             }
           }
         } else if (d.aiState === 'strike') {
           d.aiTimer -= dt;
           if (d.kind === 'boss' && d.attackPattern === 'charge') {
-            d.vx = d.facing * 590;
-            if (Math.random() < 0.6) spawnDust(d.x - d.facing * 26, d.y, 1);
-            if (!d.attackHitDone && Math.abs(player.x - d.x) < 68 && Math.abs(player.y - d.y) < 38 && player.z < 56) {
+            d.vx = d.facing * 560;
+            if (Math.random() < 0.65) spawnDust(d.x - d.facing * 32, d.y, 1);
+            if (!d.attackHitDone && Math.abs(player.x - d.x) < 82 && Math.abs(player.y - d.y) < 42 && player.z < 64) {
               d.attackHitDone = true;
-              damagePlayer(18, d.facing, true);
+              damagePlayer(20, d.facing, true);
             }
           } else if (!d.attackHitDone) {
-            const reach = d.atkRange + 16;
-            const inFront = (player.x - d.x) * d.facing >= -14 && Math.abs(player.x - d.x) <= reach;
-            if (inFront && absY <= 34 && player.z < 48) {
+            const reach = d.atkRange + 18;
+            const inFront = (player.x - d.x) * d.facing >= -16 && Math.abs(player.x - d.x) <= reach;
+            if (inFront && absY <= 36 && player.z < 52) {
               d.attackHitDone = true;
-              damagePlayer(d.atkDamage, d.facing, d.kind === 'boss' || d.kind === 'enforcer');
+              damagePlayer(d.atkDamage, d.facing, d.kind === 'boss' || d.heavyArmor);
             }
           }
           if (d.aiTimer <= 0) {
             d.aiState = 'recover';
             d.aiTimer = d.recoverDur;
-            d.attackCd = d.kind === 'boss' ? (stageState.bossEnraged ? 0.65 : 0.95) : d.kind === 'striker' ? 0.85 : 1.15;
+            d.attackCd = d.kind === 'boss' ? (d.bossPhase === 2 ? 0.72 : 0.92) : d.isRanged ? 1.45 : 1.15;
           }
         } else if (d.aiState === 'recover') {
           d.aiTimer -= dt;
@@ -3348,52 +3597,89 @@
             d.aiState = 'stalk';
           }
         } else {
-          // Stalk smoothly toward a flanking melee lane position around the player
           d.facing = distX >= 0 ? 1 : -1;
-          const desiredX = Math.max(95, Math.min(STAGE_WIDTH - 95, player.x + d.flankSide * (d.atkRange * 0.82)));
-          const desiredY = Math.max(LANE_MIN_Y + 8, Math.min(LANE_MAX_Y - 8, player.y + (absX < 180 ? 0 : d.laneBias)));
+
+          // Librarian Construct: Support ability — projects protective cyan energy shields onto nearby allies!
+          if (d.isSupport && d.supportCd <= 0 && absX < 540) {
+            const allyTarget = dummies.find(
+              (o) => o !== d && !o.dead && o.shieldHp <= 0 && Math.abs(o.x - d.x) < 380
+            );
+            if (allyTarget) {
+              d.aiState = 'shield';
+              d.aiTimer = 0.62;
+              d.supportCd = d.shieldCd || 6.2;
+              allyTarget.shieldHp = d.shieldAmount || 42;
+              allyTarget.shieldMax = d.shieldAmount || 42;
+              allyTarget.shieldTimer = 11;
+              audio.pickupHeal();
+              effects.push({ kind: 'ring', x: allyTarget.x, y: allyTarget.y - 54, r: 12, maxR: 72, color: '#38bdf8', life: 0.36, maxLife: 0.36 });
+              addFloatText(d.x, d.y - 125, 'AEGIS WARD!', '#38bdf8');
+              addFloatText(allyTarget.x, allyTarget.y - 110, '+SHIELD', '#7dd3fc');
+              continue;
+            }
+          }
+
+          const desiredDist = d.kind === 'boss'
+            ? (d.bossPhase === 2 ? 128 : 240)
+            : (d.preferredRange || d.atkRange * 0.84);
+          const maxEnemyX = d.kind === 'boss' || d.x >= BOSS_ARENA_X - 40 ? STAGE_WIDTH - 95 : BOSS_ARENA_X - 90;
+          const desiredX = Math.max(95, Math.min(maxEnemyX, player.x + d.flankSide * desiredDist));
+          const desiredY = Math.max(LANE_MIN_Y + 8, Math.min(LANE_MAX_Y - 8, player.y + (absX < 210 ? 0 : d.laneBias)));
           const mx = desiredX - d.x;
           const my = desiredY - d.y;
           const distToSlot = Math.hypot(mx, my);
 
-          // Boss enraged bull-rush trigger from mid-range!
-          if (d.kind === 'boss' && stageState.bossEnraged && d.attackCd <= 0 && absX >= 175 && absX <= 460 && absY <= 42 && d.attackCount % 3 === 2) {
-            d.attackCount++;
-            d.attackPattern = 'charge';
-            d.aiState = 'windup';
-            d.aiTimer = 0.62;
-            d.chargeTargetX = player.x;
-            addFloatText(d.x, d.y - 142, 'CHARGE!', '#fb923c');
-          } else if (absX <= d.atkRange + 14 && absY <= 28 && d.attackCd <= 0) {
+          if (d.kind === 'boss' && d.bossPhase === 1 && d.attackCd <= 0 && absX <= 460 && absY <= 72) {
             d.attackCount++;
             d.aiState = 'windup';
-            if (d.kind === 'boss' && d.attackCount % 3 === 0) {
+            if (d.attackCount % 2 === 0) {
+              d.attackPattern = 'sigil';
+              d.aiTimer = 0.62;
+              addFloatText(d.x, d.y - 160, 'ARCANE SIGIL!', '#c084fc');
+            } else {
+              d.attackPattern = 'rift';
+              d.aiTimer = 0.52;
+              addFloatText(d.x, d.y - 160, 'RIFT SLASH!', '#fde047');
+            }
+          } else if (d.kind === 'boss' && d.bossPhase === 2 && d.attackCd <= 0 && absX <= 520 && absY <= 52) {
+            d.attackCount++;
+            d.aiState = 'windup';
+            if (absX > 210 && d.attackCount % 3 === 1) {
+              d.attackPattern = 'plasma';
+              d.aiTimer = 0.64;
+              addFloatText(d.x, d.y - 210, 'PLASMA BARRAGE!', '#c084fc');
+            } else if (absX > 180 && d.attackCount % 3 === 2) {
+              d.attackPattern = 'charge';
+              d.aiTimer = 0.62;
+              addFloatText(d.x, d.y - 210, 'MECH CHARGE!', '#fb923c');
+            } else {
               d.attackPattern = 'slam';
               d.aiTimer = 0.72;
-              addFloatText(d.x, d.y - 142, 'SHOCKWAVE!', '#f43f5e');
-            } else {
-              d.attackPattern = 'strike';
-              d.aiTimer = d.windupDur;
+              addFloatText(d.x, d.y - 210, 'HYDRAULIC SLAM!', '#f43f5e');
             }
-          } else if (distToSlot > 10) {
+          } else if (d.kind !== 'boss' && absX <= d.atkRange && absY <= (d.isRanged ? 34 : 28) && d.attackCd <= 0) {
+            d.attackCount++;
+            d.attackPattern = d.isRanged ? 'ranged' : 'strike';
+            d.aiState = 'windup';
+            d.aiTimer = d.windupDur;
+          } else if (distToSlot > 12) {
             d.aiState = 'stalk';
-            const moveSpd = d.speed;
-            d.x = Math.max(95, Math.min(STAGE_WIDTH - 95, d.x + (mx / distToSlot) * moveSpd * dt));
+            const moveSpd = d.kind === 'boss' && d.bossPhase === 2 ? (d.phase2Speed || 132) : d.speed;
+            d.x = Math.max(95, Math.min(maxEnemyX, d.x + (mx / distToSlot) * moveSpd * dt));
             d.y = Math.max(LANE_MIN_Y + 8, Math.min(LANE_MAX_Y - 8, d.y + (my / distToSlot) * (moveSpd * 0.72) * dt));
-            d.walkPhase += dt * (d.kind === 'striker' ? 13 : 9.5);
+            d.walkPhase += dt * 9.5;
           } else {
             d.aiState = 'idle';
           }
         }
       } else if (d.hurtTimer > 0 || d.downTimer > 0 || d.snareTimer > 0) {
-        if (d.aiState === 'strike' || d.aiState === 'recover') {
+        if (d.aiState === 'strike' || d.aiState === 'recover' || d.aiState === 'shield') {
           d.aiState = 'stalk';
           d.aiTimer = 0;
         }
       }
 
       if (d.snareTimer > 0) {
-        // Immobilized by TJ's thrown bolas!
         d.vx *= Math.pow(0.0004, dt);
       }
       d.x = Math.max(95, Math.min(STAGE_WIDTH - 95, d.x + d.vx * dt));
@@ -3401,12 +3687,10 @@
 
       if (d.z > 0 || d.vz !== 0) {
         d.z += d.vz * dt;
-        // Slightly floatier gravity on juggled enemies so air combos connect smoothly
         d.vz -= GRAVITY * (d.spiked ? 1.1 : 0.72) * dt;
         if (d.z <= 0) {
           d.z = 0;
           if (d.spiked) {
-            // Ground Bounce!!
             d.spiked = false;
             d.vz = 250;
             d.downTimer = 0;
@@ -3469,162 +3753,93 @@
 
   // ===== RENDERING =====
   function drawStageBackground() {
-    const W = VIEW_W;
-    const H = VIEW_H;
-
-    const sky = ctx.createLinearGradient(0, 0, 0, LANE_MIN_Y);
-    sky.addColorStop(0, '#090e1f');
-    sky.addColorStop(0.55, '#152242');
-    sky.addColorStop(1, '#24355a');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, LANE_MIN_Y);
-
-    for (const s of stars) {
-      const sx = ((s.x - cameraX * 0.12) % W + W) % W;
-      const alpha = 0.45 + 0.45 * Math.sin(worldTime * 2.2 + s.phase);
-      ctx.fillStyle = `rgba(220, 236, 255, ${alpha.toFixed(2)})`;
-      ctx.fillRect(Math.floor(sx), s.y, s.size, s.size);
+    if (CURRENT_LEVEL && CURRENT_LEVEL.drawStageBackground) {
+      CURRENT_LEVEL.drawStageBackground(ctx, {
+        VIEW_W,
+        VIEW_H,
+        LANE_MIN_Y,
+        LANE_MAX_Y,
+        cameraX,
+        worldTime,
+        bossEnraged: stageState.bossEnraged,
+      });
     }
+  }
 
-    const planetX = 830 - cameraX * 0.14;
-    const planetY = 90;
-    ctx.save();
-    const pGrad = ctx.createRadialGradient(planetX - 13, planetY - 11, 7, planetX, planetY, 42);
-    pGrad.addColorStop(0, '#93c5fd');
-    pGrad.addColorStop(0.6, '#4f46e5');
-    pGrad.addColorStop(1, '#1e1b4b');
-    ctx.fillStyle = pGrad;
-    ctx.beginPath();
-    ctx.arc(planetX, planetY, 40, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(246, 198, 86, 0.45)';
-    ctx.lineWidth = 3.8;
-    ctx.beginPath();
-    ctx.ellipse(planetX, planetY + 2, 68, 14, -0.22, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+  function drawSigilHazards() {
+    for (const h of sigilHazards) {
+      const progress = 1 - Math.max(0, h.timer / h.maxTimer);
+      const pulse = 0.6 + 0.4 * Math.sin(worldTime * 22);
+      ctx.save();
+      ctx.fillStyle = `rgba(168, 85, 247, ${(0.14 + 0.24 * progress).toFixed(2)})`;
+      ctx.strokeStyle = progress > 0.72 ? '#fde047' : '#c084fc';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.ellipse(h.x, h.y + 2, h.radius, h.radius * 0.42, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
 
-    ctx.save();
-    for (const b of skyline) {
-      const sx = b.x - cameraX * 0.3;
-      if (sx + b.w < -40 || sx > W + 40) continue;
-      const by = 256 - b.h;
-      ctx.fillStyle = '#111b33';
-      ctx.fillRect(sx, by, b.w, b.h + 40);
-      if (b.spire) {
-        ctx.fillRect(sx + b.w / 2 - 2, by - 22, 4, 22);
-        ctx.fillStyle = 'rgba(87, 216, 255, 0.7)';
-        ctx.fillRect(sx + b.w / 2 - 2, by - 24, 4, 4);
-      }
-      ctx.fillStyle = b.lit ? 'rgba(246, 198, 86, 0.22)' : 'rgba(87, 216, 255, 0.18)';
-      for (let wy = by + 11; wy < 240; wy += 17) {
-        for (let wx = sx + 9; wx < sx + b.w - 13; wx += 15) {
-          ctx.fillRect(wx, wy, 5.5, 7.5);
-        }
-      }
-    }
-    ctx.restore();
-
-    ctx.save();
-    ctx.translate(-cameraX, 0);
-
-    const wallGrad = ctx.createLinearGradient(0, 224, 0, LANE_MIN_Y);
-    wallGrad.addColorStop(0, '#1e2c49');
-    wallGrad.addColorStop(1, '#141e35');
-    ctx.fillStyle = wallGrad;
-    ctx.fillRect(0, 226, STAGE_WIDTH, LANE_MIN_Y - 226);
-
-    ctx.fillStyle = '#334870';
-    ctx.fillRect(0, 220, STAGE_WIDTH, 7.5);
-    ctx.fillStyle = '#57d8ff';
-    ctx.fillRect(0, 227.5, STAGE_WIDTH, 2);
-
-    for (let sx = 120; sx < STAGE_WIDTH; sx += 360) {
-      const isBossZone = sx >= BOSS_ARENA_X;
-      const sectorName =
-        sx < 1300 ? 'SECTOR 01 · STARPORT GATE' :
-        sx < 2550 ? 'SECTOR 02 · NEON PLAZA' :
-        sx < BOSS_ARENA_X ? 'SECTOR 03 · CARGO OVERPASS' :
-        'FINAL SECTOR · BOSS ARENA';
-      ctx.fillStyle = isBossZone ? '#3b1d2e' : '#243456';
-      ctx.fillRect(sx - 19, 214, 38, LANE_MIN_Y - 214);
-      ctx.fillStyle = isBossZone ? '#be123c' : '#3b5280';
-      ctx.fillRect(sx - 15, 218, 7.5, LANE_MIN_Y - 220);
-
-      ctx.fillStyle = isBossZone ? '#1d0b16' : '#0e1629';
-      ctx.fillRect(sx + 48, 244, 186, 42);
-      ctx.strokeStyle = isBossZone ? 'rgba(244, 63, 94, 0.78)' : 'rgba(246, 198, 86, 0.55)';
+      const innerR = Math.max(6, h.radius * (1 - progress * 0.85));
+      ctx.strokeStyle = `rgba(253, 224, 71, ${(0.45 + 0.5 * pulse).toFixed(2)})`;
       ctx.lineWidth = 2;
-      ctx.strokeRect(sx + 48, 244, 186, 42);
-      ctx.fillStyle = isBossZone ? '#fda4af' : '#ffe18d';
-      ctx.font = 'bold 11.5px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(sx === 120 ? 'THE FATED FIVE' : sectorName, sx + 141, 263);
-      ctx.fillStyle = isBossZone ? '#fb7185' : '#7dd3fc';
-      ctx.font = 'bold 9.5px system-ui, sans-serif';
-      ctx.fillText(isBossZone ? 'WARNING · HIGH THREAT' : `${sx}m · PROMENADE`, sx + 141, 279);
-
-      ctx.fillStyle = isBossZone ? '#881337' : '#475f8c';
-      ctx.fillRect(sx - 3.5, 160, 7, 56);
-      ctx.fillStyle = isBossZone ? '#fb7185' : '#fef08a';
+      ctx.setLineDash([7, 5]);
       ctx.beginPath();
-      ctx.arc(sx, 158, 7.5, 0, Math.PI * 2);
-      ctx.fill();
-      const lg = ctx.createRadialGradient(sx, 158, 3, sx, 158, 78);
-      lg.addColorStop(0, isBossZone ? 'rgba(244, 63, 94, 0.34)' : 'rgba(254, 240, 138, 0.28)');
-      lg.addColorStop(1, isBossZone ? 'rgba(244, 63, 94, 0)' : 'rgba(254, 240, 138, 0)');
-      ctx.fillStyle = lg;
-      ctx.beginPath();
-      ctx.arc(sx, 158, 78, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    ctx.fillStyle = '#3c4e72';
-    ctx.fillRect(0, LANE_MIN_Y - 11, STAGE_WIDTH, 13);
-    ctx.fillStyle = '#f6c656';
-    for (let cx = 20; cx < STAGE_WIDTH; cx += 88) {
-      ctx.fillStyle = cx >= BOSS_ARENA_X ? '#f43f5e' : '#f6c656';
-      ctx.fillRect(cx, LANE_MIN_Y - 7.5, 40, 3.8);
-    }
-
-    const floorGrad = ctx.createLinearGradient(0, LANE_MIN_Y, 0, H);
-    floorGrad.addColorStop(0, '#27344f');
-    floorGrad.addColorStop(0.55, '#1f2a41');
-    floorGrad.addColorStop(1, '#161f32');
-    ctx.fillStyle = floorGrad;
-    ctx.fillRect(0, LANE_MIN_Y, STAGE_WIDTH, H - LANE_MIN_Y);
-
-    // Subtle crimson floor tint inside Boss Arena
-    ctx.fillStyle = 'rgba(225, 29, 72, 0.08)';
-    ctx.fillRect(BOSS_ARENA_X, LANE_MIN_Y, STAGE_WIDTH - BOSS_ARENA_X, H - LANE_MIN_Y);
-
-    ctx.strokeStyle = 'rgba(130, 165, 225, 0.11)';
-    ctx.lineWidth = 1.5;
-    for (let ly = LANE_MIN_Y + 38; ly < H; ly += 40) {
-      ctx.beginPath();
-      ctx.moveTo(0, ly);
-      ctx.lineTo(STAGE_WIDTH, ly);
+      ctx.ellipse(h.x, h.y + 2, innerR, innerR * 0.42, 0, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
     }
-    for (let gx = 0; gx <= STAGE_WIDTH; gx += 116) {
-      ctx.beginPath();
-      ctx.moveTo(gx, LANE_MIN_Y);
-      ctx.lineTo(gx - 36, H);
-      ctx.stroke();
+  }
+
+  function drawEnemyProjectiles() {
+    for (const ep of enemyProjectiles) {
+      const py = ep.y - ep.z;
+      ctx.save();
+      ctx.translate(ep.x, py);
+      if (ep.facing < 0) ctx.scale(-1, 1);
+
+      ctx.shadowColor = ep.color;
+      ctx.shadowBlur = 12;
+
+      if (ep.kind === 'detention_beam' || ep.kind === 'plasma_beam') {
+        const len = ep.kind === 'plasma_beam' ? 54 : 34;
+        const thk = ep.kind === 'plasma_beam' ? 11 : 7;
+        ctx.fillStyle = ep.color;
+        ctx.beginPath();
+        ctx.roundRect(-len * 0.65, -thk / 2, len, thk, thk / 2);
+        ctx.fill();
+        ctx.fillStyle = ep.core || '#fef08a';
+        ctx.beginPath();
+        ctx.roundRect(-len * 0.5, -thk * 0.24, len * 0.85, thk * 0.48, thk / 4);
+        ctx.fill();
+      } else if (ep.kind === 'rift_wave') {
+        ctx.strokeStyle = '#a855f7';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.arc(-8, 0, 26, -0.95, 0.95);
+        ctx.stroke();
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(-5, 0, 24, -0.82, 0.82);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = ep.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = ep.core || '#fef08a';
+        ctx.beginPath();
+        ctx.arc(0, 0, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, 13.5, worldTime * 6, worldTime * 6 + Math.PI * 1.3);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
-
-    ctx.fillStyle = 'rgba(246, 198, 86, 0.18)';
-    for (let dx = 40; dx < STAGE_WIDTH; dx += 106) {
-      ctx.fillStyle = dx >= BOSS_ARENA_X ? 'rgba(244, 63, 94, 0.24)' : 'rgba(246, 198, 86, 0.18)';
-      ctx.fillRect(dx, 424, 50, 4);
-    }
-
-    ctx.fillStyle = 'rgba(255, 93, 115, 0.35)';
-    ctx.fillRect(36, LANE_MIN_Y, 5.5, LANE_MAX_Y - LANE_MIN_Y + 22);
-    ctx.fillRect(BOSS_ARENA_X, LANE_MIN_Y, 4, LANE_MAX_Y - LANE_MIN_Y + 22);
-    ctx.fillRect(STAGE_WIDTH - 41.5, LANE_MIN_Y, 5.5, LANE_MAX_Y - LANE_MIN_Y + 22);
-
-    ctx.restore();
   }
 
   function drawPickups() {
@@ -3654,41 +3869,89 @@
     }
   }
 
+  function pickEnemySpriteFrame(d) {
+    const isBoss = d.kind === 'boss';
+    const spriteId = isBoss && d.bossPhase === 2 ? 'principal_lyra_mech_p2' : d.spriteId;
+    const seqs = manifest?.[spriteId]?._seqs || {};
+    const pick = (seqKey, fallbackKey, rate = 4.2) => {
+      const arr = seqs[seqKey];
+      if (arr && arr.length > 0) {
+        const idx = Math.floor((worldTime + d.id * 0.37) * rate) % arr.length;
+        return { spriteId, frameKey: arr[idx] };
+      }
+      return { spriteId, frameKey: fallbackKey };
+    };
+
+    if (d.dead || d.downTimer > 0) {
+      if (manifest?.[spriteId]?.ko) return { spriteId, frameKey: 'ko' };
+      return pick('hurt', 'hurt', 1);
+    }
+    if (d.hurtTimer > 0) {
+      return pick('hurt', 'hurt', 1);
+    }
+    if (isBoss && d.aiState === 'phase_transition') {
+      return d.phaseTransTimer > 0.72
+        ? { spriteId: 'principal_lyra_p1', frameKey: 'phase_leap' }
+        : { spriteId: 'principal_lyra_mech_p2', frameKey: 'idle_1' };
+    }
+    if (d.aiState === 'shield') {
+      return pick('shield', 'shield_cast', 2);
+    }
+    if (d.aiState === 'windup') {
+      if (isBoss && d.bossPhase === 2) {
+        return d.attackPattern === 'plasma'
+          ? { spriteId, frameKey: 'idle_1' }
+          : { spriteId, frameKey: 'idle_0' };
+      }
+      return pick('attack_windup', 'idle_1', 3);
+    }
+    if (d.aiState === 'strike') {
+      if (isBoss && d.bossPhase === 2) {
+        if (d.attackPattern === 'plasma') return { spriteId, frameKey: 'plasma_barrage' };
+        if (d.attackPattern === 'slam') return { spriteId, frameKey: 'ground_slam' };
+        return pick('move', 'move_0', 8);
+      }
+      return pick('attack', 'idle_1', 4);
+    }
+    if (d.aiState === 'stalk') {
+      return pick('move', 'move_0', d.kind === 'gym_coach_mech' ? 5.0 : 6.2);
+    }
+    return pick('idle', 'idle_0', 3.0);
+  }
+
   function drawDummy(d) {
     if (d.dead && d.deathFade <= 0) return;
     const x = d.x;
     const y = d.y;
     const z = d.z;
     const flash = d.hurtTimer > 0.12;
-    const knocked = d.downTimer > 0;
     const fading = d.dead || d.respawnTimer > 0;
     const isBoss = d.kind === 'boss';
-    const isEnforcer = d.kind === 'enforcer';
-    const isStriker = d.kind === 'striker';
+    const isMech = isBoss && d.bossPhase === 2 && (d.aiState !== 'phase_transition' || d.phaseTransTimer <= 0.72);
     const isWindup = !fading && d.aiState === 'windup';
-    const isStriking = !fading && d.aiState === 'strike';
-    const walkBob = !fading && d.aiState === 'stalk' && z <= 2 ? -Math.abs(Math.sin(d.walkPhase)) * 5 : 0;
+    const hoverBob = !fading && d.hoverHeight > 0 ? d.hoverHeight + Math.sin(worldTime * 4.4 + d.id) * 5 : 0;
+    const walkBob = !fading && d.aiState === 'stalk' && z <= 2 && d.hoverHeight === 0 ? -Math.abs(Math.sin(d.walkPhase)) * 3 : 0;
 
-    // Boss telegraph floor danger indicators (drawn beneath Boss!)
+    // Boss telegraph floor danger indicators (drawn beneath!)
     if (isBoss && isWindup && d.attackPattern === 'slam') {
       const pulse = 0.65 + 0.35 * Math.sin(worldTime * 26);
       ctx.save();
-      ctx.fillStyle = `rgba(244, 63, 94, ${(0.18 * pulse).toFixed(2)})`;
+      ctx.fillStyle = `rgba(244, 63, 94, ${(0.2 * pulse).toFixed(2)})`;
       ctx.strokeStyle = '#f43f5e';
       ctx.lineWidth = 3;
       ctx.setLineDash([10, 6]);
       ctx.beginPath();
-      ctx.ellipse(x, y + 2, 175, 76, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, y + 2, 195, 82, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
-    } else if (isBoss && isWindup && d.attackPattern === 'charge') {
-      const len = 390;
+    } else if (isBoss && isWindup && (d.attackPattern === 'charge' || d.attackPattern === 'plasma')) {
+      const len = d.attackPattern === 'plasma' ? 520 : 410;
       const x0 = d.facing === 1 ? x : x - len;
       ctx.save();
-      ctx.fillStyle = 'rgba(249, 115, 22, 0.22)';
-      ctx.strokeStyle = '#fb923c';
+      ctx.fillStyle = d.attackPattern === 'plasma' ? 'rgba(168, 85, 247, 0.22)' : 'rgba(249, 115, 22, 0.22)';
+      ctx.strokeStyle = d.attackPattern === 'plasma' ? '#c084fc' : '#fb923c';
       ctx.lineWidth = 2.4;
       ctx.setLineDash([12, 8]);
       ctx.fillRect(x0, y - 24, len, 48);
@@ -3697,161 +3960,113 @@
       ctx.restore();
     }
 
-    ctx.save();
+    // Glowing colored elliptical ground ring + dark shadow beneath EVERY enemy & boss
     const shScale = Math.max(0.42, 1 - z / 340);
-    ctx.fillStyle = 'rgba(5, 8, 18, 0.54)';
+    const rx = (isMech ? d.phase2ShadowRx || 66 : d.shadowRx || 30) * shScale;
+    const ry = (isMech ? d.phase2ShadowRy || 18 : d.shadowRy || 9.5) * shScale;
+    const ringCol = isMech ? '#f43f5e' : (d.ringColor || '#c084fc');
+
+    ctx.save();
+    if (!d.dead) {
+      ctx.strokeStyle = d.shieldHp > 0 ? '#38bdf8' : ringCol;
+      ctx.lineWidth = isMech ? 3.2 : 2.1;
+      ctx.globalAlpha = isWindup ? 0.95 : 0.72;
+      ctx.beginPath();
+      ctx.ellipse(x, y + 2, rx + 4, ry + 2.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(5, 8, 18, 0.56)';
     ctx.beginPath();
-    ctx.ellipse(x, y + 2, (isBoss ? 56 : isEnforcer ? 36 : 27) * shScale, (isBoss ? 16 : 9.5) * shScale, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + 2, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
 
     if (d.dead) {
-      ctx.globalAlpha = Math.max(0, d.deathFade / (isBoss ? 1.4 : 0.75));
+      ctx.globalAlpha = Math.max(0.22, d.deathFade / (isBoss ? 1.8 : 0.95));
     } else if (fading) {
       ctx.globalAlpha = 0.28;
     }
 
-    ctx.translate(x, y - z + walkBob);
-    if (knocked) {
-      ctx.rotate((Math.PI / 2) * (d.wobble >= 0 ? 1 : -1));
-      ctx.translate(0, -15);
-    } else if (z > 6) {
-      ctx.rotate(d.wobble * 0.45);
-    } else {
+    // Phase 2 Transition Visual: Principal Lyra vaults upward as her towering Mech Suit drops into the Sanctum!
+    if (isBoss && d.aiState === 'phase_transition' && d.phaseTransTimer > 0.72) {
+      const mechImg = spriteImages.principal_lyra_mech_p2?.idle_0;
+      const mechMeta = manifest?.principal_lyra_mech_p2?.idle_0;
+      if (mechImg && mechMeta) {
+        const ms = d.phase2Scale || 1.12;
+        const mw = mechMeta.w * ms;
+        const mh = mechMeta.h * ms;
+        const maxX = mechMeta.anchorX * ms;
+        ctx.save();
+        ctx.translate(Math.round(x), Math.round(y - d.mechDropZ));
+        ctx.scale(d.facing || -1, 1);
+        ctx.drawImage(mechImg, -maxX, -mh, mw, mh);
+        ctx.restore();
+      }
+      const leapImg = spriteImages.principal_lyra_p1?.phase_leap;
+      const leapMeta = manifest?.principal_lyra_p1?.phase_leap;
+      if (leapImg && leapMeta) {
+        const prog = 1 - (d.phaseTransTimer - 0.72) / 1.03;
+        const arcZ = Math.sin(prog * Math.PI) * 155 + prog * 45;
+        const ls = d.drawScale || 1.02;
+        ctx.save();
+        ctx.translate(Math.round(x - (d.facing || -1) * (1 - prog) * 44), Math.round(y - arcZ));
+        ctx.scale(d.facing || -1, 1);
+        ctx.drawImage(leapImg, -leapMeta.anchorX * ls, -leapMeta.h * ls, leapMeta.w * ls, leapMeta.h * ls);
+        ctx.restore();
+      }
+      ctx.restore();
+      return;
+    }
+
+    const { spriteId, frameKey } = pickEnemySpriteFrame(d);
+    const img = spriteImages[spriteId]?.[frameKey] || spriteImages[spriteId]?.idle_0;
+    const meta = manifest?.[spriteId]?.[frameKey] || manifest?.[spriteId]?.idle_0;
+    const scale = isMech ? (d.phase2Scale || 1.12) : (d.drawScale || 1.0);
+    const drawH = meta ? meta.h * scale : (isMech ? 235 : 132);
+
+    ctx.translate(Math.round(x), Math.round(y - z - hoverBob + walkBob));
+    if (z > 6 && !d.dead) {
       ctx.rotate(d.wobble * 0.25);
     }
 
     const f = d.facing || -1;
     const windupGlow = isWindup && Math.floor(worldTime * 18) % 2 === 0;
 
-    if (isBoss) {
-      // Towering Geometric Placeholder Boss — OVERSEER MK-X!
-      const angry = stageState.bossEnraged;
-      const accent = windupGlow ? '#fde047' : angry ? '#f97316' : '#f43f5e';
-      // Floating shoulder pylons
-      const pylonBob = Math.sin(worldTime * 6) * 5;
-      ctx.fillStyle = flash ? '#ffffff' : '#1e1b2e';
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.roundRect(-62, -126 + pylonBob, 20, 44, 5);
-      ctx.roundRect(42, -126 - pylonBob, 20, 44, 5);
-      ctx.fill();
-      ctx.stroke();
-
-      // Legs
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(-30, -34, 20, 34);
-      ctx.fillRect(10, -34, 20, 34);
-
-      // Massive Armored Torso
-      ctx.fillStyle = flash ? '#ffffff' : angry ? '#3b1520' : '#261a33';
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.moveTo(-42, -124);
-      ctx.lineTo(42, -124);
-      ctx.lineTo(48, -80);
-      ctx.lineTo(34, -32);
-      ctx.lineTo(-34, -32);
-      ctx.lineTo(-48, -80);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Crown & Glowing Visor
-      ctx.fillStyle = accent;
-      ctx.fillRect(f === 1 ? -4 : -28, -110, 32, 11);
-      // Glowing Power Core
-      ctx.shadowColor = accent;
-      ctx.shadowBlur = 16;
-      ctx.beginPath();
-      ctx.arc(0, -72, 13, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.shadowBlur = 0;
-
-      // Placeholder Heavy Strike Arm
-      const armReach = isStriking ? 68 : isWindup ? -18 : 26;
-      ctx.fillStyle = flash ? '#ffffff' : accent;
-      ctx.strokeStyle = '#fff1f2';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.roundRect(f === 1 ? 20 : -20 - Math.abs(armReach) - 22, -92, Math.abs(armReach) + 22, 22, 8);
-      ctx.fill();
-      ctx.stroke();
-    } else if (isEnforcer) {
-      // Heavy Armored Geometric Placeholder Brute
-      const accent = windupGlow ? '#fde047' : '#f59e0b';
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(-18, -24, 13, 24);
-      ctx.fillRect(5, -24, 13, 24);
-      ctx.fillStyle = flash ? '#ffffff' : '#334155';
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 2.8;
-      ctx.beginPath();
-      ctx.roundRect(-28, -96, 56, 74, 10);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = accent;
-      ctx.fillRect(f === 1 ? -2 : -22, -82, 24, 10);
-      // Strike Arm
-      const ext = isStriking ? 44 : isWindup ? -14 : 14;
-      ctx.fillStyle = isStriking ? '#fde047' : accent;
-      ctx.fillRect(f === 1 ? 16 : -16 - (18 + Math.max(0, ext)), -66, 18 + Math.max(0, ext), 16);
-    } else if (isStriker) {
-      // Fast Agile Geometric Placeholder Striker
-      const accent = windupGlow ? '#fde047' : '#38bdf8';
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(-12, -22, 9, 22);
-      ctx.fillRect(3, -22, 9, 22);
-      ctx.fillStyle = flash ? '#ffffff' : '#1e293b';
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(0, -86);
-      ctx.lineTo(22, -54);
-      ctx.lineTo(15, -20);
-      ctx.lineTo(-15, -20);
-      ctx.lineTo(-22, -54);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = accent;
-      ctx.fillRect(f === 1 ? 0 : -18, -68, 18, 7);
-      if (isStriking || isWindup) {
-        const len = isStriking ? 42 : 14;
-        ctx.fillStyle = isStriking ? '#e0f2fe' : '#fde047';
-        ctx.fillRect(f === 1 ? 10 : -10 - len, -54, len, 10);
+    if (img && meta) {
+      const dw = meta.w * scale;
+      const dh = meta.h * scale;
+      const ax = meta.anchorX * scale;
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.scale(f, 1);
+      if (flash) {
+        ctx.filter = 'brightness(1.9) contrast(1.15)';
+      } else if (windupGlow) {
+        ctx.filter = 'brightness(1.25) saturate(1.2)';
       }
-    } else {
-      // Raider Grunt Placeholder Fighter
-      const accent = windupGlow ? '#fde047' : '#fb7185';
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(-14, -22, 10, 22);
-      ctx.fillRect(4, -22, 10, 22);
-      ctx.fillStyle = flash ? '#ffffff' : '#2d1e33';
-      ctx.strokeStyle = accent;
+      ctx.drawImage(img, -ax, -dh, dw, dh);
+      ctx.restore();
+    }
+
+    // Glowing Cyan-Gold Protective Energy Shield Dome (cast by Librarian Construct!)
+    if (!fading && d.shieldHp > 0) {
+      const shR = isMech ? 102 : d.kind === 'gym_coach_mech' ? 66 : 56;
+      const pulse = 0.72 + 0.28 * Math.sin(worldTime * 7 + d.id);
+      ctx.save();
+      ctx.translate(0, -drawH * 0.48);
+      const sg = ctx.createRadialGradient(0, 0, shR * 0.45, 0, 0, shR);
+      sg.addColorStop(0, 'rgba(56, 189, 248, 0.04)');
+      sg.addColorStop(0.75, `rgba(56, 189, 248, ${(0.22 * pulse).toFixed(2)})`);
+      sg.addColorStop(1, `rgba(224, 242, 254, ${(0.55 * pulse).toFixed(2)})`);
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(0, 0, shR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(125, 211, 252, ${(0.8 * pulse).toFixed(2)})`;
       ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.roundRect(-20, -76, 40, 56, 8);
-      ctx.fill();
       ctx.stroke();
-      // Visor facing player
-      ctx.fillStyle = accent;
-      ctx.fillRect(f === 1 ? 0 : -20, -64, 20, 8);
-      // Head dome
-      ctx.fillStyle = flash ? '#ffffff' : '#43284a';
-      ctx.strokeStyle = accent;
-      ctx.beginPath();
-      ctx.arc(0, -84, 13, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      // Basic Attack Strike Arm
-      const armLen = isStriking ? 42 : isWindup ? 14 : 16;
-      const armX = f === 1 ? (isWindup ? -6 : 14) : (isWindup ? -8 : -14 - armLen);
-      ctx.fillStyle = isStriking ? '#fde047' : accent;
-      ctx.beginPath();
-      ctx.roundRect(armX, -58, armLen, 12, 5);
-      ctx.fill();
+      ctx.restore();
     }
 
     ctx.restore();
@@ -3859,7 +4074,7 @@
     // Overhead crisp "!" attack telegraph alert!
     if (isWindup) {
       ctx.save();
-      const alertY = y - z - (isBoss ? 156 : isEnforcer ? 122 : 112);
+      const alertY = y - z - hoverBob - drawH - 16;
       ctx.font = '900 18px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = windupGlow ? '#fde047' : '#f43f5e';
@@ -3871,19 +4086,17 @@
     }
 
     if (!fading && d.snareTimer > 0) {
-      // Glowing tangled golden bola cords immobilizing the dummy!
       ctx.save();
       ctx.strokeStyle = '#fbbf24';
       ctx.shadowColor = '#f59e0b';
       ctx.shadowBlur = 10;
       ctx.lineWidth = 3;
-      const sy = y - z - 36;
+      const sy = y - z - hoverBob - 36;
       for (let k = -1; k <= 1; k++) {
         ctx.beginPath();
         ctx.ellipse(x, sy + k * 14, 26, 7.5, k * 0.14, 0, Math.PI * 2);
         ctx.stroke();
       }
-      // Twin dangling golden weighted bola spheres
       ctx.fillStyle = '#fde047';
       ctx.beginPath();
       ctx.arc(x - 24, sy + 12, 5.5, 0, Math.PI * 2);
@@ -3894,8 +4107,7 @@
 
     const isStratPreview = player.state === 'special_charging' && currentHero().specialKind === 'stratagem' && player.stratagemTargets.includes(d.id);
     if (!fading && (d.stratagemMarked || isStratPreview)) {
-      // Pulsing golden Stratagem highlight aura + rotating tactical crosshair reticle!
-      const cy = y - z - 52;
+      const cy = y - z - hoverBob - drawH * 0.5;
       const pulse = 1 + Math.sin(worldTime * 11) * 0.08;
       const r = 34 * pulse;
       ctx.save();
@@ -3904,7 +4116,6 @@
       ctx.shadowBlur = 14;
       ctx.lineWidth = 2.4;
 
-      // Rotating outer reticle arcs
       ctx.translate(x, cy);
       ctx.rotate(worldTime * (isStratPreview ? 4.2 : 2.1));
       for (let k = 0; k < 4; k++) {
@@ -3913,7 +4124,6 @@
         ctx.arc(0, 0, r, a0, a0 + 0.9);
         ctx.stroke();
       }
-      // Crisp inner crosshair ticks
       ctx.beginPath();
       ctx.moveTo(-r - 7, 0); ctx.lineTo(-r + 6, 0);
       ctx.moveTo(r - 6, 0); ctx.lineTo(r + 7, 0);
@@ -3924,19 +4134,24 @@
     }
 
     if (!fading && !isBoss) {
-      const barY = y - z - (isEnforcer ? 114 : 106);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-      ctx.fillRect(x - 27, barY, 54, 6.8);
+      const barY = y - z - hoverBob - drawH - 12;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.fillRect(x - 30, barY, 60, 7.2);
       const pct = Math.max(0, d.hp / d.maxHp);
       ctx.fillStyle = pct > 0.45 ? '#4ade80' : '#f87171';
-      ctx.fillRect(x - 26, barY + 1, 52 * pct, 4.8);
-      ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
-      ctx.font = 'bold 9.8px system-ui, sans-serif';
+      ctx.fillRect(x - 29, barY + 1, 58 * pct, 5.2);
+      if (d.shieldHp > 0 && d.shieldMax > 0) {
+        const sPct = Math.min(1, d.shieldHp / d.shieldMax);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(x - 29, barY - 3, 58 * sPct, 3);
+      }
+      ctx.fillStyle = '#fde047';
+      ctx.font = '900 9.5px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(d.label, x, barY - 4);
+      ctx.fillText(d.label, x, barY - (d.shieldHp > 0 ? 6 : 4));
 
       // Status badges above enemy (SNARED and/or +50% CRIT)
-      let tagY = barY - 17;
+      let tagY = barY - (d.shieldHp > 0 ? 19 : 17);
       if (d.stratagemMarked || isStratPreview) {
         const txt = isStratPreview ? 'HIGHLIGHTED' : '+50% CRIT';
         ctx.save();
@@ -5148,7 +5363,16 @@
     const anchorX = meta.anchorX * baseScale;
     const bobY = ally.state === 'walk' ? -Math.abs(Math.sin(ally.walkCycle)) * 2.5 : 0;
 
-    // Ground shadow
+    // Glowing colored elliptical ground ring + shadow beneath every party hero
+    ctx.save();
+    ctx.strokeStyle = hero.accent;
+    ctx.lineWidth = 2.0;
+    ctx.globalAlpha = 0.62;
+    ctx.beginPath();
+    ctx.ellipse(x, y + 2, hero.id === 'spree' ? 56 : hero.id === 'remy' ? 30 : 34, hero.id === 'spree' ? 15 : 11, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
     ctx.fillStyle = 'rgba(5, 8, 18, 0.48)';
     ctx.beginPath();
     ctx.ellipse(x, y + 2, hero.id === 'spree' ? 52 : hero.id === 'remy' ? 26 : 30, hero.id === 'spree' ? 13 : 10, 0, 0, Math.PI * 2);
@@ -5194,6 +5418,7 @@
     ctx.save();
     ctx.translate(-cameraX, 0);
 
+    drawSigilHazards();
     drawPickups();
     const drawables = [
       { y: player.y, draw: drawPlayer },
@@ -5208,31 +5433,35 @@
 
     drawEffects();
     drawProjectiles();
+    drawEnemyProjectiles();
     drawParticlesAndTexts();
     ctx.restore();
 
     const isMobileLandscape = isForcedLandscape() || (window.innerHeight <= 540 && window.innerWidth > window.innerHeight);
-    const mapW = 192;
-    const mapH = 7.5;
+    const mapW = 196;
+    const mapH = 8;
     const mx = VIEW_W - mapW - 16;
     const my = isMobileLandscape ? 92 : 14;
-    ctx.fillStyle = 'rgba(11, 16, 32, 0.76)';
+    ctx.fillStyle = 'rgba(11, 16, 32, 0.78)';
     ctx.beginPath();
     ctx.roundRect(mx - 6, my - 5, mapW + 12, mapH + 10, 5);
     ctx.fill();
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.25)';
-    ctx.fillRect(mx, my, mapW, mapH);
-    // Subtle crimson tint on Boss Arena end of minimap
+    // 3 Nexus Academy Zone segments on minimap (Courtyard / Hallway / Sanctum)
+    const hallX = mx + ((CURRENT_LEVEL?.zoneHallwayX || 1820) / STAGE_WIDTH) * mapW;
     const bossStartX = mx + (BOSS_ARENA_X / STAGE_WIDTH) * mapW;
-    ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
+    ctx.fillStyle = 'rgba(168, 85, 247, 0.25)';
+    ctx.fillRect(mx, my, hallX - mx, mapH);
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
+    ctx.fillRect(hallX, my, bossStartX - hallX, mapH);
+    ctx.fillStyle = stageState.bossEnraged ? 'rgba(244, 63, 94, 0.38)' : 'rgba(250, 204, 21, 0.28)';
     ctx.fillRect(bossStartX, my, mx + mapW - bossStartX, mapH);
     for (const d of dummies) {
       if (d.dead || d.respawnTimer > 0) continue;
       if (d.kind === 'boss') {
-        ctx.fillStyle = stageState.bossEnraged ? '#fb923c' : '#f43f5e';
+        ctx.fillStyle = d.bossPhase === 2 ? '#f43f5e' : '#c084fc';
         ctx.fillRect(mx + (d.x / STAGE_WIDTH) * mapW - 3.5, my - 2, 7, mapH + 4);
       } else {
-        ctx.fillStyle = d.kind === 'enforcer' ? '#f59e0b' : d.kind === 'striker' ? '#38bdf8' : '#f87171';
+        ctx.fillStyle = d.minimapColor || '#fb7185';
         ctx.fillRect(mx + (d.x / STAGE_WIDTH) * mapW - 1.8, my + 1, 3.6, mapH - 2);
       }
     }

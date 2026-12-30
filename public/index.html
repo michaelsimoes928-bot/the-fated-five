@@ -17,9 +17,9 @@
       <div class="select-backdrop"></div>
       <div class="select-container">
         <header class="title-header">
-          <p class="eyebrow">ARCADE TRAINING STAGE</p>
+          <p class="eyebrow">LEVEL 1 · THE NEXUS ACADEMY</p>
           <h1 class="game-title">THE FATED FIVE</h1>
-          <p class="subtitle">Choose your hero to walk the promenade and test jumps, attacks &amp; specials</p>
+          <p class="subtitle">Storm the interdimensional academy, dismantle the Corrupted Faculty Robots &amp; confront Principal Lyra</p>
         </header>
 
         <div id="roster-grid" class="roster-grid" role="listbox" aria-label="Pickable Characters"></div>
@@ -55,6 +55,11 @@
             <div class="player-name-row">
               <strong id="hud-name">SPREE</strong>
               <span id="hud-role">Unitar Solarian</span>
+              <span class="action-pips" id="action-pips" title="Pathfinder 3-Action Economy Pips (Chaining 3 actions boosts damage!)">
+                <i class="act-pip ready"></i>
+                <i class="act-pip ready"></i>
+                <i class="act-pip ready"></i>
+              </span>
             </div>
             <div class="bar-track hp-track">
               <div id="hud-hp" class="bar-fill hp-fill" style="width: 100%"></div>
@@ -97,6 +102,11 @@
         <div id="move-callout" class="move-callout" aria-live="polite"></div>
         <div id="combo-chain" class="combo-chain hidden" aria-live="polite"></div>
 
+        <div id="zone-pill" class="zone-pill" aria-live="polite">
+          <span class="zone-code" id="zone-code">ZONE 01</span>
+          <strong class="zone-name" id="zone-name">ACADEMY COURTYARD</strong>
+        </div>
+
         <!-- Arcade Advance Arrow (flashes when zone is clear and enemies/boss wait ahead) -->
         <div id="go-arrow" class="go-arrow hidden" aria-hidden="true">
           <span>GO</span>
@@ -106,9 +116,9 @@
         <!-- Boss Health Bar Overlay -->
         <div id="boss-hud" class="boss-hud hidden" aria-live="polite">
           <div class="boss-hud-header">
-            <span class="boss-badge" id="boss-phase">BOSS</span>
-            <strong id="boss-name">OVERSEER MK-X</strong>
-            <span class="boss-hp-num" id="boss-hp-text">760 / 760</span>
+            <span class="boss-badge" id="boss-phase">PHASE 1</span>
+            <strong id="boss-name">PRINCIPAL LYRA</strong>
+            <span class="boss-hp-num" id="boss-hp-text">860 / 860</span>
           </div>
           <div class="boss-bar-track">
             <div id="boss-hp-fill" class="boss-bar-fill" style="width: 100%"></div>
@@ -118,9 +128,9 @@
         <!-- Stage Clear Victory Overlay -->
         <div id="victory-overlay" class="victory-overlay hidden" role="dialog" aria-label="Stage Clear">
           <div class="victory-card">
-            <p class="victory-eyebrow">STARPORT PROMENADE SECURED</p>
+            <p class="victory-eyebrow">LEVEL 1 · THE NEXUS ACADEMY LIBERATED</p>
             <h2 class="victory-title">STAGE CLEAR!</h2>
-            <p class="victory-sub" id="victory-sub">OVERSEER MK-X DEFEATED</p>
+            <p class="victory-sub" id="victory-sub">PRINCIPAL LYRA'S MECH SUIT DEFEATED</p>
             <div class="victory-stats" id="victory-stats"></div>
             <div class="victory-actions">
               <button id="btn-play-again" class="btn-play" type="button">PLAY AGAIN</button>
@@ -172,6 +182,7 @@
 
   <script src="./js/audio.js"></script>
   <script src="./js/characters.js"></script>
+  <script src="./js/levels/level1_nexus_academy.js"></script>
   <script src="./js/game.js"></script>
 </body>
 </html>
