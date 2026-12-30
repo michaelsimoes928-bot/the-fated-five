@@ -929,6 +929,43 @@
     ctx.restore();
   }
 
+  const BOSS_CUTSCENE = [
+    {
+      speaker: 'PRINCIPAL LYRA',
+      title: 'NEXUS ACADEMY · SANCTUM',
+      portrait: 'principal_lyra_p1',
+      frame: 'idle_0',
+      pose: 'idle_0',
+      text: "Hold it right there, 'Fated Five.' Welcome to MY Nexus Academy. Did you really think you could smash through my faculty and waltz into my Sanctum?",
+    },
+    {
+      speaker: 'PRINCIPAL LYRA',
+      title: 'VENGEANCE FOR TOMMEN',
+      portrait: 'principal_lyra_p1',
+      frame: 'sigil_windup',
+      pose: 'sigil_windup',
+      shake: true,
+      text: "You don't even remember, do you? A long time ago, you stepped on my beloved TOMMEN with a giant suit of mech armor—crushed him beneath your steel boots like he was nothing!",
+    },
+    {
+      speaker: 'PRINCIPAL LYRA',
+      title: 'EVIL BODY-SWAPPED PRINCIPAL',
+      portrait: 'principal_lyra_p1',
+      frame: 'idle_1',
+      pose: 'idle_1',
+      text: "I stole this body, replaced every last teacher with obedient machines, and turned this entire academy into a trap for ONE purpose: revenge for my beloved Tommen!",
+    },
+    {
+      speaker: 'PRINCIPAL LYRA',
+      title: 'FINAL EXPULSION',
+      portrait: 'principal_lyra_p1',
+      frame: 'rift_slash',
+      pose: 'rift_slash',
+      shake: true,
+      text: "My Corrupted Faculty will tear you apart—and when you push me far enough, I'll step on YOU in a giant mech suit of my own. Faculty—EXPEL THEM PERMANENTLY!",
+    },
+  ];
+
   window.FATED_LEVELS.level1 = {
     id: 'level1',
     code: 'LEVEL 1',
@@ -939,6 +976,7 @@
     bossArenaX: BOSS_ARENA_X,
     bossNameP1: 'PRINCIPAL LYRA',
     bossNameP2: "PRINCIPAL LYRA · MECH SUIT",
+    bossCutscene: BOSS_CUTSCENE,
     enemyArchetypes: ENEMY_ARCHETYPES,
     enemySpawns: ENEMY_SPAWNS,
     getZoneInfo,

@@ -1641,6 +1641,203 @@ html, body {
   }
 }
 
+/* ===== CINEMATIC BOSS CUTSCENE OVERLAY ===== */
+.cutscene-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 24;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 0 22px 20px;
+  pointer-events: auto;
+}
+
+.cutscene-overlay.hidden {
+  display: none;
+}
+
+.cutscene-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 40px;
+  background: linear-gradient(180deg, rgba(4, 6, 16, 0.96), rgba(7, 10, 24, 0.88));
+  border-color: rgba(192, 132, 252, 0.35);
+  pointer-events: none;
+}
+
+.cutscene-bar.top {
+  top: 0;
+  border-bottom: 1.5px solid rgba(192, 132, 252, 0.35);
+}
+
+.cutscene-bar.bottom {
+  bottom: 0;
+  height: 46px;
+  border-top: 1.5px solid rgba(250, 204, 21, 0.3);
+}
+
+.cutscene-dialog {
+  position: relative;
+  z-index: 2;
+  width: min(780px, 94%);
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 14px;
+  align-items: center;
+  padding: 13px 16px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(16, 13, 38, 0.95), rgba(9, 12, 26, 0.96));
+  border: 2px solid #c084fc;
+  box-shadow: 0 12px 38px rgba(0, 0, 0, 0.72), 0 0 24px rgba(168, 85, 247, 0.35);
+  cursor: pointer;
+}
+
+.cutscene-portrait-wrap {
+  width: 92px;
+  height: 92px;
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 42%, rgba(168, 85, 247, 0.34), rgba(15, 23, 42, 0.92));
+  border: 2px solid #facc15;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.cutscene-portrait-wrap img {
+  height: 86px;
+  max-width: 86px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  transform: scaleX(-1);
+}
+
+.cutscene-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cutscene-header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cutscene-header strong {
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #fde047;
+}
+
+.cutscene-header span {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  color: #7dd3fc;
+}
+
+.cutscene-step {
+  margin-left: auto;
+  color: #c4b5fd !important;
+  font-size: 10px !important;
+}
+
+.cutscene-text {
+  margin: 0;
+  min-height: 44px;
+  font-size: 14px;
+  line-height: 1.45;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.cutscene-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.cutscene-btn {
+  border: 1.5px solid rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.85);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  padding: 5px 12px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.cutscene-btn.next {
+  background: linear-gradient(135deg, #facc15, #f59e0b);
+  border-color: #fef08a;
+  color: #0b1020;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.42);
+}
+
+.cutscene-btn:hover {
+  filter: brightness(1.1);
+}
+
+#game-screen.in-cutscene .diamond-pad,
+#game-screen.in-cutscene .stage-hint,
+#game-screen.in-cutscene .go-arrow {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-height: 540px) and (orientation: landscape), (max-width: 960px) and (orientation: landscape), (orientation: portrait) and (pointer: coarse) and (max-width: 960px) {
+  .cutscene-overlay {
+    padding: 0 12px max(8px, env(safe-area-inset-bottom));
+  }
+  .cutscene-bar {
+    height: 20px;
+  }
+  .cutscene-bar.bottom {
+    height: 22px;
+  }
+  .cutscene-dialog {
+    width: min(680px, 96%);
+    grid-template-columns: 68px 1fr;
+    gap: 10px;
+    padding: 9px 12px;
+  }
+  .cutscene-portrait-wrap {
+    width: 66px;
+    height: 66px;
+  }
+  .cutscene-portrait-wrap img {
+    height: 60px;
+    max-width: 60px;
+  }
+  .cutscene-header strong {
+    font-size: 12px;
+  }
+  .cutscene-header span {
+    font-size: 9px;
+  }
+  .cutscene-text {
+    min-height: 32px;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .cutscene-btn {
+    padding: 4px 10px;
+    font-size: 10px;
+  }
+}
+
+
 
 </style>
 </head>
@@ -1725,8 +1922,9 @@ html, body {
           <button id="btn-hurt" class="tool-btn pose" type="button" title="Test Hurt Animation (H)">Hurt</button>
           <button id="btn-ko" class="tool-btn pose" type="button" title="Test KO Animation (O)">KO</button>
           <button id="btn-hitboxes" class="tool-btn" type="button" title="Toggle Hitboxes (B)">Hitboxes</button>
-          <button id="btn-reset-dummies" class="tool-btn" type="button" title="Reset Training Dummies (R)">Reset</button>
-          <button id="btn-sound" class="tool-btn active" type="button" title="Toggle Sound (M)">SFX</button>
+          <button id="btn-reset-dummies" class="tool-btn" type="button" title="Reset Level (R)">Reset</button>
+          <button id="btn-music" class="tool-btn active" type="button" title="Toggle Music (N)">BGM</button>
+          <button id="btn-sound" class="tool-btn active" type="button" title="Toggle Sound FX (M)">SFX</button>
           <button id="btn-roster" class="tool-btn primary" type="button" title="Character Select (ESC)">Roster</button>
         </div>
       </header>
@@ -1745,6 +1943,29 @@ html, body {
         <div id="go-arrow" class="go-arrow hidden" aria-hidden="true">
           <span>GO</span>
           <span class="go-chevron">&#10140;</span>
+        </div>
+
+        <!-- Cinematic Boss Cutscene Overlay (Letterbox Bars + RPG Dialog Box) -->
+        <div id="cutscene-overlay" class="cutscene-overlay hidden" role="dialog" aria-label="Boss Cutscene">
+          <div class="cutscene-bar top"></div>
+          <div class="cutscene-bar bottom"></div>
+          <div class="cutscene-dialog" id="cutscene-dialog">
+            <div class="cutscene-portrait-wrap">
+              <img id="cutscene-portrait" alt="Boss Portrait" />
+            </div>
+            <div class="cutscene-body">
+              <div class="cutscene-header">
+                <strong id="cutscene-speaker">PRINCIPAL LYRA</strong>
+                <span id="cutscene-title">VENGEANCE FOR TOMMEN</span>
+                <span class="cutscene-step" id="cutscene-step">1 / 4</span>
+              </div>
+              <p class="cutscene-text" id="cutscene-text"></p>
+              <div class="cutscene-actions">
+                <button id="btn-cutscene-skip" class="cutscene-btn skip" type="button">SKIP</button>
+                <button id="btn-cutscene-next" class="cutscene-btn next" type="button">NEXT &#9654;</button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- Boss Health Bar Overlay -->
@@ -1824,28 +2045,369 @@ window.FATED_EMBEDDED_MANIFEST = {"spree":{"idle_0":{"w":129,"h":148,"anchorX":6
 <script>
 // Procedural retro arcade Web Audio SFX (zero external audio files needed)
 (function () {
+  // MIDI note number -> frequency (Hz)
+  const midiFreq = (n) => 440 * Math.pow(2, (n - 69) / 12);
+
+  // 5 procedural 16-bit/32-bit arcade tracks (16th-note step sequencers, 32 or 64 steps)
+  const BGM_TRACKS = {
+    select: {
+      bpm: 116,
+      steps: 32,
+      // Heroic starry D-minor -> Bb -> C -> A synthwave select groove
+      bass: [
+        38,0,38,0, 38,0,45,0,  34,0,34,0, 34,0,41,0,
+        36,0,36,0, 36,0,43,0,  33,0,33,0, 36,0,37,0,
+      ],
+      arp: [
+        62,65,69,74, 69,65,62,69,  58,62,65,70, 65,62,58,65,
+        60,64,67,72, 67,64,60,67,  57,61,64,69, 64,61,57,64,
+      ],
+      lead: [
+        74,0,0,72, 74,0,77,0,  70,0,0,69, 70,0,74,0,
+        72,0,0,70, 72,0,76,0,  69,0,0,0,  0,0,0,0,
+      ],
+      kick:  [1,0,0,0, 0,0,1,0,  1,0,0,0, 0,0,1,0,  1,0,0,0, 0,0,1,0,  1,0,0,0, 0,0,0,0],
+      snare: [0,0,0,0, 1,0,0,0,  0,0,0,0, 1,0,0,0,  0,0,0,0, 1,0,0,0,  0,0,0,0, 1,0,0,1],
+      hat:   [0,0,1,0, 0,0,1,0,  0,0,1,0, 0,0,1,0,  0,0,1,0, 0,0,1,0,  0,0,1,0, 0,1,0,1],
+      leadWave: 'triangle',
+      bassWave: 'sawtooth',
+      vol: 0.24,
+    },
+    stage: {
+      bpm: 134,
+      steps: 64,
+      // Driving cosmic beat-'em-up theme in C minor (Cm -> Ab -> Bb -> G -> Cm -> Fm -> Ab -> G)
+      bass: [
+        36,0,36,48, 36,0,39,0,  32,0,32,44, 32,0,36,0,
+        34,0,34,46, 34,0,38,0,  31,0,31,43, 31,34,35,31,
+        36,0,36,48, 36,0,39,0,  41,0,41,53, 41,0,44,0,
+        32,0,32,44, 34,0,34,46, 31,0,31,43, 31,0,35,0,
+      ],
+      arp: [
+        60,63,67,72, 67,63,60,67,  56,60,63,68, 63,60,56,63,
+        58,62,65,70, 65,62,58,65,  55,59,62,67, 62,59,55,62,
+        60,63,67,72, 67,63,60,67,  65,68,72,77, 72,68,65,72,
+        56,60,63,68, 58,62,65,70,  55,59,62,67, 67,62,59,55,
+      ],
+      lead: [
+        72,0,75,0, 79,0,0,75,  77,0,75,72, 68,0,0,0,
+        70,0,74,0, 77,0,0,74,  75,0,74,72, 71,0,67,0,
+        72,0,75,0, 79,0,84,0,  80,0,79,77, 77,0,75,0,
+        75,0,72,68, 74,0,70,74, 79,0,77,74, 71,0,0,0,
+      ],
+      kick:  [1,0,0,0, 0,0,1,0, 1,0,1,0, 0,0,1,0, 1,0,0,0, 0,0,1,0, 1,0,0,0, 0,1,0,0,
+              1,0,0,0, 0,0,1,0, 1,0,1,0, 0,0,1,0, 1,0,0,0, 1,0,0,0, 1,0,1,0, 0,1,0,1],
+      snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,1, 0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,1,0,
+              0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,1, 0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,1,0],
+      hat:   [1,0,1,0, 1,0,1,1, 1,0,1,0, 1,0,1,1, 1,0,1,0, 1,0,1,1, 1,0,1,0, 1,1,1,1,
+              1,0,1,0, 1,0,1,1, 1,0,1,0, 1,0,1,1, 1,0,1,0, 1,0,1,1, 1,0,1,0, 1,1,1,1],
+      leadWave: 'square',
+      bassWave: 'sawtooth',
+      vol: 0.27,
+    },
+    cutscene: {
+      bpm: 92,
+      steps: 32,
+      // Tense, brooding minor-key villain monologue theme (C minor / Ab / F#dim / G)
+      bass: [
+        36,0,0,0, 0,0,0,0,  32,0,0,0, 0,0,0,0,
+        30,0,0,0, 0,0,0,0,  31,0,0,0, 31,0,0,0,
+      ],
+      arp: [
+        60,0,63,0, 67,0,63,0,  56,0,60,0, 63,0,60,0,
+        54,0,60,0, 63,0,60,0,  55,0,59,0, 62,0,59,0,
+      ],
+      lead: [
+        72,0,0,0, 75,0,74,0,  72,0,0,0, 68,0,0,0,
+        66,0,0,0, 72,0,71,0,  67,0,0,0, 0,0,0,0,
+      ],
+      kick:  [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,1,0],
+      snare: [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+      hat:   [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+      leadWave: 'triangle',
+      bassWave: 'triangle',
+      vol: 0.22,
+    },
+    boss1: {
+      bpm: 150,
+      steps: 32,
+      // Urgent gothic-arcane Boss Phase 1 theme in E minor
+      bass: [
+        40,40,52,40, 40,40,47,40,  36,36,48,36, 38,38,50,38,
+        40,40,52,40, 43,43,55,43,  36,36,48,36, 35,35,47,39,
+      ],
+      arp: [
+        64,67,71,76, 71,67,64,71,  60,64,67,72, 62,66,69,74,
+        64,67,71,76, 67,71,74,79,  60,64,67,72, 59,63,66,71,
+      ],
+      lead: [
+        76,0,79,78, 76,0,71,0,  72,0,76,74, 74,0,71,0,
+        76,0,79,83, 81,0,79,76, 79,0,76,72, 75,0,71,0,
+      ],
+      kick:  [1,0,1,0, 0,0,1,0, 1,0,1,0, 0,1,1,0, 1,0,1,0, 0,0,1,0, 1,0,1,0, 1,0,1,0],
+      snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,1, 0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,1,1],
+      hat:   [1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1],
+      leadWave: 'sawtooth',
+      bassWave: 'sawtooth',
+      vol: 0.28,
+    },
+    boss2: {
+      bpm: 164,
+      steps: 32,
+      // Relentless Mech Suit Phase 2 metal-synthwave overdrive in F minor!
+      bass: [
+        41,41,53,41, 44,41,53,41,  42,42,54,42, 41,41,48,41,
+        37,37,49,37, 39,39,51,39,  36,36,48,36, 36,40,43,48,
+      ],
+      arp: [
+        65,68,72,77, 72,68,65,77,  66,70,73,78, 72,68,65,72,
+        61,65,68,73, 63,67,70,75,  60,64,67,72, 72,67,64,60,
+      ],
+      lead: [
+        77,0,80,79, 77,80,84,0,  82,0,80,78, 77,0,72,0,
+        73,0,77,80, 79,0,82,84,  84,0,80,79, 76,0,72,0,
+      ],
+      kick:  [1,0,1,1, 0,0,1,0, 1,0,1,1, 0,1,1,0, 1,0,1,1, 0,0,1,0, 1,1,1,0, 1,1,1,0],
+      snare: [0,0,0,0, 1,0,0,1, 0,0,0,0, 1,0,1,0, 0,0,0,0, 1,0,0,1, 0,0,0,0, 1,0,1,1],
+      hat:   [1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1],
+      leadWave: 'sawtooth',
+      bassWave: 'sawtooth',
+      vol: 0.30,
+    },
+  };
+
   class ArcadeAudio {
     constructor() {
       this.ctx = null;
       this.enabled = true;
+      this.bgmEnabled = true;
+      this.bgmBus = null;
+      this.noiseBuf = null;
+      this.currentTrack = null;
+      this.pendingTrack = null;
+      this.bgmTimer = null;
+      this.bgmStep = 0;
+      this.nextNoteTime = 0;
     }
 
-    ensure() {
-      if (!this.enabled) return null;
+    _ensureCtx() {
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return null;
         this.ctx = new AudioCtx();
       }
-      if (this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(() => {});
+      if (!this.bgmBus) {
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 3400;
+        const gain = this.ctx.createGain();
+        gain.gain.value = this.bgmEnabled ? 0.27 : 0.0001;
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        this.bgmFilter = filter;
+        this.bgmBus = gain;
+      }
+      if (!this.noiseBuf) {
+        const len = Math.floor(this.ctx.sampleRate * 0.25);
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        this.noiseBuf = buf;
       }
       return this.ctx;
+    }
+
+    ensure() {
+      if (!this.enabled) return null;
+      const ctx = this._ensureCtx();
+      if (!ctx) return null;
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      return ctx;
     }
 
     toggle() {
       this.enabled = !this.enabled;
       return this.enabled;
+    }
+
+    toggleMusic() {
+      this.bgmEnabled = !this.bgmEnabled;
+      if (this.bgmBus && this.ctx) {
+        const track = BGM_TRACKS[this.currentTrack];
+        const target = this.bgmEnabled ? (track ? track.vol : 0.25) : 0.0001;
+        this.bgmBus.gain.setTargetAtTime(target, this.ctx.currentTime, 0.04);
+      }
+      if (this.bgmEnabled && this.pendingTrack && !this.bgmTimer) {
+        this.playTrack(this.pendingTrack);
+      }
+      return this.bgmEnabled;
+    }
+
+    unlockMusic() {
+      const ctx = this._ensureCtx();
+      if (!ctx) return;
+      if (ctx.state === 'suspended') {
+        ctx.resume().then(() => {
+          if (this.bgmEnabled && this.pendingTrack && !this.bgmTimer) {
+            this.playTrack(this.pendingTrack);
+          }
+        }).catch(() => {});
+      } else if (this.bgmEnabled && this.pendingTrack && !this.bgmTimer) {
+        this.playTrack(this.pendingTrack);
+      }
+    }
+
+    stopMusic() {
+      this.currentTrack = null;
+      this.pendingTrack = null;
+      if (this.bgmTimer) {
+        clearInterval(this.bgmTimer);
+        this.bgmTimer = null;
+      }
+    }
+
+    playTrack(name) {
+      const track = BGM_TRACKS[name];
+      if (!track) {
+        this.stopMusic();
+        return;
+      }
+      this.pendingTrack = name;
+      if (this.currentTrack === name && this.bgmTimer) return;
+      const ctx = this._ensureCtx();
+      if (!ctx) return;
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      this.currentTrack = name;
+      this.bgmStep = 0;
+      this.nextNoteTime = ctx.currentTime + 0.04;
+      if (this.bgmBus) {
+        this.bgmBus.gain.setTargetAtTime(this.bgmEnabled ? track.vol : 0.0001, ctx.currentTime, 0.08);
+      }
+      if (this.bgmTimer) clearInterval(this.bgmTimer);
+      this.bgmTimer = setInterval(() => this._tickMusic(), 30);
+    }
+
+    _tickMusic() {
+      if (!this.ctx || !this.currentTrack || !this.bgmEnabled) return;
+      if (this.ctx.state !== 'running') return;
+      const track = BGM_TRACKS[this.currentTrack];
+      if (!track) return;
+      const stepDur = 60 / track.bpm / 4; // 16th note
+      // Prevent catchup flood after background tab switch
+      if (this.nextNoteTime < this.ctx.currentTime - 0.35) {
+        this.nextNoteTime = this.ctx.currentTime + 0.03;
+      }
+      while (this.nextNoteTime < this.ctx.currentTime + 0.14) {
+        this._scheduleStep(track, this.bgmStep, this.nextNoteTime, stepDur);
+        this.bgmStep = (this.bgmStep + 1) % track.steps;
+        this.nextNoteTime += stepDur;
+      }
+    }
+
+    _scheduleStep(track, step, t, stepDur) {
+      const ctx = this.ctx;
+      const dest = this.bgmFilter;
+      if (!dest) return;
+
+      const bassNote = track.bass[step % track.bass.length];
+      if (bassNote) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = track.bassWave || 'sawtooth';
+        osc.frequency.setValueAtTime(midiFreq(bassNote), t);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.24, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 1.65);
+        osc.connect(g);
+        g.connect(dest);
+        osc.start(t);
+        osc.stop(t + stepDur * 1.7);
+      }
+
+      const arpNote = track.arp[step % track.arp.length];
+      if (arpNote) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(midiFreq(arpNote), t);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.11, t + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 1.15);
+        osc.connect(g);
+        g.connect(dest);
+        osc.start(t);
+        osc.stop(t + stepDur * 1.2);
+      }
+
+      const leadNote = track.lead[step % track.lead.length];
+      if (leadNote) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = track.leadWave || 'square';
+        osc.frequency.setValueAtTime(midiFreq(leadNote), t);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.16, t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 1.9);
+        osc.connect(g);
+        g.connect(dest);
+        osc.start(t);
+        osc.stop(t + stepDur * 1.95);
+      }
+
+      if (track.kick[step % track.kick.length]) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(140, t);
+        osc.frequency.exponentialRampToValueAtTime(40, t + 0.11);
+        g.gain.setValueAtTime(0.32, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+        osc.connect(g);
+        g.connect(dest);
+        osc.start(t);
+        osc.stop(t + 0.13);
+      }
+
+      if (track.snare[step % track.snare.length] && this.noiseBuf) {
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.setValueAtTime(1100, t);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.16, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+        src.connect(hp);
+        hp.connect(g);
+        g.connect(dest);
+        src.start(t);
+        src.stop(t + 0.1);
+      }
+
+      if (track.hat[step % track.hat.length] && this.noiseBuf) {
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.setValueAtTime(5200, t);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.055, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
+        src.connect(hp);
+        hp.connect(g);
+        g.connect(dest);
+        src.start(t);
+        src.stop(t + 0.04);
+      }
+    }
+
+    dialogBlip(villain = true) {
+      const f = villain ? 225 + Math.random() * 55 : 420 + Math.random() * 70;
+      this.tone(f, f * 0.96, 0.04, villain ? 'sawtooth' : 'triangle', 0.055);
     }
 
     tone(freqStart, freqEnd, duration, type = 'square', gainVal = 0.12, delay = 0) {
@@ -3272,6 +3834,43 @@ window.FATED_HEROES = [
     ctx.restore();
   }
 
+  const BOSS_CUTSCENE = [
+    {
+      speaker: 'PRINCIPAL LYRA',
+      title: 'NEXUS ACADEMY · SANCTUM',
+      portrait: 'principal_lyra_p1',
+      frame: 'idle_0',
+      pose: 'idle_0',
+      text: "Hold it right there, 'Fated Five.' Welcome to MY Nexus Academy. Did you really think you could smash through my faculty and waltz into my Sanctum?",
+    },
+    {
+      speaker: 'PRINCIPAL LYRA',
+      title: 'VENGEANCE FOR TOMMEN',
+      portrait: 'principal_lyra_p1',
+      frame: 'sigil_windup',
+      pose: 'sigil_windup',
+      shake: true,
+      text: "You don't even remember, do you? A long time ago, you stepped on my beloved TOMMEN with a giant suit of mech armor—crushed him beneath your steel boots like he was nothing!",
+    },
+    {
+      speaker: 'PRINCIPAL LYRA',
+      title: 'EVIL BODY-SWAPPED PRINCIPAL',
+      portrait: 'principal_lyra_p1',
+      frame: 'idle_1',
+      pose: 'idle_1',
+      text: "I stole this body, replaced every last teacher with obedient machines, and turned this entire academy into a trap for ONE purpose: revenge for my beloved Tommen!",
+    },
+    {
+      speaker: 'PRINCIPAL LYRA',
+      title: 'FINAL EXPULSION',
+      portrait: 'principal_lyra_p1',
+      frame: 'rift_slash',
+      pose: 'rift_slash',
+      shake: true,
+      text: "My Corrupted Faculty will tear you apart—and when you push me far enough, I'll step on YOU in a giant mech suit of my own. Faculty—EXPEL THEM PERMANENTLY!",
+    },
+  ];
+
   window.FATED_LEVELS.level1 = {
     id: 'level1',
     code: 'LEVEL 1',
@@ -3282,6 +3881,7 @@ window.FATED_HEROES = [
     bossArenaX: BOSS_ARENA_X,
     bossNameP1: 'PRINCIPAL LYRA',
     bossNameP2: "PRINCIPAL LYRA · MECH SUIT",
+    bossCutscene: BOSS_CUTSCENE,
     enemyArchetypes: ENEMY_ARCHETYPES,
     enemySpawns: ENEMY_SPAWNS,
     getZoneInfo,
@@ -3359,6 +3959,15 @@ window.FATED_HEROES = [
   const victoryStatsEl = document.getElementById('victory-stats');
   const btnPlayAgain = document.getElementById('btn-play-again');
   const btnVictoryRoster = document.getElementById('btn-victory-roster');
+  const cutsceneOverlayEl = document.getElementById('cutscene-overlay');
+  const cutsceneDialogEl = document.getElementById('cutscene-dialog');
+  const cutscenePortraitEl = document.getElementById('cutscene-portrait');
+  const cutsceneSpeakerEl = document.getElementById('cutscene-speaker');
+  const cutsceneTitleEl = document.getElementById('cutscene-title');
+  const cutsceneStepEl = document.getElementById('cutscene-step');
+  const cutsceneTextEl = document.getElementById('cutscene-text');
+  const btnCutsceneNext = document.getElementById('btn-cutscene-next');
+  const btnCutsceneSkip = document.getElementById('btn-cutscene-skip');
 
   const lblAtk1 = document.getElementById('lbl-atk1');
   const lblAtk2 = document.getElementById('lbl-atk2');
@@ -3369,6 +3978,7 @@ window.FATED_HEROES = [
   const btnKo = document.getElementById('btn-ko');
   const btnHitboxes = document.getElementById('btn-hitboxes');
   const btnResetDummies = document.getElementById('btn-reset-dummies');
+  const btnMusic = document.getElementById('btn-music');
   const btnSound = document.getElementById('btn-sound');
   const btnRoster = document.getElementById('btn-roster');
 
@@ -3554,6 +4164,17 @@ window.FATED_HEROES = [
     kills: 0,
     startTime: 0,
     currentZone: 0,
+  };
+  const cutscene = {
+    active: false,
+    lines: [],
+    index: 0,
+    charIdx: 0,
+    charTimer: 0,
+    boss: null,
+    targetCamX: 0,
+    villainLineup: [],
+    heroLineup: [],
   };
 
   function initScenery() {
@@ -4046,6 +4667,9 @@ window.FATED_HEROES = [
     particles = [];
     effects = [];
     floatTexts = [];
+    cutscene.active = false;
+    cutsceneOverlayEl?.classList.add('hidden');
+    gameScreen.classList.remove('in-cutscene');
     resetJoystick();
     spawnAllies();
     spawnDummies();
@@ -4054,11 +4678,16 @@ window.FATED_HEROES = [
     selectScreen.classList.remove('active');
     gameScreen.classList.add('active');
     mode = 'play';
+    audio.playTrack('stage');
     showCallout(`THE FATED FIVE — CONTROLLING ${hero.name}!`, hero.accent);
   }
 
   function returnToRoster() {
     audio.select();
+    audio.playTrack('select');
+    cutscene.active = false;
+    cutsceneOverlayEl?.classList.add('hidden');
+    gameScreen.classList.remove('in-cutscene');
     resetJoystick();
     clearChargeAndStack(false);
     mode = 'select';
@@ -4133,7 +4762,7 @@ window.FATED_HEROES = [
   }
 
   stageViewport.addEventListener('pointerdown', (e) => {
-    if (mode !== 'play') return;
+    if (mode !== 'play' || cutscene.active) return;
     if (e.target.closest('.diamond-pad')) return;
     if (joystick.active) return;
 
@@ -5757,6 +6386,7 @@ window.FATED_HEROES = [
         stageState.victoryDelay = 1.35;
         stageState.kills++;
         bossHudEl?.classList.add('hidden');
+        audio.stopMusic();
         audio.victoryFanfare();
         hitstop = 0.16;
         shake(0.6, 14);
@@ -5850,22 +6480,190 @@ window.FATED_HEROES = [
     updateHudBars();
   }
 
+  function startBossCutscene(boss) {
+    const lines = CURRENT_LEVEL?.bossCutscene;
+    if (!lines || !lines.length) {
+      audio.playTrack('boss1');
+      showCallout('BOSS ENCOUNTER — PRINCIPAL LYRA (PHASE 1)!', '#c084fc');
+      updateStageHud();
+      return;
+    }
+
+    cutscene.active = true;
+    cutscene.lines = lines;
+    cutscene.index = 0;
+    cutscene.charIdx = 0;
+    cutscene.charTimer = 0;
+    cutscene.boss = boss;
+    cutscene.villainLineup = [];
+    cutscene.heroLineup = [];
+
+    // Freeze all combat motion, inputs & stray projectiles cleanly
+    Object.keys(keys).forEach((k) => { keys[k] = false; });
+    resetJoystick();
+    clearChargeAndStack(false);
+    projectiles = [];
+    enemyProjectiles = [];
+    sigilHazards = [];
+    player.vx = 0;
+    player.vy = 0;
+    player.vz = 0;
+    player.z = 0;
+    player.state = 'idle';
+    player.stateTime = 0;
+    player.facing = 1;
+
+    // Position the Fated Five on the left side of the Sanctum facing Lyra
+    const heroBaseX = BOSS_ARENA_X + 350;
+    const heroBaseY = 424;
+    cutscene.heroLineup.push({ ref: player, tx: heroBaseX, ty: heroBaseY, isPlayer: true });
+    const allyOffsets = [
+      { ox: -84, oy: -48 },
+      { ox: -96, oy: 48 },
+      { ox: -162, oy: -28 },
+      { ox: -172, oy: 34 },
+    ];
+    allies.forEach((a, i) => {
+      const slot = allyOffsets[i % allyOffsets.length];
+      a.state = 'idle';
+      a.facing = 1;
+      cutscene.heroLineup.push({ ref: a, tx: heroBaseX + slot.ox, ty: heroBaseY + slot.oy, isPlayer: false });
+    });
+
+    // Line up Principal Lyra front-center-right + ALL living enemies cleanly behind/flanking her!
+    const bossX = BOSS_ARENA_X + 790;
+    const bossY = 424;
+    boss.aiState = 'idle';
+    boss.vx = 0;
+    boss.vz = 0;
+    boss.z = 0;
+    boss.facing = -1;
+    cutscene.villainLineup.push({ ref: boss, tx: bossX, ty: bossY });
+
+    // Gather every living enemy on the stage so ANY surviving faculty bots line up dramatically with Lyra!
+    const livingBots = dummies.filter((d) => !d.dead && d.kind !== 'boss');
+    // Sort closest-to-Sanctum first so escorts take the front flanking spots
+    livingBots.sort((a, b) => b.x - a.x);
+    const botSlots = [
+      { ox: 96, oy: -54 },
+      { ox: 108, oy: 56 },
+      { ox: 186, oy: -34 },
+      { ox: 196, oy: 42 },
+      { ox: 268, oy: -56 },
+      { ox: 276, oy: 54 },
+      { ox: 342, oy: -18 },
+      { ox: 346, oy: 28 },
+    ];
+    livingBots.forEach((bot, idx) => {
+      const slot = botSlots[idx % botSlots.length];
+      const rowExtra = Math.floor(idx / botSlots.length) * 44;
+      bot.aiState = 'idle';
+      bot.vx = 0;
+      bot.vz = 0;
+      bot.z = 0;
+      bot.hurtTimer = 0;
+      bot.downTimer = 0;
+      bot.snareTimer = 0;
+      bot.facing = -1;
+      bot.aggroed = true;
+      cutscene.villainLineup.push({
+        ref: bot,
+        tx: Math.min(STAGE_WIDTH - 95, bossX + slot.ox + rowExtra),
+        ty: Math.max(LANE_MIN_Y + 14, Math.min(LANE_MAX_Y - 14, bossY + slot.oy)),
+      });
+    });
+
+    cutscene.targetCamX = Math.max(0, Math.min(STAGE_WIDTH - VIEW_W, (heroBaseX + bossX) * 0.5 - VIEW_W * 0.5));
+
+    gameScreen.classList.add('in-cutscene');
+    bossHudEl?.classList.add('hidden');
+    cutsceneOverlayEl?.classList.remove('hidden');
+    audio.playTrack('cutscene');
+    showCutsceneBeat(0);
+  }
+
+  function showCutsceneBeat(idx) {
+    const beat = cutscene.lines[idx];
+    if (!beat) return;
+    cutscene.index = idx;
+    cutscene.charIdx = 0;
+    cutscene.charTimer = 0;
+    if (cutsceneSpeakerEl) cutsceneSpeakerEl.textContent = beat.speaker || 'PRINCIPAL LYRA';
+    if (cutsceneTitleEl) cutsceneTitleEl.textContent = beat.title || 'THE NEXUS ACADEMY';
+    if (cutsceneStepEl) cutsceneStepEl.textContent = `${idx + 1} / ${cutscene.lines.length}`;
+    if (cutsceneTextEl) cutsceneTextEl.textContent = '';
+    if (btnCutsceneNext) {
+      btnCutsceneNext.innerHTML = idx === cutscene.lines.length - 1 ? 'FIGHT! &#9876;' : 'NEXT &#9654;';
+    }
+    if (cutscenePortraitEl) {
+      const pid = beat.portrait || 'principal_lyra_p1';
+      const fkey = beat.frame || 'idle_0';
+      const src = manifest?.[pid]?.[fkey]?.src || manifest?.[pid]?.idle_0?.src || '';
+      if (src) cutscenePortraitEl.src = src.startsWith('data:') ? src : (src.startsWith('/') ? `.${src}` : src);
+    }
+    if (cutscene.boss) {
+      cutscene.boss.cutscenePose = beat.pose || 'idle_0';
+      if (beat.shake) {
+        shake(0.24, 6.5);
+        effects.push({ kind: 'ring', x: cutscene.boss.x, y: cutscene.boss.y - 76, r: 14, maxR: 135, color: '#c084fc', life: 0.42, maxLife: 0.42 });
+      }
+    }
+  }
+
+  function advanceBossCutscene() {
+    if (!cutscene.active) return;
+    const beat = cutscene.lines[cutscene.index];
+    if (!beat) {
+      endBossCutscene();
+      return;
+    }
+    if (cutscene.charIdx < beat.text.length) {
+      // Reveal full line immediately on tap/press
+      cutscene.charIdx = beat.text.length;
+      if (cutsceneTextEl) cutsceneTextEl.textContent = beat.text;
+      audio.select();
+      return;
+    }
+    if (cutscene.index + 1 < cutscene.lines.length) {
+      audio.select();
+      showCutsceneBeat(cutscene.index + 1);
+    } else {
+      endBossCutscene();
+    }
+  }
+
+  function endBossCutscene() {
+    if (!cutscene.active) return;
+    cutscene.active = false;
+    if (cutscene.boss) {
+      cutscene.boss.cutscenePose = null;
+      cutscene.boss.attackCd = 0.85;
+    }
+    cutsceneOverlayEl?.classList.add('hidden');
+    gameScreen.classList.remove('in-cutscene');
+    audio.bossWarning();
+    audio.playTrack('boss1');
+    shake(0.3, 7.5);
+    if (cutscene.boss) {
+      effects.push({ kind: 'ring', x: cutscene.boss.x, y: cutscene.boss.y - 72, r: 16, maxR: 175, color: '#c084fc', life: 0.48, maxLife: 0.48 });
+    }
+    showCallout('BOSS FIGHT — PRINCIPAL LYRA (PHASE 1)!', '#c084fc');
+    updateStageHud();
+  }
+
   function triggerBossIntro(boss) {
     if (stageState.bossActivated) return;
     stageState.bossActivated = true;
     boss.aggroed = true;
-    audio.bossWarning();
-    shake(0.32, 7.5);
-    effects.push({ kind: 'ring', x: boss.x, y: boss.y - 72, r: 16, maxR: 165, color: '#c084fc', life: 0.48, maxLife: 0.48 });
-    showCallout('BOSS ENCOUNTER — PRINCIPAL LYRA (PHASE 1)!', '#c084fc');
 
-    // Principal Lyra commands 2 Faculty escorts at Sanctum entry!
-    const esc1 = createEnemy({ id: nextEnemyId++, label: 'HALL MONITOR', kind: 'hall_monitor_drone', x: Math.min(STAGE_WIDTH - 140, boss.x - 160), y: 368, hp: 80 });
-    const esc2 = createEnemy({ id: nextEnemyId++, label: 'PROF. ESCORT', kind: 'automaton_professor', x: Math.min(STAGE_WIDTH - 120, boss.x + 110), y: 482, hp: 90 });
+    // Principal Lyra summons her Sanctum Faculty Guard to line up beside her!
+    const esc1 = createEnemy({ id: nextEnemyId++, label: 'HALL MONITOR', kind: 'hall_monitor_drone', x: Math.min(STAGE_WIDTH - 140, boss.x + 120), y: 368, hp: 80 });
+    const esc2 = createEnemy({ id: nextEnemyId++, label: 'PROF. ESCORT', kind: 'automaton_professor', x: Math.min(STAGE_WIDTH - 120, boss.x + 140), y: 482, hp: 90 });
     esc1.aggroed = true;
     esc2.aggroed = true;
     dummies.push(esc1, esc2);
-    updateStageHud();
+
+    startBossCutscene(boss);
   }
 
   function triggerBossEnrage(boss) {
@@ -5887,11 +6685,12 @@ window.FATED_HEROES = [
     boss.windupDur = 0.56;
     boss.recoverDur = 0.54;
     audio.bossWarning();
+    audio.playTrack('boss2');
     shake(0.38, 10);
     effects.push({ kind: 'ring', x: boss.x, y: boss.y - 76, r: 20, maxR: 210, color: '#c084fc', life: 0.52, maxLife: 0.52 });
     spawnBurst(boss.x, boss.y - 76, '#c084fc', 24, 240);
-    addFloatText(boss.x, boss.y - 160, 'PHASE 2 · BOARDING MECH SUIT!', '#fde047');
-    showCallout('PHASE 2 — PRINCIPAL LYRA ACTIVATES HER MECH SUIT!', '#f43f5e');
+    addFloatText(boss.x, boss.y - 160, 'FOR TOMMEN! MECH SUIT!', '#fde047');
+    showCallout('PHASE 2 — "THIS IS FOR TOMMEN!" MECH SUIT ACTIVATED!', '#f43f5e');
 
     // Reinforce with a Librarian Construct + Hall Monitor Drone + Arena Med-Pack
     const r1 = createEnemy({ id: nextEnemyId++, label: 'SANCTUM LIBRARIAN', kind: 'librarian_construct', x: Math.min(STAGE_WIDTH - 120, boss.x + 165), y: 374, hp: 100 });
@@ -5920,7 +6719,7 @@ window.FATED_HEROES = [
 
   function updateStageHud() {
     const boss = dummies.find((d) => d.kind === 'boss');
-    if (boss && !boss.dead && stageState.bossActivated) {
+    if (boss && !boss.dead && stageState.bossActivated && !cutscene.active) {
       bossHudEl?.classList.remove('hidden');
       bossHudEl?.classList.toggle('enraged', stageState.bossEnraged);
       bossPhaseEl.textContent = boss.bossPhase === 2 ? 'PHASE 2 · MECH' : 'PHASE 1';
@@ -5938,7 +6737,7 @@ window.FATED_HEROES = [
         stageState.currentZone = zInfo.index;
         zoneCodeEl.textContent = zInfo.code;
         zoneNameEl.textContent = zInfo.name;
-        if (mode === 'play' && zInfo.index > 1) {
+        if (mode === 'play' && zInfo.index > 1 && !cutscene.active) {
           showCallout(`${zInfo.code} · ${zInfo.name}`, zInfo.accent);
         }
       }
@@ -5947,7 +6746,7 @@ window.FATED_HEROES = [
     // Show arcade GO -> arrow when no living enemy is nearby on-screen and more enemies wait ahead!
     const livingAhead = dummies.some((d) => !d.dead && d.respawnTimer <= 0 && d.x > cameraX + VIEW_W - 60);
     const livingOnScreen = dummies.some((d) => !d.dead && d.respawnTimer <= 0 && d.x >= cameraX - 40 && d.x <= cameraX + VIEW_W + 20);
-    if (mode === 'play' && !stageState.bossDefeated && livingAhead && !livingOnScreen) {
+    if (mode === 'play' && !stageState.bossDefeated && !cutscene.active && livingAhead && !livingOnScreen) {
       goArrowEl?.classList.remove('hidden');
     } else {
       goArrowEl?.classList.add('hidden');
@@ -5964,6 +6763,42 @@ window.FATED_HEROES = [
     }
 
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+
+    // Frozen Boss Cutscene Mode: glide heroes & villains into lineup + typewriter monologue!
+    if (cutscene.active) {
+      const lerp = 1 - Math.exp(-dt * 6.5);
+      cameraX += (cutscene.targetCamX - cameraX) * lerp;
+      for (const h of cutscene.heroLineup) {
+        h.ref.x += (h.tx - h.ref.x) * lerp;
+        h.ref.y += (h.ty - h.ref.y) * lerp;
+        h.ref.facing = 1;
+        h.ref.state = 'idle';
+      }
+      for (const v of cutscene.villainLineup) {
+        v.ref.x += (v.tx - v.ref.x) * lerp;
+        v.ref.y += (v.ty - v.ref.y) * lerp;
+        v.ref.facing = -1;
+        v.ref.aiState = 'idle';
+      }
+      // Still animate subtle visual rings/particles during monologue
+      for (let i = effects.length - 1; i >= 0; i--) {
+        effects[i].life -= dt;
+        if (effects[i].life <= 0) effects.splice(i, 1);
+      }
+      const beat = cutscene.lines[cutscene.index];
+      if (beat && cutscene.charIdx < beat.text.length) {
+        cutscene.charTimer += dt * 46;
+        const nextIdx = Math.min(beat.text.length, Math.floor(cutscene.charTimer));
+        if (nextIdx > cutscene.charIdx) {
+          if (nextIdx % 3 === 0) audio.dialogBlip(true);
+          cutscene.charIdx = nextIdx;
+          if (cutsceneTextEl) cutsceneTextEl.textContent = beat.text.slice(0, nextIdx);
+        }
+      }
+      updateStageHud();
+      return;
+    }
+
     if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
     if (player.landSquash > 0) player.landSquash = Math.max(0, player.landSquash - dt);
 
@@ -7165,6 +8000,9 @@ window.FATED_HEROES = [
   function pickEnemySpriteFrame(d) {
     const isBoss = d.kind === 'boss';
     const spriteId = isBoss && d.bossPhase === 2 ? 'principal_lyra_mech_p2' : d.spriteId;
+    if (d.cutscenePose && manifest?.[spriteId]?.[d.cutscenePose]) {
+      return { spriteId, frameKey: d.cutscenePose };
+    }
     const seqs = manifest?.[spriteId]?._seqs || {};
     const pick = (seqKey, fallbackKey, rate = 4.2) => {
       const arr = seqs[seqKey];
@@ -8788,12 +9626,21 @@ window.FATED_HEROES = [
   }
 
   // ===== INPUT HANDLERS =====
+  window.addEventListener('pointerdown', () => {
+    audio.unlockMusic();
+    if (mode === 'select' && !audio.currentTrack) {
+      audio.playTrack('select');
+    }
+  });
+
   window.addEventListener('keydown', (e) => {
+    audio.unlockMusic();
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
       e.preventDefault();
     }
 
     if (mode === 'select') {
+      if (!audio.currentTrack) audio.playTrack('select');
       if (e.code === 'ArrowRight' || e.code === 'KeyD') {
         selectHeroCard(selectedIdx + 1);
         audio.select();
@@ -8805,6 +9652,20 @@ window.FATED_HEROES = [
       } else if (e.code >= 'Digit1' && e.code <= 'Digit5') {
         selectHeroCard(Number(e.code.slice(-1)) - 1);
         audio.select();
+      }
+      return;
+    }
+
+    if (cutscene.active) {
+      if (e.repeat) return;
+      if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyJ') {
+        advanceBossCutscene();
+      } else if (e.code === 'Escape') {
+        endBossCutscene();
+      } else if (e.code === 'KeyN') {
+        toggleMusic();
+      } else if (e.code === 'KeyM') {
+        toggleSound();
       }
       return;
     }
@@ -8821,6 +9682,7 @@ window.FATED_HEROES = [
     else if (e.code === 'KeyP') togglePartyFollow();
     else if (e.code === 'KeyB') toggleHitboxes();
     else if (e.code === 'KeyR') resetDummies();
+    else if (e.code === 'KeyN') toggleMusic();
     else if (e.code === 'KeyM') toggleSound();
     else if (e.code === 'Escape') returnToRoster();
     else if (e.code >= 'Digit1' && e.code <= 'Digit5') switchHeroInGame(Number(e.code.slice(-1)) - 1);
@@ -8866,6 +9728,14 @@ window.FATED_HEROES = [
     btnSound.classList.toggle('active', on);
   }
 
+  function toggleMusic() {
+    const on = audio.toggleMusic();
+    if (btnMusic) {
+      btnMusic.textContent = on ? 'BGM' : 'BGM Off';
+      btnMusic.classList.toggle('active', on);
+    }
+  }
+
   btnStart.addEventListener('click', () => startGame(selectedIdx));
   btnPlayAgain?.addEventListener('click', () => startGame(player.heroIdx));
   btnVictoryRoster?.addEventListener('click', returnToRoster);
@@ -8874,14 +9744,28 @@ window.FATED_HEROES = [
   btnKo.addEventListener('click', () => triggerAction('ko'));
   btnHitboxes.addEventListener('click', toggleHitboxes);
   btnResetDummies.addEventListener('click', resetDummies);
+  btnMusic?.addEventListener('click', toggleMusic);
   btnSound.addEventListener('click', toggleSound);
   btnRoster.addEventListener('click', returnToRoster);
+
+  btnCutsceneNext?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    advanceBossCutscene();
+  });
+  btnCutsceneSkip?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    endBossCutscene();
+  });
+  cutsceneDialogEl?.addEventListener('click', () => {
+    advanceBossCutscene();
+  });
 
   diamondPad.querySelectorAll('.diamond-btn').forEach((btn) => {
     const act = btn.getAttribute('data-action');
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
+      if (cutscene.active) return;
       if (act === 'attack2') {
         if (btn.setPointerCapture) {
           try { btn.setPointerCapture(e.pointerId); } catch (_) {}

@@ -91,8 +91,9 @@
           <button id="btn-hurt" class="tool-btn pose" type="button" title="Test Hurt Animation (H)">Hurt</button>
           <button id="btn-ko" class="tool-btn pose" type="button" title="Test KO Animation (O)">KO</button>
           <button id="btn-hitboxes" class="tool-btn" type="button" title="Toggle Hitboxes (B)">Hitboxes</button>
-          <button id="btn-reset-dummies" class="tool-btn" type="button" title="Reset Training Dummies (R)">Reset</button>
-          <button id="btn-sound" class="tool-btn active" type="button" title="Toggle Sound (M)">SFX</button>
+          <button id="btn-reset-dummies" class="tool-btn" type="button" title="Reset Level (R)">Reset</button>
+          <button id="btn-music" class="tool-btn active" type="button" title="Toggle Music (N)">BGM</button>
+          <button id="btn-sound" class="tool-btn active" type="button" title="Toggle Sound FX (M)">SFX</button>
           <button id="btn-roster" class="tool-btn primary" type="button" title="Character Select (ESC)">Roster</button>
         </div>
       </header>
@@ -111,6 +112,29 @@
         <div id="go-arrow" class="go-arrow hidden" aria-hidden="true">
           <span>GO</span>
           <span class="go-chevron">&#10140;</span>
+        </div>
+
+        <!-- Cinematic Boss Cutscene Overlay (Letterbox Bars + RPG Dialog Box) -->
+        <div id="cutscene-overlay" class="cutscene-overlay hidden" role="dialog" aria-label="Boss Cutscene">
+          <div class="cutscene-bar top"></div>
+          <div class="cutscene-bar bottom"></div>
+          <div class="cutscene-dialog" id="cutscene-dialog">
+            <div class="cutscene-portrait-wrap">
+              <img id="cutscene-portrait" alt="Boss Portrait" />
+            </div>
+            <div class="cutscene-body">
+              <div class="cutscene-header">
+                <strong id="cutscene-speaker">PRINCIPAL LYRA</strong>
+                <span id="cutscene-title">VENGEANCE FOR TOMMEN</span>
+                <span class="cutscene-step" id="cutscene-step">1 / 4</span>
+              </div>
+              <p class="cutscene-text" id="cutscene-text"></p>
+              <div class="cutscene-actions">
+                <button id="btn-cutscene-skip" class="cutscene-btn skip" type="button">SKIP</button>
+                <button id="btn-cutscene-next" class="cutscene-btn next" type="button">NEXT &#9654;</button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- Boss Health Bar Overlay -->

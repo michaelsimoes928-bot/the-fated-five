@@ -1630,3 +1630,200 @@ html, body {
   }
 }
 
+/* ===== CINEMATIC BOSS CUTSCENE OVERLAY ===== */
+.cutscene-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 24;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 0 22px 20px;
+  pointer-events: auto;
+}
+
+.cutscene-overlay.hidden {
+  display: none;
+}
+
+.cutscene-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 40px;
+  background: linear-gradient(180deg, rgba(4, 6, 16, 0.96), rgba(7, 10, 24, 0.88));
+  border-color: rgba(192, 132, 252, 0.35);
+  pointer-events: none;
+}
+
+.cutscene-bar.top {
+  top: 0;
+  border-bottom: 1.5px solid rgba(192, 132, 252, 0.35);
+}
+
+.cutscene-bar.bottom {
+  bottom: 0;
+  height: 46px;
+  border-top: 1.5px solid rgba(250, 204, 21, 0.3);
+}
+
+.cutscene-dialog {
+  position: relative;
+  z-index: 2;
+  width: min(780px, 94%);
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 14px;
+  align-items: center;
+  padding: 13px 16px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(16, 13, 38, 0.95), rgba(9, 12, 26, 0.96));
+  border: 2px solid #c084fc;
+  box-shadow: 0 12px 38px rgba(0, 0, 0, 0.72), 0 0 24px rgba(168, 85, 247, 0.35);
+  cursor: pointer;
+}
+
+.cutscene-portrait-wrap {
+  width: 92px;
+  height: 92px;
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 42%, rgba(168, 85, 247, 0.34), rgba(15, 23, 42, 0.92));
+  border: 2px solid #facc15;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.cutscene-portrait-wrap img {
+  height: 86px;
+  max-width: 86px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  transform: scaleX(-1);
+}
+
+.cutscene-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cutscene-header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cutscene-header strong {
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #fde047;
+}
+
+.cutscene-header span {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  color: #7dd3fc;
+}
+
+.cutscene-step {
+  margin-left: auto;
+  color: #c4b5fd !important;
+  font-size: 10px !important;
+}
+
+.cutscene-text {
+  margin: 0;
+  min-height: 44px;
+  font-size: 14px;
+  line-height: 1.45;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.cutscene-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.cutscene-btn {
+  border: 1.5px solid rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.85);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  padding: 5px 12px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.cutscene-btn.next {
+  background: linear-gradient(135deg, #facc15, #f59e0b);
+  border-color: #fef08a;
+  color: #0b1020;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.42);
+}
+
+.cutscene-btn:hover {
+  filter: brightness(1.1);
+}
+
+#game-screen.in-cutscene .diamond-pad,
+#game-screen.in-cutscene .stage-hint,
+#game-screen.in-cutscene .go-arrow {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-height: 540px) and (orientation: landscape), (max-width: 960px) and (orientation: landscape), (orientation: portrait) and (pointer: coarse) and (max-width: 960px) {
+  .cutscene-overlay {
+    padding: 0 12px max(8px, env(safe-area-inset-bottom));
+  }
+  .cutscene-bar {
+    height: 20px;
+  }
+  .cutscene-bar.bottom {
+    height: 22px;
+  }
+  .cutscene-dialog {
+    width: min(680px, 96%);
+    grid-template-columns: 68px 1fr;
+    gap: 10px;
+    padding: 9px 12px;
+  }
+  .cutscene-portrait-wrap {
+    width: 66px;
+    height: 66px;
+  }
+  .cutscene-portrait-wrap img {
+    height: 60px;
+    max-width: 60px;
+  }
+  .cutscene-header strong {
+    font-size: 12px;
+  }
+  .cutscene-header span {
+    font-size: 9px;
+  }
+  .cutscene-text {
+    min-height: 32px;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .cutscene-btn {
+    padding: 4px 10px;
+    font-size: 10px;
+  }
+}
+
+

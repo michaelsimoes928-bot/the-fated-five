@@ -66,6 +66,15 @@
   const victoryStatsEl = document.getElementById('victory-stats');
   const btnPlayAgain = document.getElementById('btn-play-again');
   const btnVictoryRoster = document.getElementById('btn-victory-roster');
+  const cutsceneOverlayEl = document.getElementById('cutscene-overlay');
+  const cutsceneDialogEl = document.getElementById('cutscene-dialog');
+  const cutscenePortraitEl = document.getElementById('cutscene-portrait');
+  const cutsceneSpeakerEl = document.getElementById('cutscene-speaker');
+  const cutsceneTitleEl = document.getElementById('cutscene-title');
+  const cutsceneStepEl = document.getElementById('cutscene-step');
+  const cutsceneTextEl = document.getElementById('cutscene-text');
+  const btnCutsceneNext = document.getElementById('btn-cutscene-next');
+  const btnCutsceneSkip = document.getElementById('btn-cutscene-skip');
 
   const lblAtk1 = document.getElementById('lbl-atk1');
   const lblAtk2 = document.getElementById('lbl-atk2');
@@ -76,6 +85,7 @@
   const btnKo = document.getElementById('btn-ko');
   const btnHitboxes = document.getElementById('btn-hitboxes');
   const btnResetDummies = document.getElementById('btn-reset-dummies');
+  const btnMusic = document.getElementById('btn-music');
   const btnSound = document.getElementById('btn-sound');
   const btnRoster = document.getElementById('btn-roster');
 
@@ -261,6 +271,17 @@
     kills: 0,
     startTime: 0,
     currentZone: 0,
+  };
+  const cutscene = {
+    active: false,
+    lines: [],
+    index: 0,
+    charIdx: 0,
+    charTimer: 0,
+    boss: null,
+    targetCamX: 0,
+    villainLineup: [],
+    heroLineup: [],
   };
 
   function initScenery() {
@@ -753,6 +774,9 @@
     particles = [];
     effects = [];
     floatTexts = [];
+    cutscene.active = false;
+    cutsceneOverlayEl?.classList.add('hidden');
+    gameScreen.classList.remove('in-cutscene');
     resetJoystick();
     spawnAllies();
     spawnDummies();
@@ -761,11 +785,16 @@
     selectScreen.classList.remove('active');
     gameScreen.classList.add('active');
     mode = 'play';
+    audio.playTrack('stage');
     showCallout(`THE FATED FIVE — CONTROLLING ${hero.name}!`, hero.accent);
   }
 
   function returnToRoster() {
     audio.select();
+    audio.playTrack('select');
+    cutscene.active = false;
+    cutsceneOverlayEl?.classList.add('hidden');
+    gameScreen.classList.remove('in-cutscene');
     resetJoystick();
     clearChargeAndStack(false);
     mode = 'select';
@@ -840,7 +869,7 @@
   }
 
   stageViewport.addEventListener('pointerdown', (e) => {
-    if (mode !== 'play') return;
+    if (mode !== 'play' || cutscene.active) return;
     if (e.target.closest('.diamond-pad')) return;
     if (joystick.active) return;
 
@@ -2464,6 +2493,7 @@
         stageState.victoryDelay = 1.35;
         stageState.kills++;
         bossHudEl?.classList.add('hidden');
+        audio.stopMusic();
         audio.victoryFanfare();
         hitstop = 0.16;
         shake(0.6, 14);
@@ -2557,22 +2587,190 @@
     updateHudBars();
   }
 
+  function startBossCutscene(boss) {
+    const lines = CURRENT_LEVEL?.bossCutscene;
+    if (!lines || !lines.length) {
+      audio.playTrack('boss1');
+      showCallout('BOSS ENCOUNTER — PRINCIPAL LYRA (PHASE 1)!', '#c084fc');
+      updateStageHud();
+      return;
+    }
+
+    cutscene.active = true;
+    cutscene.lines = lines;
+    cutscene.index = 0;
+    cutscene.charIdx = 0;
+    cutscene.charTimer = 0;
+    cutscene.boss = boss;
+    cutscene.villainLineup = [];
+    cutscene.heroLineup = [];
+
+    // Freeze all combat motion, inputs & stray projectiles cleanly
+    Object.keys(keys).forEach((k) => { keys[k] = false; });
+    resetJoystick();
+    clearChargeAndStack(false);
+    projectiles = [];
+    enemyProjectiles = [];
+    sigilHazards = [];
+    player.vx = 0;
+    player.vy = 0;
+    player.vz = 0;
+    player.z = 0;
+    player.state = 'idle';
+    player.stateTime = 0;
+    player.facing = 1;
+
+    // Position the Fated Five on the left side of the Sanctum facing Lyra
+    const heroBaseX = BOSS_ARENA_X + 350;
+    const heroBaseY = 424;
+    cutscene.heroLineup.push({ ref: player, tx: heroBaseX, ty: heroBaseY, isPlayer: true });
+    const allyOffsets = [
+      { ox: -84, oy: -48 },
+      { ox: -96, oy: 48 },
+      { ox: -162, oy: -28 },
+      { ox: -172, oy: 34 },
+    ];
+    allies.forEach((a, i) => {
+      const slot = allyOffsets[i % allyOffsets.length];
+      a.state = 'idle';
+      a.facing = 1;
+      cutscene.heroLineup.push({ ref: a, tx: heroBaseX + slot.ox, ty: heroBaseY + slot.oy, isPlayer: false });
+    });
+
+    // Line up Principal Lyra front-center-right + ALL living enemies cleanly behind/flanking her!
+    const bossX = BOSS_ARENA_X + 790;
+    const bossY = 424;
+    boss.aiState = 'idle';
+    boss.vx = 0;
+    boss.vz = 0;
+    boss.z = 0;
+    boss.facing = -1;
+    cutscene.villainLineup.push({ ref: boss, tx: bossX, ty: bossY });
+
+    // Gather every living enemy on the stage so ANY surviving faculty bots line up dramatically with Lyra!
+    const livingBots = dummies.filter((d) => !d.dead && d.kind !== 'boss');
+    // Sort closest-to-Sanctum first so escorts take the front flanking spots
+    livingBots.sort((a, b) => b.x - a.x);
+    const botSlots = [
+      { ox: 96, oy: -54 },
+      { ox: 108, oy: 56 },
+      { ox: 186, oy: -34 },
+      { ox: 196, oy: 42 },
+      { ox: 268, oy: -56 },
+      { ox: 276, oy: 54 },
+      { ox: 342, oy: -18 },
+      { ox: 346, oy: 28 },
+    ];
+    livingBots.forEach((bot, idx) => {
+      const slot = botSlots[idx % botSlots.length];
+      const rowExtra = Math.floor(idx / botSlots.length) * 44;
+      bot.aiState = 'idle';
+      bot.vx = 0;
+      bot.vz = 0;
+      bot.z = 0;
+      bot.hurtTimer = 0;
+      bot.downTimer = 0;
+      bot.snareTimer = 0;
+      bot.facing = -1;
+      bot.aggroed = true;
+      cutscene.villainLineup.push({
+        ref: bot,
+        tx: Math.min(STAGE_WIDTH - 95, bossX + slot.ox + rowExtra),
+        ty: Math.max(LANE_MIN_Y + 14, Math.min(LANE_MAX_Y - 14, bossY + slot.oy)),
+      });
+    });
+
+    cutscene.targetCamX = Math.max(0, Math.min(STAGE_WIDTH - VIEW_W, (heroBaseX + bossX) * 0.5 - VIEW_W * 0.5));
+
+    gameScreen.classList.add('in-cutscene');
+    bossHudEl?.classList.add('hidden');
+    cutsceneOverlayEl?.classList.remove('hidden');
+    audio.playTrack('cutscene');
+    showCutsceneBeat(0);
+  }
+
+  function showCutsceneBeat(idx) {
+    const beat = cutscene.lines[idx];
+    if (!beat) return;
+    cutscene.index = idx;
+    cutscene.charIdx = 0;
+    cutscene.charTimer = 0;
+    if (cutsceneSpeakerEl) cutsceneSpeakerEl.textContent = beat.speaker || 'PRINCIPAL LYRA';
+    if (cutsceneTitleEl) cutsceneTitleEl.textContent = beat.title || 'THE NEXUS ACADEMY';
+    if (cutsceneStepEl) cutsceneStepEl.textContent = `${idx + 1} / ${cutscene.lines.length}`;
+    if (cutsceneTextEl) cutsceneTextEl.textContent = '';
+    if (btnCutsceneNext) {
+      btnCutsceneNext.innerHTML = idx === cutscene.lines.length - 1 ? 'FIGHT! &#9876;' : 'NEXT &#9654;';
+    }
+    if (cutscenePortraitEl) {
+      const pid = beat.portrait || 'principal_lyra_p1';
+      const fkey = beat.frame || 'idle_0';
+      const src = manifest?.[pid]?.[fkey]?.src || manifest?.[pid]?.idle_0?.src || '';
+      if (src) cutscenePortraitEl.src = src.startsWith('data:') ? src : (src.startsWith('/') ? `.${src}` : src);
+    }
+    if (cutscene.boss) {
+      cutscene.boss.cutscenePose = beat.pose || 'idle_0';
+      if (beat.shake) {
+        shake(0.24, 6.5);
+        effects.push({ kind: 'ring', x: cutscene.boss.x, y: cutscene.boss.y - 76, r: 14, maxR: 135, color: '#c084fc', life: 0.42, maxLife: 0.42 });
+      }
+    }
+  }
+
+  function advanceBossCutscene() {
+    if (!cutscene.active) return;
+    const beat = cutscene.lines[cutscene.index];
+    if (!beat) {
+      endBossCutscene();
+      return;
+    }
+    if (cutscene.charIdx < beat.text.length) {
+      // Reveal full line immediately on tap/press
+      cutscene.charIdx = beat.text.length;
+      if (cutsceneTextEl) cutsceneTextEl.textContent = beat.text;
+      audio.select();
+      return;
+    }
+    if (cutscene.index + 1 < cutscene.lines.length) {
+      audio.select();
+      showCutsceneBeat(cutscene.index + 1);
+    } else {
+      endBossCutscene();
+    }
+  }
+
+  function endBossCutscene() {
+    if (!cutscene.active) return;
+    cutscene.active = false;
+    if (cutscene.boss) {
+      cutscene.boss.cutscenePose = null;
+      cutscene.boss.attackCd = 0.85;
+    }
+    cutsceneOverlayEl?.classList.add('hidden');
+    gameScreen.classList.remove('in-cutscene');
+    audio.bossWarning();
+    audio.playTrack('boss1');
+    shake(0.3, 7.5);
+    if (cutscene.boss) {
+      effects.push({ kind: 'ring', x: cutscene.boss.x, y: cutscene.boss.y - 72, r: 16, maxR: 175, color: '#c084fc', life: 0.48, maxLife: 0.48 });
+    }
+    showCallout('BOSS FIGHT — PRINCIPAL LYRA (PHASE 1)!', '#c084fc');
+    updateStageHud();
+  }
+
   function triggerBossIntro(boss) {
     if (stageState.bossActivated) return;
     stageState.bossActivated = true;
     boss.aggroed = true;
-    audio.bossWarning();
-    shake(0.32, 7.5);
-    effects.push({ kind: 'ring', x: boss.x, y: boss.y - 72, r: 16, maxR: 165, color: '#c084fc', life: 0.48, maxLife: 0.48 });
-    showCallout('BOSS ENCOUNTER — PRINCIPAL LYRA (PHASE 1)!', '#c084fc');
 
-    // Principal Lyra commands 2 Faculty escorts at Sanctum entry!
-    const esc1 = createEnemy({ id: nextEnemyId++, label: 'HALL MONITOR', kind: 'hall_monitor_drone', x: Math.min(STAGE_WIDTH - 140, boss.x - 160), y: 368, hp: 80 });
-    const esc2 = createEnemy({ id: nextEnemyId++, label: 'PROF. ESCORT', kind: 'automaton_professor', x: Math.min(STAGE_WIDTH - 120, boss.x + 110), y: 482, hp: 90 });
+    // Principal Lyra summons her Sanctum Faculty Guard to line up beside her!
+    const esc1 = createEnemy({ id: nextEnemyId++, label: 'HALL MONITOR', kind: 'hall_monitor_drone', x: Math.min(STAGE_WIDTH - 140, boss.x + 120), y: 368, hp: 80 });
+    const esc2 = createEnemy({ id: nextEnemyId++, label: 'PROF. ESCORT', kind: 'automaton_professor', x: Math.min(STAGE_WIDTH - 120, boss.x + 140), y: 482, hp: 90 });
     esc1.aggroed = true;
     esc2.aggroed = true;
     dummies.push(esc1, esc2);
-    updateStageHud();
+
+    startBossCutscene(boss);
   }
 
   function triggerBossEnrage(boss) {
@@ -2594,11 +2792,12 @@
     boss.windupDur = 0.56;
     boss.recoverDur = 0.54;
     audio.bossWarning();
+    audio.playTrack('boss2');
     shake(0.38, 10);
     effects.push({ kind: 'ring', x: boss.x, y: boss.y - 76, r: 20, maxR: 210, color: '#c084fc', life: 0.52, maxLife: 0.52 });
     spawnBurst(boss.x, boss.y - 76, '#c084fc', 24, 240);
-    addFloatText(boss.x, boss.y - 160, 'PHASE 2 · BOARDING MECH SUIT!', '#fde047');
-    showCallout('PHASE 2 — PRINCIPAL LYRA ACTIVATES HER MECH SUIT!', '#f43f5e');
+    addFloatText(boss.x, boss.y - 160, 'FOR TOMMEN! MECH SUIT!', '#fde047');
+    showCallout('PHASE 2 — "THIS IS FOR TOMMEN!" MECH SUIT ACTIVATED!', '#f43f5e');
 
     // Reinforce with a Librarian Construct + Hall Monitor Drone + Arena Med-Pack
     const r1 = createEnemy({ id: nextEnemyId++, label: 'SANCTUM LIBRARIAN', kind: 'librarian_construct', x: Math.min(STAGE_WIDTH - 120, boss.x + 165), y: 374, hp: 100 });
@@ -2627,7 +2826,7 @@
 
   function updateStageHud() {
     const boss = dummies.find((d) => d.kind === 'boss');
-    if (boss && !boss.dead && stageState.bossActivated) {
+    if (boss && !boss.dead && stageState.bossActivated && !cutscene.active) {
       bossHudEl?.classList.remove('hidden');
       bossHudEl?.classList.toggle('enraged', stageState.bossEnraged);
       bossPhaseEl.textContent = boss.bossPhase === 2 ? 'PHASE 2 · MECH' : 'PHASE 1';
@@ -2645,7 +2844,7 @@
         stageState.currentZone = zInfo.index;
         zoneCodeEl.textContent = zInfo.code;
         zoneNameEl.textContent = zInfo.name;
-        if (mode === 'play' && zInfo.index > 1) {
+        if (mode === 'play' && zInfo.index > 1 && !cutscene.active) {
           showCallout(`${zInfo.code} · ${zInfo.name}`, zInfo.accent);
         }
       }
@@ -2654,7 +2853,7 @@
     // Show arcade GO -> arrow when no living enemy is nearby on-screen and more enemies wait ahead!
     const livingAhead = dummies.some((d) => !d.dead && d.respawnTimer <= 0 && d.x > cameraX + VIEW_W - 60);
     const livingOnScreen = dummies.some((d) => !d.dead && d.respawnTimer <= 0 && d.x >= cameraX - 40 && d.x <= cameraX + VIEW_W + 20);
-    if (mode === 'play' && !stageState.bossDefeated && livingAhead && !livingOnScreen) {
+    if (mode === 'play' && !stageState.bossDefeated && !cutscene.active && livingAhead && !livingOnScreen) {
       goArrowEl?.classList.remove('hidden');
     } else {
       goArrowEl?.classList.add('hidden');
@@ -2671,6 +2870,42 @@
     }
 
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+
+    // Frozen Boss Cutscene Mode: glide heroes & villains into lineup + typewriter monologue!
+    if (cutscene.active) {
+      const lerp = 1 - Math.exp(-dt * 6.5);
+      cameraX += (cutscene.targetCamX - cameraX) * lerp;
+      for (const h of cutscene.heroLineup) {
+        h.ref.x += (h.tx - h.ref.x) * lerp;
+        h.ref.y += (h.ty - h.ref.y) * lerp;
+        h.ref.facing = 1;
+        h.ref.state = 'idle';
+      }
+      for (const v of cutscene.villainLineup) {
+        v.ref.x += (v.tx - v.ref.x) * lerp;
+        v.ref.y += (v.ty - v.ref.y) * lerp;
+        v.ref.facing = -1;
+        v.ref.aiState = 'idle';
+      }
+      // Still animate subtle visual rings/particles during monologue
+      for (let i = effects.length - 1; i >= 0; i--) {
+        effects[i].life -= dt;
+        if (effects[i].life <= 0) effects.splice(i, 1);
+      }
+      const beat = cutscene.lines[cutscene.index];
+      if (beat && cutscene.charIdx < beat.text.length) {
+        cutscene.charTimer += dt * 46;
+        const nextIdx = Math.min(beat.text.length, Math.floor(cutscene.charTimer));
+        if (nextIdx > cutscene.charIdx) {
+          if (nextIdx % 3 === 0) audio.dialogBlip(true);
+          cutscene.charIdx = nextIdx;
+          if (cutsceneTextEl) cutsceneTextEl.textContent = beat.text.slice(0, nextIdx);
+        }
+      }
+      updateStageHud();
+      return;
+    }
+
     if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
     if (player.landSquash > 0) player.landSquash = Math.max(0, player.landSquash - dt);
 
@@ -3872,6 +4107,9 @@
   function pickEnemySpriteFrame(d) {
     const isBoss = d.kind === 'boss';
     const spriteId = isBoss && d.bossPhase === 2 ? 'principal_lyra_mech_p2' : d.spriteId;
+    if (d.cutscenePose && manifest?.[spriteId]?.[d.cutscenePose]) {
+      return { spriteId, frameKey: d.cutscenePose };
+    }
     const seqs = manifest?.[spriteId]?._seqs || {};
     const pick = (seqKey, fallbackKey, rate = 4.2) => {
       const arr = seqs[seqKey];
@@ -5495,12 +5733,21 @@
   }
 
   // ===== INPUT HANDLERS =====
+  window.addEventListener('pointerdown', () => {
+    audio.unlockMusic();
+    if (mode === 'select' && !audio.currentTrack) {
+      audio.playTrack('select');
+    }
+  });
+
   window.addEventListener('keydown', (e) => {
+    audio.unlockMusic();
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
       e.preventDefault();
     }
 
     if (mode === 'select') {
+      if (!audio.currentTrack) audio.playTrack('select');
       if (e.code === 'ArrowRight' || e.code === 'KeyD') {
         selectHeroCard(selectedIdx + 1);
         audio.select();
@@ -5512,6 +5759,20 @@
       } else if (e.code >= 'Digit1' && e.code <= 'Digit5') {
         selectHeroCard(Number(e.code.slice(-1)) - 1);
         audio.select();
+      }
+      return;
+    }
+
+    if (cutscene.active) {
+      if (e.repeat) return;
+      if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyJ') {
+        advanceBossCutscene();
+      } else if (e.code === 'Escape') {
+        endBossCutscene();
+      } else if (e.code === 'KeyN') {
+        toggleMusic();
+      } else if (e.code === 'KeyM') {
+        toggleSound();
       }
       return;
     }
@@ -5528,6 +5789,7 @@
     else if (e.code === 'KeyP') togglePartyFollow();
     else if (e.code === 'KeyB') toggleHitboxes();
     else if (e.code === 'KeyR') resetDummies();
+    else if (e.code === 'KeyN') toggleMusic();
     else if (e.code === 'KeyM') toggleSound();
     else if (e.code === 'Escape') returnToRoster();
     else if (e.code >= 'Digit1' && e.code <= 'Digit5') switchHeroInGame(Number(e.code.slice(-1)) - 1);
@@ -5573,6 +5835,14 @@
     btnSound.classList.toggle('active', on);
   }
 
+  function toggleMusic() {
+    const on = audio.toggleMusic();
+    if (btnMusic) {
+      btnMusic.textContent = on ? 'BGM' : 'BGM Off';
+      btnMusic.classList.toggle('active', on);
+    }
+  }
+
   btnStart.addEventListener('click', () => startGame(selectedIdx));
   btnPlayAgain?.addEventListener('click', () => startGame(player.heroIdx));
   btnVictoryRoster?.addEventListener('click', returnToRoster);
@@ -5581,14 +5851,28 @@
   btnKo.addEventListener('click', () => triggerAction('ko'));
   btnHitboxes.addEventListener('click', toggleHitboxes);
   btnResetDummies.addEventListener('click', resetDummies);
+  btnMusic?.addEventListener('click', toggleMusic);
   btnSound.addEventListener('click', toggleSound);
   btnRoster.addEventListener('click', returnToRoster);
+
+  btnCutsceneNext?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    advanceBossCutscene();
+  });
+  btnCutsceneSkip?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    endBossCutscene();
+  });
+  cutsceneDialogEl?.addEventListener('click', () => {
+    advanceBossCutscene();
+  });
 
   diamondPad.querySelectorAll('.diamond-btn').forEach((btn) => {
     const act = btn.getAttribute('data-action');
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
+      if (cutscene.active) return;
       if (act === 'attack2') {
         if (btn.setPointerCapture) {
           try { btn.setPointerCapture(e.pointerId); } catch (_) {}

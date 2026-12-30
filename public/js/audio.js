@@ -1,27 +1,368 @@
 // Procedural retro arcade Web Audio SFX (zero external audio files needed)
 (function () {
+  // MIDI note number -> frequency (Hz)
+  const midiFreq = (n) => 440 * Math.pow(2, (n - 69) / 12);
+
+  // 5 procedural 16-bit/32-bit arcade tracks (16th-note step sequencers, 32 or 64 steps)
+  const BGM_TRACKS = {
+    select: {
+      bpm: 116,
+      steps: 32,
+      // Heroic starry D-minor -> Bb -> C -> A synthwave select groove
+      bass: [
+        38,0,38,0, 38,0,45,0,  34,0,34,0, 34,0,41,0,
+        36,0,36,0, 36,0,43,0,  33,0,33,0, 36,0,37,0,
+      ],
+      arp: [
+        62,65,69,74, 69,65,62,69,  58,62,65,70, 65,62,58,65,
+        60,64,67,72, 67,64,60,67,  57,61,64,69, 64,61,57,64,
+      ],
+      lead: [
+        74,0,0,72, 74,0,77,0,  70,0,0,69, 70,0,74,0,
+        72,0,0,70, 72,0,76,0,  69,0,0,0,  0,0,0,0,
+      ],
+      kick:  [1,0,0,0, 0,0,1,0,  1,0,0,0, 0,0,1,0,  1,0,0,0, 0,0,1,0,  1,0,0,0, 0,0,0,0],
+      snare: [0,0,0,0, 1,0,0,0,  0,0,0,0, 1,0,0,0,  0,0,0,0, 1,0,0,0,  0,0,0,0, 1,0,0,1],
+      hat:   [0,0,1,0, 0,0,1,0,  0,0,1,0, 0,0,1,0,  0,0,1,0, 0,0,1,0,  0,0,1,0, 0,1,0,1],
+      leadWave: 'triangle',
+      bassWave: 'sawtooth',
+      vol: 0.24,
+    },
+    stage: {
+      bpm: 134,
+      steps: 64,
+      // Driving cosmic beat-'em-up theme in C minor (Cm -> Ab -> Bb -> G -> Cm -> Fm -> Ab -> G)
+      bass: [
+        36,0,36,48, 36,0,39,0,  32,0,32,44, 32,0,36,0,
+        34,0,34,46, 34,0,38,0,  31,0,31,43, 31,34,35,31,
+        36,0,36,48, 36,0,39,0,  41,0,41,53, 41,0,44,0,
+        32,0,32,44, 34,0,34,46, 31,0,31,43, 31,0,35,0,
+      ],
+      arp: [
+        60,63,67,72, 67,63,60,67,  56,60,63,68, 63,60,56,63,
+        58,62,65,70, 65,62,58,65,  55,59,62,67, 62,59,55,62,
+        60,63,67,72, 67,63,60,67,  65,68,72,77, 72,68,65,72,
+        56,60,63,68, 58,62,65,70,  55,59,62,67, 67,62,59,55,
+      ],
+      lead: [
+        72,0,75,0, 79,0,0,75,  77,0,75,72, 68,0,0,0,
+        70,0,74,0, 77,0,0,74,  75,0,74,72, 71,0,67,0,
+        72,0,75,0, 79,0,84,0,  80,0,79,77, 77,0,75,0,
+        75,0,72,68, 74,0,70,74, 79,0,77,74, 71,0,0,0,
+      ],
+      kick:  [1,0,0,0, 0,0,1,0, 1,0,1,0, 0,0,1,0, 1,0,0,0, 0,0,1,0, 1,0,0,0, 0,1,0,0,
+              1,0,0,0, 0,0,1,0, 1,0,1,0, 0,0,1,0, 1,0,0,0, 1,0,0,0, 1,0,1,0, 0,1,0,1],
+      snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,1, 0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,1,0,
+              0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,1, 0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,1,0],
+      hat:   [1,0,1,0, 1,0,1,1, 1,0,1,0, 1,0,1,1, 1,0,1,0, 1,0,1,1, 1,0,1,0, 1,1,1,1,
+              1,0,1,0, 1,0,1,1, 1,0,1,0, 1,0,1,1, 1,0,1,0, 1,0,1,1, 1,0,1,0, 1,1,1,1],
+      leadWave: 'square',
+      bassWave: 'sawtooth',
+      vol: 0.27,
+    },
+    cutscene: {
+      bpm: 92,
+      steps: 32,
+      // Tense, brooding minor-key villain monologue theme (C minor / Ab / F#dim / G)
+      bass: [
+        36,0,0,0, 0,0,0,0,  32,0,0,0, 0,0,0,0,
+        30,0,0,0, 0,0,0,0,  31,0,0,0, 31,0,0,0,
+      ],
+      arp: [
+        60,0,63,0, 67,0,63,0,  56,0,60,0, 63,0,60,0,
+        54,0,60,0, 63,0,60,0,  55,0,59,0, 62,0,59,0,
+      ],
+      lead: [
+        72,0,0,0, 75,0,74,0,  72,0,0,0, 68,0,0,0,
+        66,0,0,0, 72,0,71,0,  67,0,0,0, 0,0,0,0,
+      ],
+      kick:  [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,1,0],
+      snare: [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+      hat:   [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+      leadWave: 'triangle',
+      bassWave: 'triangle',
+      vol: 0.22,
+    },
+    boss1: {
+      bpm: 150,
+      steps: 32,
+      // Urgent gothic-arcane Boss Phase 1 theme in E minor
+      bass: [
+        40,40,52,40, 40,40,47,40,  36,36,48,36, 38,38,50,38,
+        40,40,52,40, 43,43,55,43,  36,36,48,36, 35,35,47,39,
+      ],
+      arp: [
+        64,67,71,76, 71,67,64,71,  60,64,67,72, 62,66,69,74,
+        64,67,71,76, 67,71,74,79,  60,64,67,72, 59,63,66,71,
+      ],
+      lead: [
+        76,0,79,78, 76,0,71,0,  72,0,76,74, 74,0,71,0,
+        76,0,79,83, 81,0,79,76, 79,0,76,72, 75,0,71,0,
+      ],
+      kick:  [1,0,1,0, 0,0,1,0, 1,0,1,0, 0,1,1,0, 1,0,1,0, 0,0,1,0, 1,0,1,0, 1,0,1,0],
+      snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,1, 0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,1,1],
+      hat:   [1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1],
+      leadWave: 'sawtooth',
+      bassWave: 'sawtooth',
+      vol: 0.28,
+    },
+    boss2: {
+      bpm: 164,
+      steps: 32,
+      // Relentless Mech Suit Phase 2 metal-synthwave overdrive in F minor!
+      bass: [
+        41,41,53,41, 44,41,53,41,  42,42,54,42, 41,41,48,41,
+        37,37,49,37, 39,39,51,39,  36,36,48,36, 36,40,43,48,
+      ],
+      arp: [
+        65,68,72,77, 72,68,65,77,  66,70,73,78, 72,68,65,72,
+        61,65,68,73, 63,67,70,75,  60,64,67,72, 72,67,64,60,
+      ],
+      lead: [
+        77,0,80,79, 77,80,84,0,  82,0,80,78, 77,0,72,0,
+        73,0,77,80, 79,0,82,84,  84,0,80,79, 76,0,72,0,
+      ],
+      kick:  [1,0,1,1, 0,0,1,0, 1,0,1,1, 0,1,1,0, 1,0,1,1, 0,0,1,0, 1,1,1,0, 1,1,1,0],
+      snare: [0,0,0,0, 1,0,0,1, 0,0,0,0, 1,0,1,0, 0,0,0,0, 1,0,0,1, 0,0,0,0, 1,0,1,1],
+      hat:   [1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1],
+      leadWave: 'sawtooth',
+      bassWave: 'sawtooth',
+      vol: 0.30,
+    },
+  };
+
   class ArcadeAudio {
     constructor() {
       this.ctx = null;
       this.enabled = true;
+      this.bgmEnabled = true;
+      this.bgmBus = null;
+      this.noiseBuf = null;
+      this.currentTrack = null;
+      this.pendingTrack = null;
+      this.bgmTimer = null;
+      this.bgmStep = 0;
+      this.nextNoteTime = 0;
     }
 
-    ensure() {
-      if (!this.enabled) return null;
+    _ensureCtx() {
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return null;
         this.ctx = new AudioCtx();
       }
-      if (this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(() => {});
+      if (!this.bgmBus) {
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 3400;
+        const gain = this.ctx.createGain();
+        gain.gain.value = this.bgmEnabled ? 0.27 : 0.0001;
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        this.bgmFilter = filter;
+        this.bgmBus = gain;
+      }
+      if (!this.noiseBuf) {
+        const len = Math.floor(this.ctx.sampleRate * 0.25);
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        this.noiseBuf = buf;
       }
       return this.ctx;
+    }
+
+    ensure() {
+      if (!this.enabled) return null;
+      const ctx = this._ensureCtx();
+      if (!ctx) return null;
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      return ctx;
     }
 
     toggle() {
       this.enabled = !this.enabled;
       return this.enabled;
+    }
+
+    toggleMusic() {
+      this.bgmEnabled = !this.bgmEnabled;
+      if (this.bgmBus && this.ctx) {
+        const track = BGM_TRACKS[this.currentTrack];
+        const target = this.bgmEnabled ? (track ? track.vol : 0.25) : 0.0001;
+        this.bgmBus.gain.setTargetAtTime(target, this.ctx.currentTime, 0.04);
+      }
+      if (this.bgmEnabled && this.pendingTrack && !this.bgmTimer) {
+        this.playTrack(this.pendingTrack);
+      }
+      return this.bgmEnabled;
+    }
+
+    unlockMusic() {
+      const ctx = this._ensureCtx();
+      if (!ctx) return;
+      if (ctx.state === 'suspended') {
+        ctx.resume().then(() => {
+          if (this.bgmEnabled && this.pendingTrack && !this.bgmTimer) {
+            this.playTrack(this.pendingTrack);
+          }
+        }).catch(() => {});
+      } else if (this.bgmEnabled && this.pendingTrack && !this.bgmTimer) {
+        this.playTrack(this.pendingTrack);
+      }
+    }
+
+    stopMusic() {
+      this.currentTrack = null;
+      this.pendingTrack = null;
+      if (this.bgmTimer) {
+        clearInterval(this.bgmTimer);
+        this.bgmTimer = null;
+      }
+    }
+
+    playTrack(name) {
+      const track = BGM_TRACKS[name];
+      if (!track) {
+        this.stopMusic();
+        return;
+      }
+      this.pendingTrack = name;
+      if (this.currentTrack === name && this.bgmTimer) return;
+      const ctx = this._ensureCtx();
+      if (!ctx) return;
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      this.currentTrack = name;
+      this.bgmStep = 0;
+      this.nextNoteTime = ctx.currentTime + 0.04;
+      if (this.bgmBus) {
+        this.bgmBus.gain.setTargetAtTime(this.bgmEnabled ? track.vol : 0.0001, ctx.currentTime, 0.08);
+      }
+      if (this.bgmTimer) clearInterval(this.bgmTimer);
+      this.bgmTimer = setInterval(() => this._tickMusic(), 30);
+    }
+
+    _tickMusic() {
+      if (!this.ctx || !this.currentTrack || !this.bgmEnabled) return;
+      if (this.ctx.state !== 'running') return;
+      const track = BGM_TRACKS[this.currentTrack];
+      if (!track) return;
+      const stepDur = 60 / track.bpm / 4; // 16th note
+      // Prevent catchup flood after background tab switch
+      if (this.nextNoteTime < this.ctx.currentTime - 0.35) {
+        this.nextNoteTime = this.ctx.currentTime + 0.03;
+      }
+      while (this.nextNoteTime < this.ctx.currentTime + 0.14) {
+        this._scheduleStep(track, this.bgmStep, this.nextNoteTime, stepDur);
+        this.bgmStep = (this.bgmStep + 1) % track.steps;
+        this.nextNoteTime += stepDur;
+      }
+    }
+
+    _scheduleStep(track, step, t, stepDur) {
+      const ctx = this.ctx;
+      const dest = this.bgmFilter;
+      if (!dest) return;
+
+      const bassNote = track.bass[step % track.bass.length];
+      if (bassNote) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = track.bassWave || 'sawtooth';
+        osc.frequency.setValueAtTime(midiFreq(bassNote), t);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.24, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 1.65);
+        osc.connect(g);
+        g.connect(dest);
+        osc.start(t);
+        osc.stop(t + stepDur * 1.7);
+      }
+
+      const arpNote = track.arp[step % track.arp.length];
+      if (arpNote) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(midiFreq(arpNote), t);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.11, t + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 1.15);
+        osc.connect(g);
+        g.connect(dest);
+        osc.start(t);
+        osc.stop(t + stepDur * 1.2);
+      }
+
+      const leadNote = track.lead[step % track.lead.length];
+      if (leadNote) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = track.leadWave || 'square';
+        osc.frequency.setValueAtTime(midiFreq(leadNote), t);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.16, t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 1.9);
+        osc.connect(g);
+        g.connect(dest);
+        osc.start(t);
+        osc.stop(t + stepDur * 1.95);
+      }
+
+      if (track.kick[step % track.kick.length]) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(140, t);
+        osc.frequency.exponentialRampToValueAtTime(40, t + 0.11);
+        g.gain.setValueAtTime(0.32, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+        osc.connect(g);
+        g.connect(dest);
+        osc.start(t);
+        osc.stop(t + 0.13);
+      }
+
+      if (track.snare[step % track.snare.length] && this.noiseBuf) {
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.setValueAtTime(1100, t);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.16, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+        src.connect(hp);
+        hp.connect(g);
+        g.connect(dest);
+        src.start(t);
+        src.stop(t + 0.1);
+      }
+
+      if (track.hat[step % track.hat.length] && this.noiseBuf) {
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.setValueAtTime(5200, t);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.055, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
+        src.connect(hp);
+        hp.connect(g);
+        g.connect(dest);
+        src.start(t);
+        src.stop(t + 0.04);
+      }
+    }
+
+    dialogBlip(villain = true) {
+      const f = villain ? 225 + Math.random() * 55 : 420 + Math.random() * 70;
+      this.tone(f, f * 0.96, 0.04, villain ? 'sawtooth' : 'triangle', 0.055);
     }
 
     tone(freqStart, freqEnd, duration, type = 'square', gainVal = 0.12, delay = 0) {
