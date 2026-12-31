@@ -242,7 +242,14 @@
     specialChargeCancelType: null,
     stratagemTargets: [],     // Enemy IDs currently highlighted while TJ holds Stratagem
     summonFired: false,
-    invulnTimer: 0,           // Brief invulnerability frames after taking a hit
+    poise: 100,               // Hidden Poise value (flinch resistance + continuous regen)
+    maxPoise: 100,
+    poiseRegen: 45,
+    poiseBroken: false,
+    koKeepHurt: false,        // Keep 'hurt' animation if HP hits 0 during hit-stun
+    hitFlash: 0,
+    lockedTarget: null,       // Active auto lock-on enemy for single-target ranged attacks
+    lockRange: 0,
     maxCombo: 0,
     actionPips: 3,            // Pathfinder 2e 3-Action Economy pips (◆ ◆ ◆)
     actionPipTimer: 0,
@@ -318,6 +325,16 @@
       facing: -1,
       hp: opts.hp || arch.hp || 100,
       maxHp: opts.hp || arch.hp || 100,
+      poise: opts.maxPoise || arch.maxPoise || 45,
+      maxPoise: opts.maxPoise || arch.maxPoise || 45,
+      poiseRegen: opts.poiseRegen || arch.poiseRegen || 20,
+      phase2MaxPoise: arch.phase2MaxPoise || 155,
+      phase2PoiseRegen: arch.phase2PoiseRegen || 68,
+      poiseBroken: false,
+      diedInHitstun: false,
+      hitFlash: 0,
+      lockedTarget: null,
+      pendingHitscan: null,
       speed: opts.speed || arch.speed || 132,
       phase2Speed: arch.phase2Speed || 132,
       atkRange: opts.atkRange || arch.atkRange || 88,
@@ -758,6 +775,14 @@
     player.facing = 1;
     player.hp = hero.maxHp;
     player.maxHp = hero.maxHp;
+    player.maxPoise = hero.maxPoise || 50;
+    player.poise = player.maxPoise;
+    player.poiseRegen = hero.poiseRegen || 22;
+    player.poiseBroken = false;
+    player.koKeepHurt = false;
+    player.hitFlash = 0;
+    player.lockedTarget = null;
+    player.lockRange = 0;
     player.sp = 100;
     player.state = 'idle';
     player.stateTime = 0;
@@ -773,7 +798,6 @@
     player.landSquash = 0;
     player.pendingExtraHits = [];
     player.summonFired = false;
-    player.invulnTimer = 0;
     player.maxCombo = 0;
     clearChargeAndStack(false);
     cameraX = 0;
@@ -839,6 +863,14 @@
     const hero = currentHero();
     player.maxHp = hero.maxHp;
     player.hp = hero.maxHp;
+    player.maxPoise = hero.maxPoise || 50;
+    player.poise = player.maxPoise;
+    player.poiseRegen = hero.poiseRegen || 22;
+    player.poiseBroken = false;
+    player.koKeepHurt = false;
+    player.hitFlash = 0;
+    player.lockedTarget = null;
+    player.lockRange = 0;
     player.sp = Math.max(player.sp, 60);
     player.z = 0;
     player.vz = 0;
@@ -2051,9 +2083,137 @@
     }
   }
 
+  // ===== UNIVERSAL SINGLE-TARGET RANGED LOCK-ON & POISE CONSTANTS =====
+  const POISE_EXIT_RATIO = 0.42;     // Unit exits hit-stun once regenerated Poise >= 42% of maxPoise
+  const STUN_POISE_DMG_MULT = 0.45;  // Dampened Poise loss while already broken so high-Poise units escape ~1s
+
+  function getEnemyTargets() {
+    return dummies.filter(
+      (d) => !d.dead && d.respawnTimer <= 0 && !(d.kind === 'boss' && d.aiState === 'phase_transition')
+    );
+  }
+
+  function getHeroSideTargets() {
+    const list = [];
+    if (player.state !== 'ko' && !stageState.bossDefeated) list.push(player);
+    for (const s of summons) {
+      if (!s.dead) list.push(s);
+    }
+    return list;
+  }
+
+  function findLockedTarget(attacker, range, candidates) {
+    if (!attacker || !range || range <= 0 || !candidates || candidates.length === 0) return null;
+    const facing = attacker.facing || 1;
+    let best = null;
+    let bestDist = Infinity;
+    for (const t of candidates) {
+      if (!t || t === attacker) continue;
+      if (t.dead) continue;
+      if (t === player && player.state === 'ko') continue;
+      const dx = t.x - attacker.x;
+      if (dx * facing < -8) continue; // Must be in front of the attacker's facing direction
+      const dy = (t.y - attacker.y) * 1.15;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= range && dist < bestDist) {
+        bestDist = dist;
+        best = t;
+      }
+    }
+    return best;
+  }
+
+  function getPlayerLockRange() {
+    if (player.state === 'ko' || stageState.bossDefeated || cutscene.active) return 0;
+    const hero = currentHero();
+    if (!hero) return 0;
+    if (ATTACK_STATES.has(player.state)) {
+      const move = hero.moves[player.state];
+      if (move?.singleTarget && move.projectile?.range) return move.projectile.range;
+      return 0;
+    }
+    return hero.rangedLockRange || 0;
+  }
+
+  function getTargetHitPoint(t) {
+    if (!t) return { x: 0, y: 0 };
+    if (t === player) {
+      return { x: t.x, y: t.y - (t.z || 0) - 52 };
+    }
+    if (t.owner === 'doggins') {
+      return { x: t.x, y: t.y - 52 };
+    }
+    const isMech = t.kind === 'boss' && t.bossPhase === 2;
+    const hOff = isMech ? 132 : (t.hoverHeight || 0) + 56;
+    return { x: t.x, y: t.y - (t.z || 0) - hOff };
+  }
+
+  function spawnHitscanFlash(sx, sy, tx, ty, color, coreColor = '#ffffff', thickness = 4, life = 0.13) {
+    effects.push({
+      kind: 'hitscan_flash',
+      sx,
+      sy,
+      tx,
+      ty,
+      color,
+      coreColor,
+      thickness,
+      life,
+      maxLife: life,
+    });
+  }
+
   function fireProjectile(hero, move) {
     const p = move.projectile;
     const f = player.facing;
+
+    // Universal Single-Target Ranged Hitscan (no traveling projectiles or line hitboxes!)
+    if (move.singleTarget) {
+      const target = findLockedTarget(player, p.range, getEnemyTargets());
+      player.lockedTarget = target;
+      const sx = player.x + f * 48;
+      const sy = player.y - player.z - (hero.id === 'tj' ? 58 : hero.id === 'remy' ? 42 : 52);
+      if (!target) {
+        // No opposing target in front within range -> do not trigger lock-on or deal damage
+        spawnBurst(sx, sy, p.color || hero.accent, 4, 95);
+        return;
+      }
+      const tp = getTargetHitPoint(target);
+      const dmg = Math.round(p.damage * player.cancelBonus);
+      const kb = p.snare ? 35 : p.finisher ? 290 : p.heavy ? 220 : 135;
+      const thk = p.kind === 'sniper_max' ? 7 : (p.kind === 'sniper_round' || p.kind === 'rifle_blast') ? 5.5 : p.kind === 'bolo_heavy' ? 5 : 3.5;
+      const hitOpts = {
+        color: p.color,
+        snare: p.snare || 0,
+        heroId: hero.id,
+        heavy: !!p.heavy || p.kind === 'bolo_heavy',
+        finisher: !!p.finisher,
+        launchZ: p.launchZ || 0,
+      };
+
+      spawnHitscanFlash(sx, sy, tp.x, tp.y, p.color || hero.accent, '#ffffff', thk, p.heavy ? 0.16 : 0.12);
+      effects.push({ kind: 'ring', x: tp.x, y: tp.y, r: 8, maxR: p.heavy ? 48 : 32, color: p.color || hero.accent, life: 0.2, maxLife: 0.2 });
+      applyHitToDummy(target, dmg, kb, f, hitOpts);
+
+      if (p.twin && !target.dead && !cutscene.active) {
+        player.pendingExtraHits.push({
+          delay: 0.075,
+          dummy: target,
+          damage: dmg,
+          knockback: Math.round(kb * 0.85),
+          dir: f,
+          hitscan: {
+            color: p.color || hero.accent,
+            thickness: Math.max(3, thk - 0.5),
+            heroId: hero.id,
+          },
+          opts: { ...hitOpts, snare: 0 },
+        });
+      }
+      return;
+    }
+
+    // Free-aimed directional/AoE projectiles (e.g., Bodie's Gale Leaf Blast / Tempest Bramble)
     const spreads = p.twin ? [-0.08, 0.08] : [0];
     spreads.forEach((ang, idx) => {
       projectiles.push({
@@ -2188,7 +2348,20 @@
         tint: def.tint,
         x: sx,
         y: sy,
+        z: 0,
+        vx: 0,
         facing: f,
+        hp: 24,
+        maxHp: 24,
+        poise: 6,
+        maxPoise: 6,
+        poiseRegen: 2.5,
+        poiseBroken: false,
+        dead: false,
+        deathTimer: 0,
+        diedInHitstun: false,
+        hitFlash: 0,
+        lockedTarget: null,
         life: 8.0,
         maxLife: 8.0,
         state: 'idle',
@@ -2203,9 +2376,67 @@
     addFloatText(player.x, player.y - player.z - 134, 'DUPLICATES DEPLOYED! (8s)', '#38bdf8');
   }
 
+  function damageSummon(s, amount, knockDir, heavy = false) {
+    if (!s || s.dead || stageState.bossDefeated || cutscene.active) return;
+    const dmg = Math.max(1, Math.round(amount));
+    const wasBroken = s.poiseBroken || s.state === 'hurt';
+    const poiseDmg = Math.max(1, Math.round(dmg * (heavy ? 1.3 : 1.0) * (s.poiseBroken ? STUN_POISE_DMG_MULT : 1.0)));
+
+    s.hp = Math.max(0, s.hp - dmg);
+    s.poise = Math.max(0, s.poise - poiseDmg);
+    s.hitFlash = 0.16;
+
+    spawnBurst(s.x, s.y - 52, s.color, heavy ? 12 : 7, 155);
+    addFloatText(s.x, s.y - 102, `-${dmg}`, '#f472b6');
+
+    if (s.hp <= 0) {
+      s.dead = true;
+      s.diedInHitstun = wasBroken || s.poise <= 0;
+      s.poiseBroken = true;
+      s.state = 'hurt';
+      s.stateTime = 0;
+      s.vx = knockDir * (heavy ? 210 : 145);
+      s.deathTimer = s.diedInHitstun ? 0.38 : 0.14;
+      s.lockedTarget = null;
+      audio.hurt();
+      addFloatText(s.x, s.y - 120, 'CLONE SHATTERED!', s.color);
+      return;
+    }
+
+    if (!s.poiseBroken && s.poise > 0) {
+      // Holding Poise: takes HP damage without interrupting current action or entering hurt anim
+      s.vx = knockDir * 35;
+      audio.hurt();
+    } else {
+      // Poise broken -> flinch immediately into 'hurt' animation!
+      s.poiseBroken = true;
+      s.state = 'hurt';
+      s.stateTime = 0;
+      s.stateDuration = 0.32;
+      s.vx = knockDir * (heavy ? 210 : 145);
+      s.lockedTarget = null;
+      audio.hurt();
+    }
+  }
+
   function updateSummons(dt) {
     for (let i = summons.length - 1; i >= 0; i--) {
       const s = summons[i];
+      if (s.hitFlash > 0) s.hitFlash = Math.max(0, s.hitFlash - dt);
+
+      if (s.dead) {
+        s.deathTimer -= dt;
+        s.stateTime += dt;
+        s.x = Math.max(70, Math.min(STAGE_WIDTH - 70, s.x + (s.vx || 0) * dt));
+        s.vx = (s.vx || 0) * Math.pow(0.015, dt);
+        if (s.deathTimer <= 0) {
+          spawnBurst(s.x, s.y - 54, s.color, 18, 195);
+          effects.push({ kind: 'ring', x: s.x, y: s.y - 54, r: 8, maxR: 54, color: s.color, life: 0.3, maxLife: 0.3 });
+          summons.splice(i, 1);
+        }
+        continue;
+      }
+
       s.life -= dt;
       if (s.life <= 0) {
         // Shatter into dimensional crystals!
@@ -2215,7 +2446,30 @@
         continue;
       }
 
+      // Continuous Poise regeneration even while hit or stunned!
+      s.poise = Math.min(s.maxPoise, s.poise + s.poiseRegen * dt);
+      if (s.poiseBroken && s.poise >= s.maxPoise * POISE_EXIT_RATIO) {
+        s.poiseBroken = false;
+        if (s.state === 'hurt') {
+          s.state = 'idle';
+          s.stateTime = 0;
+        }
+      }
+
+      if (s.vx) {
+        s.x = Math.max(70, Math.min(STAGE_WIDTH - 70, s.x + s.vx * dt));
+        s.vx *= Math.pow(0.012, dt);
+        if (Math.abs(s.vx) < 2) s.vx = 0;
+      }
+
       if (s.attackCd > 0) s.attackCd -= dt;
+
+      if (s.state === 'hurt' || s.poiseBroken) {
+        s.state = 'hurt';
+        s.stateTime += dt;
+        s.lockedTarget = null;
+        continue;
+      }
 
       if (s.state === 'attack') {
         s.stateTime += dt;
@@ -2226,16 +2480,22 @@
         continue;
       }
 
-      // Find nearest active dummy to hunt
+      // Find nearest active enemy to hunt
+      const enemyCandidates = getEnemyTargets();
       let target = null;
       let bestDist = Infinity;
-      for (const d of dummies) {
-        if (d.respawnTimer > 0) continue;
+      for (const d of enemyCandidates) {
         const dist = Math.hypot(d.x - s.x, (d.y - s.y) * 1.35);
         if (dist < bestDist) {
           bestDist = dist;
           target = d;
         }
+      }
+
+      if (s.role === 'arcane') {
+        s.lockedTarget = findLockedTarget(s, 460, enemyCandidates);
+      } else {
+        s.lockedTarget = null;
       }
 
       if (!target) {
@@ -2267,7 +2527,7 @@
       const distToPos = Math.hypot(dx, dy);
       const inAttackRange =
         s.role === 'arcane'
-          ? Math.abs(target.x - s.x) <= 310 && Math.abs(target.y - s.y) <= 34
+          ? Math.hypot(target.x - s.x, (target.y - s.y) * 1.15) <= 460 && Math.abs(target.y - s.y) <= 64
           : Math.abs(target.x - s.x) <= desiredRange + 24 && Math.abs(target.y - s.y) <= 30;
 
       if (inAttackRange && s.attackCd <= 0) {
@@ -2289,26 +2549,20 @@
           effects.push({ kind: 'flame_pillar', x: s.x + s.facing * 48, y: s.y - 56, facing: s.facing, r: 44, color: '#f472b6', life: 0.24, maxLife: 0.24 });
           applyHitToDummy(target, 10, 82, s.facing, { color: '#f472b6', fromSummon: true });
         } else {
+          // Arcane Clone single-target ranged hitscan lock-on (no traveling projectile!)
           s.stateDuration = 0.3;
           s.attackCd = 0.78;
           audio.attack('arcane_beam');
-          effects.push({ kind: 'ring', x: s.x + s.facing * 46, y: s.y - 58, r: 6, maxR: 34, color: '#c084fc', life: 0.2, maxLife: 0.2 });
-          projectiles.push({
-            kind: 'arcane_beam',
-            x: s.x + s.facing * 48,
-            y: s.y,
-            z: 54,
-            vx: s.facing * 780,
-            vy: 0,
-            traveled: 0,
-            range: 460,
-            damage: 12,
-            radius: 24,
-            color: '#c084fc',
-            facing: s.facing,
-            hitSet: new Set(),
-            spin: 0,
-          });
+          const lockT = findLockedTarget(s, 460, enemyCandidates);
+          s.lockedTarget = lockT;
+          const sx = s.x + s.facing * 42;
+          const sy = s.y - 56;
+          effects.push({ kind: 'ring', x: sx, y: sy, r: 6, maxR: 32, color: '#c084fc', life: 0.2, maxLife: 0.2 });
+          if (lockT) {
+            const tp = getTargetHitPoint(lockT);
+            spawnHitscanFlash(sx, sy, tp.x, tp.y, '#c084fc', '#f5d0fe', 4.5, 0.13);
+            applyHitToDummy(lockT, 12, 72, s.facing, { color: '#c084fc', fromSummon: true });
+          }
         }
       } else if (distToPos > 14) {
         const spd = s.role === 'flame' ? 350 : s.role === 'pirate' ? 330 : 285;
@@ -2355,7 +2609,7 @@
   }
 
   function applyHitToDummy(dummy, damage, knockback, dir, opts = {}) {
-    if (dummy.respawnTimer > 0) return;
+    if (!dummy || dummy.dead || dummy.respawnTimer > 0) return;
     if (dummy.kind === 'boss' && dummy.aiState === 'phase_transition') return;
 
     // Pathfinder 2e 3-Action Economy Synergy (non-blocking bonus on 3-action chains!)
@@ -2395,6 +2649,13 @@
     }
 
     const finalDmg = Math.max(1, Math.round(damage * (opts.mult || 1) * critMult * actionMult));
+    const isFinisher = !!opts.finisher;
+    const wasInHitstun = dummy.poiseBroken || dummy.hurtTimer > 0;
+    const poiseDmg = Math.max(
+      1,
+      Math.round(finalDmg * (opts.heavy ? 1.3 : 1.0) * (isFinisher ? 1.35 : 1.0) * (dummy.poiseBroken ? STUN_POISE_DMG_MULT : 1.0))
+    );
+
     let remainingDmg = finalDmg;
     let hitShield = false;
     if (dummy.shieldHp > 0) {
@@ -2410,41 +2671,61 @@
     if (remainingDmg > 0) {
       dummy.hp = Math.max(0, dummy.hp - remainingDmg);
     }
-    dummy.hurtTimer = 0.28;
-    dummy.wobble = dir * (opts.heavy || isCrit ? 1.0 : 0.65);
+
+    // Poise reduction (continuous regen happens in update loop even while hit/stunned!)
+    dummy.poise = Math.max(0, (dummy.poise ?? dummy.maxPoise ?? 45) - poiseDmg);
+    const newlyBroken = !dummy.poiseBroken && dummy.poise <= 0;
+    if (newlyBroken) {
+      dummy.poiseBroken = true;
+    }
+    const isStaggered = dummy.poiseBroken;
+
+    dummy.hitFlash = 0.16;
+    dummy.wobble = dir * (isStaggered ? (opts.heavy || isCrit ? 1.0 : 0.65) : 0.22);
     player.hasHitThisMove = true;
 
-    // Immobilize / Snare from TJ's thrown Bolas!
+    // Immobilize / Snare from TJ's Bolas still pins movement even if Poise holds
     if (opts.snare && opts.snare > 0) {
       dummy.snareTimer = Math.max(dummy.snareTimer || 0, opts.snare);
       dummy.vx = 0;
       audio.snare();
       effects.push({ kind: 'ring', x: dummy.x, y: dummy.y - dummy.z - 42, r: 10, maxR: 48, color: '#fbbf24', life: 0.28, maxLife: 0.28 });
       addFloatText(dummy.x, dummy.y - dummy.z - 94, 'IMMOBILIZED!', '#fbbf24');
-    } else if (opts.pull) {
-      const pullTargetX = player.x + player.facing * 175;
-      dummy.vx = (pullTargetX - dummy.x) * 3.8;
-    } else {
-      dummy.vx = dummy.snareTimer > 0 ? dir * knockback * 0.15 : dir * knockback;
     }
 
-    if (opts.spike) {
-      dummy.vz = -540;
-      dummy.spiked = true;
-      dummy.downTimer = 0.5;
-    } else if (opts.launchZ && dummy.snareTimer <= 0 && !(dummy.kind === 'boss' && dummy.bossPhase === 2)) {
-      dummy.vz = opts.launchZ;
-      dummy.z = Math.max(dummy.z, 4);
-      audio.launch();
-      addFloatText(dummy.x, dummy.y - dummy.z - 98, 'LAUNCH!', '#38bdf8');
-    } else if (opts.juggleZ && !(dummy.kind === 'boss' && dummy.bossPhase === 2)) {
-      dummy.vz = Math.max(dummy.vz, opts.juggleZ);
-      dummy.z = Math.max(dummy.z, 10);
-    } else if (dummy.z > 6) {
-      dummy.vz = Math.max(dummy.vz, 220);
-    } else if ((opts.trip || opts.heavy) && !opts.snare && dummy.snareTimer <= 0 && !(dummy.kind === 'boss' && dummy.bossPhase === 2)) {
-      dummy.vz = opts.trip ? 250 : 185;
-      if (opts.trip) dummy.downTimer = 0.72;
+    // Only flinch / enter hurt animation / apply heavy knockback or launch if Poise is broken!
+    if (isStaggered) {
+      dummy.hurtTimer = Math.max(dummy.hurtTimer, 0.34);
+      if (!opts.snare) {
+        if (opts.pull) {
+          const pullTargetX = player.x + player.facing * 175;
+          dummy.vx = (pullTargetX - dummy.x) * 3.8;
+        } else {
+          dummy.vx = dummy.snareTimer > 0 ? dir * knockback * 0.15 : dir * knockback;
+        }
+      }
+
+      if (opts.spike) {
+        dummy.vz = -540;
+        dummy.spiked = true;
+        dummy.downTimer = 0.5;
+      } else if (opts.launchZ && dummy.snareTimer <= 0 && !(dummy.kind === 'boss' && dummy.bossPhase === 2)) {
+        dummy.vz = opts.launchZ;
+        dummy.z = Math.max(dummy.z, 4);
+        audio.launch();
+        addFloatText(dummy.x, dummy.y - dummy.z - 98, 'LAUNCH!', '#38bdf8');
+      } else if (opts.juggleZ && !(dummy.kind === 'boss' && dummy.bossPhase === 2)) {
+        dummy.vz = Math.max(dummy.vz, opts.juggleZ);
+        dummy.z = Math.max(dummy.z, 10);
+      } else if (dummy.z > 6) {
+        dummy.vz = Math.max(dummy.vz, 220);
+      } else if ((opts.trip || opts.heavy) && !opts.snare && dummy.snareTimer <= 0 && !(dummy.kind === 'boss' && dummy.bossPhase === 2)) {
+        dummy.vz = opts.trip ? 250 : 185;
+        if (opts.trip) dummy.downTimer = 0.72;
+      }
+    } else if (opts.pull && !opts.snare) {
+      const pullTargetX = player.x + player.facing * 175;
+      dummy.vx = (pullTargetX - dummy.x) * 2.1;
     }
 
     player.combo++;
@@ -2452,7 +2733,6 @@
     const spGain = opts.fromSummon ? 2 : 6 + Math.min(6, Math.floor(player.combo / 4));
     player.sp = Math.min(100, player.sp + spGain);
 
-    const isFinisher = !!opts.finisher;
     const isSpreeFinisher = isFinisher && (opts.heroId === 'spree' || (!opts.heroId && currentHero().id === 'spree'));
 
     if (!opts.fromSummon) {
@@ -2473,6 +2753,10 @@
     popComboBadge();
 
     const hitY = dummy.y - dummy.z - 54;
+    if (newlyBroken && dummy.hp > 0) {
+      addFloatText(dummy.x, hitY - 46, 'POISE BREAK!', '#38bdf8');
+      effects.push({ kind: 'ring', x: dummy.x, y: hitY, r: 10, maxR: 54, color: '#38bdf8', life: 0.26, maxLife: 0.26 });
+    }
     if (isFinisher) {
       effects.push({ kind: 'ring', x: dummy.x, y: hitY, r: 12, maxR: isSpreeFinisher ? 112 : 84, color: isSpreeFinisher ? '#fde047' : (opts.color || '#fde047'), life: 0.34, maxLife: 0.34 });
       effects.push({ kind: 'starburst', x: dummy.x, y: hitY, r: 14, maxR: isSpreeFinisher ? 96 : 72, color: '#fef08a', life: 0.32, maxLife: 0.32 });
@@ -2489,11 +2773,14 @@
     }
 
     if (dummy.hp <= 0) {
+      dummy.diedInHitstun = wasInHitstun || isStaggered;
       dummy.downTimer = 0.9;
       dummy.snareTimer = 0;
       dummy.shieldHp = 0;
       dummy.stratagemMarked = false;
       dummy.stratagemTimer = 0;
+      dummy.lockedTarget = null;
+      dummy.pendingHitscan = null;
       dummy.aiState = 'idle';
       dummy.aiTimer = 0;
 
@@ -2522,6 +2809,7 @@
             bot.dead = true;
             bot.hp = 0;
             bot.deathFade = 0.6;
+            bot.lockedTarget = null;
             spawnBurst(bot.x, bot.y - 44, '#38bdf8', 10, 160);
           }
         }
@@ -2546,19 +2834,13 @@
       dummy.aggroed = true;
       player.maxCombo = Math.max(player.maxCombo, player.combo);
 
-      // Interrupt windup on hit (Boss & heavy Gym Coach Mech resist light interrupts)
-      if (dummy.aiState === 'windup') {
-        const canInterrupt =
-          dummy.kind === 'boss'
-            ? (isFinisher || !!opts.snare)
-            : dummy.heavyArmor
-              ? (!!opts.heavy || isFinisher || isCrit || !!opts.snare)
-              : true;
-        if (canInterrupt) {
-          dummy.aiState = 'stalk';
-          dummy.aiTimer = 0;
-          dummy.attackCd = Math.max(dummy.attackCd, 0.55);
-        }
+      // Interrupt current action ONLY on Poise Break! Holding Poise keeps attacks/windups going uninterrupted.
+      if (isStaggered && (dummy.aiState === 'windup' || dummy.aiState === 'strike' || dummy.aiState === 'shield')) {
+        dummy.aiState = 'stalk';
+        dummy.aiTimer = 0;
+        dummy.lockedTarget = null;
+        dummy.pendingHitscan = null;
+        dummy.attackCd = Math.max(dummy.attackCd, 0.55);
       }
 
       if (dummy.kind === 'boss') {
@@ -2575,37 +2857,66 @@
   }
 
   function damagePlayer(amount, knockDir, heavy = false) {
-    if (player.invulnTimer > 0 || player.state === 'ko' || stageState.bossDefeated) return;
-    clearChargeAndStack(true);
-    player.hp = Math.max(0, player.hp - amount);
-    player.lightStep = 0;
-    player.heavyStep = 0;
-    player.chainWindow = 0;
-    player.bufferedAction = null;
-    player.vx = knockDir * (heavy ? 245 : 165);
-    player.vy = 0;
+    // No invulnerability frames during or after hit-stun!
+    if (player.state === 'ko' || stageState.bossDefeated || cutscene.active) return;
+
+    const dmg = Math.max(1, Math.round(amount));
+    const wasInHitstun = player.state === 'hurt' || player.poiseBroken;
+    const poiseDmg = Math.max(1, Math.round(dmg * (heavy ? 1.3 : 1.0) * (player.poiseBroken ? STUN_POISE_DMG_MULT : 1.0)));
+
+    player.hp = Math.max(0, player.hp - dmg);
+    player.poise = Math.max(0, player.poise - poiseDmg);
+    player.hitFlash = 0.16;
+
+    const newlyBroken = !player.poiseBroken && player.poise <= 0;
+    if (newlyBroken) {
+      player.poiseBroken = true;
+    }
 
     if (player.hp <= 0) {
+      clearChargeAndStack(true);
+      player.lightStep = 0;
+      player.heavyStep = 0;
+      player.chainWindow = 0;
+      player.bufferedAction = null;
+      player.koKeepHurt = wasInHitstun || player.poiseBroken;
       player.state = 'ko';
       player.stateTime = 0;
       player.stateDuration = 1.4;
-      player.vz = 260;
-      player.invulnTimer = 2.6;
+      player.vx = knockDir * (heavy ? 245 : 165);
+      player.vy = 0;
+      if (!player.koKeepHurt) player.vz = 260;
       audio.ko();
       shake(0.28, 8);
       spawnBurst(player.x, player.y - 46, '#ff5d73', 18, 185);
       addFloatText(player.x, player.y - 115, 'DOWN! REVIVING...', '#ff5d73');
       showCallout(`${currentHero().name}: DOWN — AUTO-REVIVING!`, '#ff5d73');
+    } else if (!player.poiseBroken && player.poise > 0) {
+      // Holding Poise: take HP damage normally without interrupting current action or forcing hurt animation!
+      audio.hurt();
+      shake(heavy ? 0.11 : 0.06, heavy ? 3.8 : 2.0);
+      spawnBurst(player.x, player.y - player.z - 54, '#ff5d73', heavy ? 10 : 6, 130);
+      addFloatText(player.x, player.y - player.z - 112, `-${dmg}`, '#ff5d73');
     } else {
+      // Poise broken -> immediately interrupt current action and enter/hold 'hurt' animation!
+      clearChargeAndStack(true);
+      player.lightStep = 0;
+      player.heavyStep = 0;
+      player.chainWindow = 0;
+      player.bufferedAction = null;
       player.state = 'hurt';
       player.stateTime = 0;
-      player.stateDuration = heavy ? 0.34 : 0.24;
-      player.invulnTimer = heavy ? 0.95 : 0.75;
-      if (heavy) player.vz = 180;
+      player.stateDuration = heavy ? 0.36 : 0.28;
+      player.vx = knockDir * (heavy ? 225 : 145);
+      player.vy = 0;
+      if (heavy && newlyBroken) player.vz = 165;
       audio.hurt();
       shake(heavy ? 0.2 : 0.12, heavy ? 6.5 : 3.8);
       spawnBurst(player.x, player.y - player.z - 54, '#ff5d73', heavy ? 14 : 9, 155);
-      addFloatText(player.x, player.y - player.z - 112, `-${amount}`, '#ff5d73');
+      if (newlyBroken) {
+        addFloatText(player.x, player.y - player.z - 134, 'POISE BREAK!', '#38bdf8');
+      }
+      addFloatText(player.x, player.y - player.z - 112, `-${dmg}`, '#ff5d73');
     }
     updateHudBars();
   }
@@ -2907,6 +3218,12 @@
     boss.speed = boss.phase2Speed || 128;
     boss.atkRange = boss.phase2AtkRange || 186;
     boss.atkDamage = boss.phase2AtkDamage || 22;
+    boss.maxPoise = boss.phase2MaxPoise || 155;
+    boss.poise = boss.maxPoise;
+    boss.poiseRegen = boss.phase2PoiseRegen || 68;
+    boss.poiseBroken = false;
+    boss.lockedTarget = null;
+    boss.pendingHitscan = null;
     boss.windupDur = 0.56;
     boss.recoverDur = 0.54;
     audio.bossWarning();
@@ -3039,8 +3356,25 @@
       return;
     }
 
-    if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+    if (player.hitFlash > 0) player.hitFlash = Math.max(0, player.hitFlash - dt);
     if (player.landSquash > 0) player.landSquash = Math.max(0, player.landSquash - dt);
+
+    // Continuous player Poise regeneration (runs even while being hit or stunned — anti-stunlock!)
+    if (player.state !== 'ko') {
+      player.poise = Math.min(player.maxPoise, player.poise + player.poiseRegen * dt);
+      if (player.poiseBroken && player.poise >= player.maxPoise * POISE_EXIT_RATIO) {
+        player.poiseBroken = false;
+        if (player.state === 'hurt') {
+          player.state = 'idle';
+          player.stateTime = 0;
+          player.cancelBonus = 1;
+        }
+      }
+    }
+
+    // Universal Auto Lock-On tracking for single-target ranged heroes (Remy, TJ)
+    player.lockRange = getPlayerLockRange();
+    player.lockedTarget = player.lockRange > 0 ? findLockedTarget(player, player.lockRange, getEnemyTargets()) : null;
 
     // Pathfinder 2e 3-Action Economy Pip recharge & synergy window
     if (player.actionSynergyTimer > 0) {
@@ -3090,13 +3424,19 @@
     if (player.sp < 100) player.sp = Math.min(100, player.sp + dt * 16);
     if (player.swapFlash > 0) player.swapFlash = Math.max(0, player.swapFlash - dt);
 
-    // Fire scheduled extra multi-hit ticks (stacked duplicate finisher strikes & Hyper Beam ticks)
+    // Fire scheduled extra multi-hit ticks (stacked duplicate finisher strikes, Hyper Beam ticks, twin hitscan shots)
     for (let i = player.pendingExtraHits.length - 1; i >= 0; i--) {
       const h = player.pendingExtraHits[i];
       h.delay -= dt;
       if (h.delay <= 0) {
         player.pendingExtraHits.splice(i, 1);
-        if (h.dummy && h.dummy.respawnTimer <= 0) {
+        if (h.dummy && !h.dummy.dead && h.dummy.respawnTimer <= 0) {
+          if (h.hitscan) {
+            const sx = player.x + player.facing * 48;
+            const sy = player.y - player.z - (h.hitscan.heroId === 'tj' ? 58 : 42);
+            const tp = getTargetHitPoint(h.dummy);
+            spawnHitscanFlash(sx, sy, tp.x, tp.y, h.hitscan.color, '#ffffff', h.hitscan.thickness, 0.12);
+          }
           applyHitToDummy(h.dummy, h.damage, h.knockback, h.dir, h.opts);
         }
       }
@@ -3439,9 +3779,17 @@
         }
       }
 
-      if (player.stateTime >= player.stateDuration) {
+      if (player.state === 'hurt' && player.poiseBroken) {
+        // Stay in 'hurt' animation until continuous Poise regeneration reaches POISE_EXIT_RATIO!
+        if (player.stateTime >= player.stateDuration) {
+          player.stateTime = Math.min(player.stateTime, player.stateDuration * 0.95);
+        }
+      } else if (player.stateTime >= player.stateDuration) {
         if (player.state === 'ko') {
           player.hp = player.maxHp;
+          player.poise = player.maxPoise;
+          player.poiseBroken = false;
+          player.koKeepHurt = false;
           addFloatText(player.x, player.y - 108, 'REVIVED!', '#4ade80');
           updateHudBars();
         }
@@ -3735,7 +4083,7 @@
       }
     }
 
-    // Update telegraphed Dimensional Sigil floor hazards (Principal Lyra Phase 1!)
+    // Update telegraphed Dimensional Sigil floor hazards (Principal Lyra Phase 1 — hits player & Doggins clones!)
     for (let i = sigilHazards.length - 1; i >= 0; i--) {
       const h = sigilHazards[i];
       h.timer -= dt;
@@ -3745,18 +4093,35 @@
         effects.push({ kind: 'ring', x: h.x, y: h.y, r: 12, maxR: h.radius * 1.15, color: '#c084fc', life: 0.36, maxLife: 0.36 });
         effects.push({ kind: 'starburst', x: h.x, y: h.y - 26, r: 14, maxR: h.radius * 0.85, color: '#fde047', life: 0.34, maxLife: 0.34 });
         spawnBurst(h.x, h.y - 24, '#a855f7', 18, 220);
-        if (player.state !== 'ko' && !stageState.bossDefeated && Math.hypot(player.x - h.x, (player.y - h.y) * 1.7) <= h.radius && player.z < 52) {
-          damagePlayer(h.damage, player.x >= h.x ? 1 : -1, true);
+        for (const t of getHeroSideTargets()) {
+          if (Math.hypot(t.x - h.x, (t.y - h.y) * 1.7) <= h.radius && (t.z || 0) < 52) {
+            if (t === player) damagePlayer(h.damage, t.x >= h.x ? 1 : -1, true);
+            else damageSummon(t, h.damage, t.x >= h.x ? 1 : -1, true);
+          }
         }
         sigilHazards.splice(i, 1);
       }
     }
+
+    // Helper for applying enemy damage to either the player or a Doggins clone
+    const applyEnemyHitToTarget = (target, amount, knockDir, heavy) => {
+      if (!target) return;
+      if (target === player) damagePlayer(amount, knockDir, heavy);
+      else if (target.owner === 'doggins') damageSummon(target, amount, knockDir, heavy);
+    };
+
+    const getEnemyRangedRange = (d) => {
+      if (d.kind === 'boss') return d.bossPhase === 2 ? 520 : 460;
+      return d.isRanged ? d.atkRange : 0;
+    };
 
     // Update Corrupted Faculty Robots & 2-Phase Principal Lyra AI!
     for (const d of dummies) {
       if (d.dead) {
         if (d.deathFade > 0) d.deathFade = Math.max(0, d.deathFade - dt);
         if (d.downTimer > 0) d.downTimer = Math.max(0, d.downTimer - dt);
+        d.lockedTarget = null;
+        d.pendingHitscan = null;
         d.x = Math.max(95, Math.min(STAGE_WIDTH - 95, d.x + d.vx * dt));
         d.vx *= Math.pow(0.01, dt);
         if (d.z > 0 || d.vz !== 0) {
@@ -3767,7 +4132,21 @@
         continue;
       }
 
-      if (d.hurtTimer > 0) d.hurtTimer = Math.max(0, d.hurtTimer - dt);
+      if (d.hitFlash > 0) d.hitFlash = Math.max(0, d.hitFlash - dt);
+
+      // Continuous enemy Poise regeneration even while actively being hit or stunned (anti-stunlock!)
+      d.poise = Math.min(d.maxPoise, (d.poise ?? d.maxPoise) + (d.poiseRegen || 20) * dt);
+      if (d.poiseBroken) {
+        if (d.poise >= d.maxPoise * POISE_EXIT_RATIO) {
+          d.poiseBroken = false;
+          d.hurtTimer = 0;
+        } else {
+          d.hurtTimer = Math.max(d.hurtTimer, 0.14);
+        }
+      } else if (d.hurtTimer > 0) {
+        d.hurtTimer = Math.max(0, d.hurtTimer - dt);
+      }
+
       if (d.downTimer > 0) d.downTimer = Math.max(0, d.downTimer - dt);
       if (d.snareTimer > 0) d.snareTimer = Math.max(0, d.snareTimer - dt);
       if (d.attackCd > 0) d.attackCd = Math.max(0, d.attackCd - dt);
@@ -3782,6 +4161,25 @@
       }
       d.wobble *= Math.pow(0.015, dt);
 
+      // Resolve scheduled 2nd hitscan pulse (e.g., Phase 2 Titan Mech Plasma Barrage)
+      if (d.pendingHitscan) {
+        d.pendingHitscan.delay -= dt;
+        if (d.pendingHitscan.delay <= 0) {
+          const ph = d.pendingHitscan;
+          d.pendingHitscan = null;
+          if (!d.poiseBroken && !stageState.bossDefeated && !cutscene.active) {
+            const t2 = findLockedTarget(d, ph.range, getHeroSideTargets());
+            if (t2) {
+              const tp = getTargetHitPoint(t2);
+              const sx = d.x + d.facing * 72;
+              const sy = d.y - 108;
+              spawnHitscanFlash(sx, sy, tp.x, tp.y, ph.color, ph.core, ph.thickness, 0.14);
+              applyEnemyHitToTarget(t2, ph.damage, d.facing, ph.heavy);
+            }
+          }
+        }
+      }
+
       // Boss arena activation when player enters The Principal's Sanctum
       if (d.kind === 'boss' && !stageState.bossActivated && player.x >= BOSS_ARENA_X - 40) {
         triggerBossIntro(d);
@@ -3791,6 +4189,7 @@
       if (d.kind === 'boss' && d.aiState === 'phase_transition') {
         const prevT = d.phaseTransTimer;
         d.phaseTransTimer -= dt;
+        d.lockedTarget = null;
         if (d.phaseTransTimer > 0.72) {
           const prog = 1 - (d.phaseTransTimer - 0.72) / 1.03;
           d.mechDropZ = Math.max(0, 440 * Math.pow(1 - Math.min(1, prog * 1.15), 2));
@@ -3814,24 +4213,48 @@
         continue;
       }
 
-      const canAct = d.hurtTimer <= 0 && d.downTimer <= 0 && d.snareTimer <= 0 && d.z <= 2 && player.state !== 'ko' && !stageState.bossDefeated;
-      const distX = player.x - d.x;
-      const distY = player.y - d.y;
+      const heroTargets = getHeroSideTargets();
+      // Select closest living opposing target (player OR Doggins clone!)
+      let aiTarget = null;
+      let aiBestDist = Infinity;
+      for (const t of heroTargets) {
+        const dist = Math.hypot(t.x - d.x, (t.y - d.y) * 1.15);
+        if (dist < aiBestDist) {
+          aiBestDist = dist;
+          aiTarget = t;
+        }
+      }
+
+      const canAct = !d.poiseBroken && d.hurtTimer <= 0 && d.downTimer <= 0 && d.snareTimer <= 0 && d.z <= 2 && !!aiTarget && !stageState.bossDefeated;
+      const distX = aiTarget ? aiTarget.x - d.x : player.x - d.x;
+      const distY = aiTarget ? aiTarget.y - d.y : player.y - d.y;
       const absX = Math.abs(distX);
       const absY = Math.abs(distY);
 
-      if (!d.aggroed && absX < (d.kind === 'boss' ? 840 : 660)) {
+      if (!d.aggroed && Math.abs(player.x - d.x) < (d.kind === 'boss' ? 840 : 660)) {
         d.aggroed = true;
       }
 
       if (canAct && d.aggroed) {
         if (d.aiState === 'shield') {
+          d.lockedTarget = null;
           d.aiTimer -= dt;
           if (d.aiTimer <= 0) {
             d.aiState = 'stalk';
             d.attackCd = 0.85;
           }
         } else if (d.aiState === 'windup') {
+          // Maintain live auto lock-on reticle while winding up any single-target ranged attack!
+          const isRangedWindup =
+            (d.kind === 'boss' && d.bossPhase === 1 && d.attackPattern === 'rift') ||
+            (d.kind === 'boss' && d.bossPhase === 2 && d.attackPattern === 'plasma') ||
+            (d.kind !== 'boss' && d.isRanged);
+          if (isRangedWindup) {
+            d.lockedTarget = findLockedTarget(d, getEnemyRangedRange(d), heroTargets);
+          } else {
+            d.lockedTarget = null;
+          }
+
           d.aiTimer -= dt;
           if (d.aiTimer <= 0) {
             d.aiState = 'strike';
@@ -3844,30 +4267,26 @@
                 d.attackHitDone = true;
                 audio.enemyStrike(true);
                 sigilHazards.push(
-                  { x: player.x, y: player.y, radius: 74, timer: 0.82, maxTimer: 0.82, damage: 15 },
-                  { x: Math.max(BOSS_ARENA_X + 100, Math.min(STAGE_WIDTH - 100, player.x + (player.facing * 125))), y: Math.max(LANE_MIN_Y + 20, Math.min(LANE_MAX_Y - 20, player.y + (Math.random() > 0.5 ? 36 : -36))), radius: 68, timer: 0.96, maxTimer: 0.96, damage: 14 }
+                  { x: aiTarget.x, y: aiTarget.y, radius: 74, timer: 0.82, maxTimer: 0.82, damage: 15 },
+                  { x: Math.max(BOSS_ARENA_X + 100, Math.min(STAGE_WIDTH - 100, aiTarget.x + ((aiTarget.facing || 1) * 125))), y: Math.max(LANE_MIN_Y + 20, Math.min(LANE_MAX_Y - 20, aiTarget.y + (Math.random() > 0.5 ? 36 : -36))), radius: 68, timer: 0.96, maxTimer: 0.96, damage: 14 }
                 );
                 effects.push({ kind: 'ring', x: d.x, y: d.y - 96, r: 10, maxR: 84, color: '#c084fc', life: 0.32, maxLife: 0.32 });
               } else {
-                // Dark-Arcane Rift Slash wave projectile!
+                // Dark-Arcane Rift Slash — Universal Single-Target Ranged Lock-On Hitscan!
                 d.aiTimer = 0.28;
                 d.attackHitDone = true;
                 d.vx = d.facing * 130;
                 audio.enemyStrike(true);
-                enemyProjectiles.push({
-                  kind: 'rift_wave',
-                  x: d.x + d.facing * 48,
-                  y: d.y,
-                  z: 54,
-                  vx: d.facing * 440,
-                  facing: d.facing,
-                  color: '#a855f7',
-                  core: '#fde047',
-                  damage: 14,
-                  radius: 30,
-                  heavy: true,
-                  life: 1.45,
-                });
+                const lockT = findLockedTarget(d, 460, heroTargets);
+                d.lockedTarget = null;
+                if (lockT) {
+                  const tp = getTargetHitPoint(lockT);
+                  const sx = d.x + d.facing * 42;
+                  const sy = d.y - 68;
+                  spawnHitscanFlash(sx, sy, tp.x, tp.y, '#a855f7', '#fde047', 6, 0.15);
+                  effects.push({ kind: 'ring', x: tp.x, y: tp.y, r: 10, maxR: 48, color: '#c084fc', life: 0.24, maxLife: 0.24 });
+                  applyEnemyHitToTarget(lockT, 14, d.facing, true);
+                }
               }
             } else if (d.kind === 'boss' && d.bossPhase === 2) {
               // Phase 2 Principal Lyra Mech Suit attacks!
@@ -3878,30 +4297,36 @@
                 effects.push({ kind: 'ring', x: d.x, y: d.y - 10, r: 26, maxR: 255, color: '#c084fc', life: 0.48, maxLife: 0.48 });
                 effects.push({ kind: 'ring', x: d.x, y: d.y - 10, r: 14, maxR: 185, color: '#fde047', life: 0.38, maxLife: 0.38 });
                 spawnDust(d.x, d.y, 22);
-                if (Math.hypot(player.x - d.x, (player.y - d.y) * 1.45) <= 235 && player.z < 64) {
-                  damagePlayer(24, player.x >= d.x ? 1 : -1, true);
+                for (const t of heroTargets) {
+                  if (Math.hypot(t.x - d.x, (t.y - d.y) * 1.45) <= 235 && (t.z || 0) < 64) {
+                    applyEnemyHitToTarget(t, 24, t.x >= d.x ? 1 : -1, true);
+                  }
                 }
                 d.attackHitDone = true;
               } else if (d.attackPattern === 'plasma') {
+                // Shoulder Plasma Cannon — Universal Single-Target Ranged Lock-On Hitscan (2-shot burst)!
                 d.aiTimer = 0.42;
                 d.attackHitDone = true;
                 audio.enemyStrike(true);
                 shake(0.18, 5);
-                for (let b = 0; b < 2; b++) {
-                  enemyProjectiles.push({
-                    kind: 'plasma_beam',
-                    x: d.x + d.facing * (76 + b * 48),
-                    y: d.y + (b === 0 ? -6 : 8),
-                    z: 62 - b * 14,
-                    vx: d.facing * 520,
-                    facing: d.facing,
+                const lockT = findLockedTarget(d, 520, heroTargets);
+                d.lockedTarget = null;
+                if (lockT) {
+                  const tp = getTargetHitPoint(lockT);
+                  const sx = d.x + d.facing * 72;
+                  const sy = d.y - 126;
+                  spawnHitscanFlash(sx, sy, tp.x, tp.y, '#a855f7', '#fde047', 6.5, 0.15);
+                  effects.push({ kind: 'ring', x: tp.x, y: tp.y, r: 10, maxR: 52, color: '#fde047', life: 0.24, maxLife: 0.24 });
+                  applyEnemyHitToTarget(lockT, 16, d.facing, true);
+                  d.pendingHitscan = {
+                    delay: 0.11,
+                    range: 520,
+                    damage: 16,
+                    heavy: true,
                     color: '#a855f7',
                     core: '#fde047',
-                    damage: 16,
-                    radius: 30,
-                    heavy: true,
-                    life: 1.5,
-                  });
+                    thickness: 6,
+                  };
                 }
               } else if (d.attackPattern === 'charge') {
                 d.aiTimer = 0.48;
@@ -3915,24 +4340,20 @@
                 effects.push({ kind: 'slash_arc', x: d.x + d.facing * 92, y: d.y - 72, facing: d.facing, color: '#c084fc', life: 0.2, maxLife: 0.2 });
               }
             } else if (d.isRanged) {
-              // Ranged Faculty Robots (Hall Monitor Drone, Automaton Professor, Librarian Construct)
+              // Ranged Faculty Robots (Hall Monitor Drone, Automaton Professor, Librarian Construct) — Hitscan Lock-On!
               d.aiTimer = d.strikeDur;
               d.attackHitDone = true;
               audio.enemyStrike(false);
-              enemyProjectiles.push({
-                kind: d.projKind || 'rune_bolt',
-                x: d.x + d.facing * 42,
-                y: d.y,
-                z: 48 + (d.hoverHeight || 0) * 0.6,
-                vx: d.facing * (d.projSpeed || 380),
-                facing: d.facing,
-                color: d.projColor || '#a855f7',
-                core: d.projCore || '#fde047',
-                damage: d.atkDamage,
-                radius: 22,
-                heavy: false,
-                life: 1.5,
-              });
+              const lockT = findLockedTarget(d, d.atkRange, heroTargets);
+              d.lockedTarget = null;
+              if (lockT) {
+                const tp = getTargetHitPoint(lockT);
+                const sx = d.x + d.facing * 38;
+                const sy = d.y - (48 + (d.hoverHeight || 0) * 0.6);
+                spawnHitscanFlash(sx, sy, tp.x, tp.y, d.projColor || '#a855f7', d.projCore || '#fde047', 4.5, 0.13);
+                effects.push({ kind: 'ring', x: tp.x, y: tp.y, r: 6, maxR: 34, color: d.projColor || '#a855f7', life: 0.2, maxLife: 0.2 });
+                applyEnemyHitToTarget(lockT, d.atkDamage, d.facing, false);
+              }
             } else {
               // Heavy Melee Bruiser (Gym Coach Mech)
               d.aiTimer = d.strikeDur;
@@ -3942,20 +4363,29 @@
             }
           }
         } else if (d.aiState === 'strike') {
+          d.lockedTarget = null;
           d.aiTimer -= dt;
           if (d.kind === 'boss' && d.attackPattern === 'charge') {
             d.vx = d.facing * 560;
             if (Math.random() < 0.65) spawnDust(d.x - d.facing * 32, d.y, 1);
-            if (!d.attackHitDone && Math.abs(player.x - d.x) < 82 && Math.abs(player.y - d.y) < 42 && player.z < 64) {
-              d.attackHitDone = true;
-              damagePlayer(20, d.facing, true);
+            if (!d.attackHitDone) {
+              for (const t of heroTargets) {
+                if (Math.abs(t.x - d.x) < 82 && Math.abs(t.y - d.y) < 42 && (t.z || 0) < 64) {
+                  d.attackHitDone = true;
+                  applyEnemyHitToTarget(t, 20, d.facing, true);
+                  break;
+                }
+              }
             }
           } else if (!d.attackHitDone) {
             const reach = d.atkRange + 18;
-            const inFront = (player.x - d.x) * d.facing >= -16 && Math.abs(player.x - d.x) <= reach;
-            if (inFront && absY <= 36 && player.z < 52) {
-              d.attackHitDone = true;
-              damagePlayer(d.atkDamage, d.facing, d.kind === 'boss' || d.heavyArmor);
+            for (const t of heroTargets) {
+              const inFront = (t.x - d.x) * d.facing >= -16 && Math.abs(t.x - d.x) <= reach;
+              if (inFront && Math.abs(t.y - d.y) <= 36 && (t.z || 0) < 52) {
+                d.attackHitDone = true;
+                applyEnemyHitToTarget(t, d.atkDamage, d.facing, d.kind === 'boss' || d.heavyArmor);
+                break;
+              }
             }
           }
           if (d.aiTimer <= 0) {
@@ -3964,11 +4394,13 @@
             d.attackCd = d.kind === 'boss' ? (d.bossPhase === 2 ? 0.72 : 0.92) : d.isRanged ? 1.45 : 1.15;
           }
         } else if (d.aiState === 'recover') {
+          d.lockedTarget = null;
           d.aiTimer -= dt;
           if (d.aiTimer <= 0) {
             d.aiState = 'stalk';
           }
         } else {
+          d.lockedTarget = null;
           d.facing = distX >= 0 ? 1 : -1;
 
           // Librarian Construct: Support ability — projects protective cyan energy shields onto nearby allies!
@@ -3995,13 +4427,13 @@
             ? (d.bossPhase === 2 ? 128 : 240)
             : (d.preferredRange || d.atkRange * 0.84);
           const maxEnemyX = d.kind === 'boss' || d.x >= BOSS_ARENA_X - 40 ? STAGE_WIDTH - 95 : BOSS_ARENA_X - 90;
-          const desiredX = Math.max(95, Math.min(maxEnemyX, player.x + d.flankSide * desiredDist));
-          const desiredY = Math.max(LANE_MIN_Y + 8, Math.min(LANE_MAX_Y - 8, player.y + (absX < 210 ? 0 : d.laneBias)));
+          const desiredX = Math.max(95, Math.min(maxEnemyX, aiTarget.x + d.flankSide * desiredDist));
+          const desiredY = Math.max(LANE_MIN_Y + 8, Math.min(LANE_MAX_Y - 8, aiTarget.y + (absX < 210 ? 0 : d.laneBias)));
           const mx = desiredX - d.x;
           const my = desiredY - d.y;
           const distToSlot = Math.hypot(mx, my);
 
-          if (d.kind === 'boss' && d.bossPhase === 1 && d.attackCd <= 0 && absX <= 460 && absY <= 72) {
+          if (d.kind === 'boss' && d.bossPhase === 1 && d.attackCd <= 0 && absX <= 460 && absY <= 86) {
             d.attackCount++;
             d.aiState = 'windup';
             if (d.attackCount % 2 === 0) {
@@ -4011,14 +4443,16 @@
             } else {
               d.attackPattern = 'rift';
               d.aiTimer = 0.52;
+              d.lockedTarget = findLockedTarget(d, 460, heroTargets);
               addFloatText(d.x, d.y - 160, 'RIFT SLASH!', '#fde047');
             }
-          } else if (d.kind === 'boss' && d.bossPhase === 2 && d.attackCd <= 0 && absX <= 520 && absY <= 52) {
+          } else if (d.kind === 'boss' && d.bossPhase === 2 && d.attackCd <= 0 && absX <= 520 && absY <= 86) {
             d.attackCount++;
             d.aiState = 'windup';
             if (absX > 210 && d.attackCount % 3 === 1) {
               d.attackPattern = 'plasma';
               d.aiTimer = 0.64;
+              d.lockedTarget = findLockedTarget(d, 520, heroTargets);
               addFloatText(d.x, d.y - 210, 'PLASMA BARRAGE!', '#c084fc');
             } else if (absX > 180 && d.attackCount % 3 === 2) {
               d.attackPattern = 'charge';
@@ -4029,9 +4463,15 @@
               d.aiTimer = 0.72;
               addFloatText(d.x, d.y - 210, 'HYDRAULIC SLAM!', '#f43f5e');
             }
-          } else if (d.kind !== 'boss' && absX <= d.atkRange && absY <= (d.isRanged ? 34 : 28) && d.attackCd <= 0) {
+          } else if (d.kind !== 'boss' && d.isRanged && d.attackCd <= 0 && findLockedTarget(d, d.atkRange, heroTargets)) {
             d.attackCount++;
-            d.attackPattern = d.isRanged ? 'ranged' : 'strike';
+            d.attackPattern = 'ranged';
+            d.aiState = 'windup';
+            d.aiTimer = d.windupDur;
+            d.lockedTarget = findLockedTarget(d, d.atkRange, heroTargets);
+          } else if (d.kind !== 'boss' && !d.isRanged && absX <= d.atkRange && absY <= 28 && d.attackCd <= 0) {
+            d.attackCount++;
+            d.attackPattern = 'strike';
             d.aiState = 'windup';
             d.aiTimer = d.windupDur;
           } else if (distToSlot > 12) {
@@ -4044,8 +4484,9 @@
             d.aiState = 'idle';
           }
         }
-      } else if (d.hurtTimer > 0 || d.downTimer > 0 || d.snareTimer > 0) {
-        if (d.aiState === 'strike' || d.aiState === 'recover' || d.aiState === 'shield') {
+      } else if (d.poiseBroken || d.hurtTimer > 0 || d.downTimer > 0 || d.snareTimer > 0) {
+        d.lockedTarget = null;
+        if (d.aiState === 'strike' || d.aiState === 'recover' || d.aiState === 'shield' || d.aiState === 'windup') {
           d.aiState = 'stalk';
           d.aiTimer = 0;
         }
@@ -4258,10 +4699,13 @@
     };
 
     if (d.dead || d.downTimer > 0) {
+      if (d.dead && d.diedInHitstun && !isBoss) {
+        return pick('hurt', 'hurt', 1);
+      }
       if (manifest?.[spriteId]?.ko) return { spriteId, frameKey: 'ko' };
       return pick('hurt', 'hurt', 1);
     }
-    if (d.hurtTimer > 0) {
+    if (d.poiseBroken || d.hurtTimer > 0) {
       return pick('hurt', 'hurt', 1);
     }
     if (isBoss && d.aiState === 'phase_transition') {
@@ -4299,7 +4743,7 @@
     const x = d.x;
     const y = d.y;
     const z = d.z;
-    const flash = d.hurtTimer > 0.12;
+    const flash = d.hitFlash > 0 || d.hurtTimer > 0.12;
     const fading = (d.dead || d.respawnTimer > 0) && !d.stayVisibleAfterKo;
     const isBoss = d.kind === 'boss';
     const isMech = isBoss && !d.cutsceneSpriteId && d.bossPhase === 2 && (d.aiState !== 'phase_transition' || d.phaseTransTimer <= 0.72);
@@ -4341,12 +4785,12 @@
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
-    } else if (isBoss && isWindup && (d.attackPattern === 'charge' || d.attackPattern === 'plasma')) {
-      const len = d.attackPattern === 'plasma' ? 560 : 440;
+    } else if (isBoss && isWindup && d.attackPattern === 'charge') {
+      const len = 440;
       const x0 = d.facing === 1 ? x : x - len;
       ctx.save();
-      ctx.fillStyle = d.attackPattern === 'plasma' ? 'rgba(168, 85, 247, 0.22)' : 'rgba(249, 115, 22, 0.22)';
-      ctx.strokeStyle = d.attackPattern === 'plasma' ? '#c084fc' : '#fb923c';
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.22)';
+      ctx.strokeStyle = '#fb923c';
       ctx.lineWidth = 2.4;
       ctx.setLineDash([12, 8]);
       ctx.fillRect(x0, y - 28, len, 56);
@@ -4649,7 +5093,10 @@
       return chargeSeq[Math.min(chargeSeq.length - 1, player.chargeTier)];
     }
     if (st === 'hurt') return pickFrameFromSeq(getHeroSeq(heroId, 'hurt'), p);
-    if (st === 'ko') return pickFrameFromSeq(getHeroSeq(heroId, 'ko'), Math.min(0.999, p * 2.2));
+    if (st === 'ko') {
+      if (player.koKeepHurt) return pickFrameFromSeq(getHeroSeq(heroId, 'hurt'), Math.min(0.999, p * 2.0));
+      return pickFrameFromSeq(getHeroSeq(heroId, 'ko'), Math.min(0.999, p * 2.2));
+    }
     if (st === 'special') {
       if (hero.specialKind === 'stratagem') {
         return pickFrameFromSeq(getHeroSeq(heroId, 'strat_confirm'), p);
@@ -4993,10 +5440,20 @@
   }
 
   function drawSummon(s) {
-    const seqName = s.state === 'attack' ? (s.role === 'arcane' ? 'beam_std' : 'light1') : s.state === 'walk' ? 'walk' : 'idle';
+    const isHurtAnim = s.state === 'hurt' || s.diedInHitstun || s.dead;
+    const seqName = isHurtAnim
+      ? 'hurt'
+      : s.state === 'attack'
+        ? (s.role === 'arcane' ? 'beam_std' : 'light1')
+        : s.state === 'walk'
+          ? 'walk'
+          : 'idle';
     const seq = getHeroSeq('doggins', seqName);
     let frameKey = seq[0];
-    if (s.state === 'attack') {
+    if (isHurtAnim) {
+      const p = Math.min(0.999, (s.stateTime || 0) / 0.32);
+      frameKey = pickFrameFromSeq(seq, p);
+    } else if (s.state === 'attack') {
       const p = s.stateDuration > 0 ? Math.min(0.999, s.stateTime / s.stateDuration) : 0;
       frameKey = pickFrameFromSeq(seq, p);
     } else if (s.state === 'walk') {
@@ -5013,9 +5470,13 @@
     const drawW = meta.w * baseScale;
     const drawH = meta.h * baseScale;
     const anchorX = meta.anchorX * baseScale;
-    const bobY = s.state === 'walk' ? -Math.abs(Math.sin(s.walkCycle)) * 6 : Math.sin(worldTime * 7 + s.x) * 3;
+    const bobY = isHurtAnim ? 0 : s.state === 'walk' ? -Math.abs(Math.sin(s.walkCycle)) * 6 : Math.sin(worldTime * 7 + s.x) * 3;
     const lifePct = Math.max(0, s.life / s.maxLife);
-    const fadeAlpha = s.life < 0.7 ? (0.45 + 0.45 * Math.abs(Math.sin(worldTime * 22))) : 0.86;
+    const fadeAlpha = s.dead
+      ? Math.max(0.25, s.deathTimer / 0.38)
+      : s.life < 0.7
+        ? (0.45 + 0.45 * Math.abs(Math.sin(worldTime * 22)))
+        : 0.86;
 
     // Glowing holographic duration ring beneath feet
     ctx.save();
@@ -5040,24 +5501,36 @@
     ctx.shadowBlur = 16;
     ctx.translate(Math.round(s.x), Math.round(s.y + bobY));
     ctx.scale(s.facing, 1);
+    if (s.hitFlash > 0) {
+      ctx.filter = 'brightness(1.9) contrast(1.15)';
+    }
     ctx.drawImage(holo, -anchorX, -drawH, drawW, drawH);
     drawDuplicateAccent(s.role, drawH, s.state === 'attack');
     ctx.restore();
 
-    // Miniature duplicate role badge + timer
-    ctx.save();
-    ctx.font = 'bold 9.5px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    const tag = `${s.label} ${s.life.toFixed(1)}s`;
-    const tw = ctx.measureText(tag).width + 10;
-    const ly = s.y - drawH - 12;
-    ctx.fillStyle = 'rgba(11, 16, 32, 0.78)';
-    ctx.beginPath();
-    ctx.roundRect(s.x - tw / 2, ly - 10, tw, 13, 4);
-    ctx.fill();
-    ctx.fillStyle = s.color;
-    ctx.fillText(tag, s.x, ly);
-    ctx.restore();
+    // Miniature duplicate HP bar + role badge
+    if (!s.dead) {
+      ctx.save();
+      const barY = s.y - drawH - 9;
+      ctx.fillStyle = 'rgba(11, 16, 32, 0.85)';
+      ctx.fillRect(s.x - 20, barY, 40, 5);
+      const hpPct = Math.max(0, (s.hp || 0) / (s.maxHp || 28));
+      ctx.fillStyle = hpPct > 0.45 ? s.color : '#f43f5e';
+      ctx.fillRect(s.x - 19, barY + 1, 38 * hpPct, 3);
+
+      ctx.font = 'bold 9.5px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      const tag = `${s.label} ${s.life.toFixed(1)}s`;
+      const tw = ctx.measureText(tag).width + 10;
+      const ly = barY - 6;
+      ctx.fillStyle = 'rgba(11, 16, 32, 0.78)';
+      ctx.beginPath();
+      ctx.roundRect(s.x - tw / 2, ly - 10, tw, 13, 4);
+      ctx.fill();
+      ctx.fillStyle = s.color;
+      ctx.fillText(tag, s.x, ly);
+      ctx.restore();
+    }
   }
 
   function drawPlayer() {
@@ -5159,8 +5632,8 @@
       ctx.shadowBlur = player.state === 'special' || player.chargeTier >= 2 ? 24 : 16;
     }
 
-    if (player.invulnTimer > 0 && Math.floor(worldTime * 20) % 2 === 0) {
-      ctx.globalAlpha = 0.5;
+    if (player.hitFlash > 0) {
+      ctx.filter = 'brightness(1.75) saturate(1.2)';
     }
 
     ctx.drawImage(img, -anchorX, -drawH, drawW, drawH);
@@ -5712,9 +6185,137 @@
         ctx.moveTo(ef.x, ef.y);
         ctx.lineTo(ef.x + ef.facing * ef.len, ef.y);
         ctx.stroke();
+      } else if (ef.kind === 'hitscan_flash') {
+        // Purely cosmetic instantaneous hitscan flash (no traveling projectile or line hitbox!)
+        const w = (ef.thickness || 4) * (1 - t * 0.65);
+        ctx.globalAlpha = Math.min(1, alpha * 1.15);
+        ctx.shadowColor = ef.color;
+        ctx.shadowBlur = 12;
+        ctx.strokeStyle = ef.color;
+        ctx.lineWidth = Math.max(1.5, w);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(ef.sx, ef.sy);
+        ctx.lineTo(ef.tx, ef.ty);
+        ctx.stroke();
+
+        ctx.strokeStyle = ef.coreColor || '#ffffff';
+        ctx.lineWidth = Math.max(1, w * 0.42);
+        ctx.beginPath();
+        ctx.moveTo(ef.sx, ef.sy);
+        ctx.lineTo(ef.tx, ef.ty);
+        ctx.stroke();
+
+        // Crisp muzzle & target impact flashes
+        ctx.fillStyle = ef.coreColor || '#ffffff';
+        ctx.beginPath();
+        ctx.arc(ef.sx, ef.sy, Math.max(2, (w + 3) * (1 - t * 0.7)), 0, Math.PI * 2);
+        ctx.arc(ef.tx, ef.ty, Math.max(3, (w + 6) * (1 - t * 0.5)), 0, Math.PI * 2);
+        ctx.fill();
       }
 
       ctx.restore();
+    }
+  }
+
+  function drawLockOnReticle(cx, cy, radius, primaryColor, accentColor, label = '') {
+    const pulse = 1 + Math.sin(worldTime * 11) * 0.07;
+    const r = radius * pulse;
+    const b = Math.max(7, r * 0.34);
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = primaryColor;
+    ctx.shadowColor = primaryColor;
+    ctx.shadowBlur = 12;
+    ctx.lineWidth = 2.4;
+
+    // 4 crisp corner target brackets
+    const corners = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ];
+    for (const [sx, sy] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(sx * r, sy * (r - b));
+      ctx.lineTo(sx * r, sy * r);
+      ctx.lineTo(sx * (r - b), sy * r);
+      ctx.stroke();
+    }
+
+    // Center diamond + crosshair pips
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = 1.8;
+    const d = Math.max(5, r * 0.24);
+    ctx.beginPath();
+    ctx.moveTo(0, -d);
+    ctx.lineTo(d, 0);
+    ctx.lineTo(0, d);
+    ctx.lineTo(-d, 0);
+    ctx.closePath();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(-r - 5, 0);
+    ctx.lineTo(-r + 4, 0);
+    ctx.moveTo(r - 4, 0);
+    ctx.lineTo(r + 5, 0);
+    ctx.moveTo(0, -r - 5);
+    ctx.lineTo(0, -r + 4);
+    ctx.moveTo(0, r - 4);
+    ctx.lineTo(0, r + 5);
+    ctx.stroke();
+
+    if (label) {
+      ctx.shadowBlur = 0;
+      ctx.font = '900 9px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      const tw = ctx.measureText(label).width + 8;
+      ctx.fillStyle = 'rgba(10, 15, 30, 0.88)';
+      ctx.strokeStyle = primaryColor;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(-tw / 2, r + 5, tw, 12, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = accentColor;
+      ctx.fillText(label, 0, r + 14);
+    }
+    ctx.restore();
+  }
+
+  function drawLockOnReticles() {
+    if (cutscene.active || stageState.bossDefeated) return;
+
+    // 1. Player single-target ranged auto lock-on reticle (Remy, TJ)
+    if (player.lockedTarget && !player.lockedTarget.dead && player.lockedTarget.respawnTimer <= 0) {
+      const t = player.lockedTarget;
+      const tp = getTargetHitPoint(t);
+      const isMech = t.kind === 'boss' && t.bossPhase === 2;
+      drawLockOnReticle(tp.x, tp.y, isMech ? 44 : 28, '#38bdf8', '#fde047', 'LOCK');
+    }
+
+    // 2. Doggins Arcane Clone auto lock-on micro-reticle
+    for (const s of summons) {
+      if (!s.dead && s.role === 'arcane' && s.lockedTarget && !s.lockedTarget.dead) {
+        const tp = getTargetHitPoint(s.lockedTarget);
+        drawLockOnReticle(tp.x, tp.y, 18, '#c084fc', '#f5d0fe', '');
+      }
+    }
+
+    // 3. Enemy ranged windup auto lock-on reticles on targeted player or Doggins clones
+    const lockedHeroTargets = new Set();
+    for (const d of dummies) {
+      if (!d.dead && d.aiState === 'windup' && d.lockedTarget) {
+        const t = d.lockedTarget;
+        if (t.dead || (t === player && player.state === 'ko')) continue;
+        if (lockedHeroTargets.has(t)) continue;
+        lockedHeroTargets.add(t);
+        const tp = getTargetHitPoint(t);
+        drawLockOnReticle(tp.x, tp.y, 26, '#f43f5e', '#fde047', 'TARGETED');
+      }
     }
   }
 
@@ -5845,6 +6446,7 @@
       item.draw();
     }
 
+    drawLockOnReticles();
     drawEffects();
     drawProjectiles();
     drawEnemyProjectiles();
@@ -6080,6 +6682,30 @@
       btn.addEventListener('lostpointercapture', endSpecial);
     }
   });
+
+  // Lightweight inspection bridge for automated combat verification
+  window.__fatedDebug = {
+    get player() { return player; },
+    get dummies() { return dummies; },
+    get summons() { return summons; },
+    get projectiles() { return projectiles; },
+    get enemyProjectiles() { return enemyProjectiles; },
+    get effects() { return effects; },
+    get mode() { return mode; },
+    get HEROES() { return HEROES; },
+    startGame,
+    switchHeroInGame,
+    spawnDogginsSquad,
+    damagePlayer,
+    damageSummon,
+    applyHitToDummy,
+    findLockedTarget,
+    triggerAction,
+    startHeavyHold,
+    releaseHeavyHold,
+    startSpecialHold,
+    releaseSpecialHold,
+  };
 
   // Boot
   initScenery();
