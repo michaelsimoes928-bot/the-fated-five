@@ -4395,7 +4395,7 @@ window.FATED_HEROES = [
         index: 1,
         code: 'ZONE 01',
         name: 'RED-DUST EXCAVATION DUNE',
-        subtitle: 'ASTEROID QUARRY SURFACE',
+        subtitle: 'HOLLOW METEOR · INNER DESERT',
         accent: '#f59e0b',
       };
     }
@@ -4417,161 +4417,431 @@ window.FATED_HEROES = [
     };
   }
 
-  // ===== DESERT ASTEROID SKY, DUNES & FLOATING ROCKS =====
-  function drawDesertAsteroidSky(ctx, W, skyH, cameraX, worldTime, sunScreenX, sunScreenY, sunR, bossEnraged) {
-    const sky = ctx.createLinearGradient(0, 0, 0, skyH);
-    sky.addColorStop(0, '#090712');
-    sky.addColorStop(0.48, bossEnraged ? '#241122' : '#1c1224');
-    sky.addColorStop(0.82, bossEnraged ? '#4a1d1f' : '#4a251c');
-    sky.addColorStop(1, bossEnraged ? '#78321e' : '#7c3f24');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, skyH);
-
-    // Warm desert-nebula horizon haze
-    const haze = ctx.createRadialGradient(sunScreenX, sunScreenY + 24, 18, sunScreenX, sunScreenY + 18, 340);
-    haze.addColorStop(0, bossEnraged ? 'rgba(56, 189, 248, 0.28)' : 'rgba(245, 158, 11, 0.28)');
-    haze.addColorStop(0.5, 'rgba(180, 83, 9, 0.14)');
-    haze.addColorStop(1, 'rgba(15, 10, 20, 0)');
-    ctx.fillStyle = haze;
-    ctx.fillRect(0, 0, W, skyH);
-
-    // Crisp stars in upper cosmic void
-    for (const s of stars) {
-      const sx = ((s.x - cameraX * 0.08) % W + W) % W;
-      const alpha = 0.35 + 0.55 * Math.sin(worldTime * 2.0 + s.phase);
-      ctx.globalAlpha = Math.max(0.12, alpha);
-      ctx.fillStyle = s.tint;
-      ctx.fillRect(Math.floor(sx), s.y, s.size, s.size);
-    }
-    ctx.globalAlpha = 1;
-
-    // Giant cracked desert ringed planet / shattered moon in the sky
+  // ===== HOLLOW-METEOR INNER-EARTH DESERT SPHERE (NO SPACE!) =====
+  // Huge desert floor curving upward like the inside of a giant ball/meteor,
+  // with an inverted ceiling of sand dunes, craggy rocks, stepped pyramids, obelisks,
+  // mining rigs, glowing chrono-ore veins, and a radiant Inner Core Sun in the dusty sky.
+  function drawInvertedPyramid(ctx, cx, baseY, w, h, rot, fill, hiFill, outline, hasCrystal) {
     ctx.save();
-    // Back dust ring
-    ctx.strokeStyle = 'rgba(253, 224, 71, 0.36)';
-    ctx.lineWidth = 4.5;
+    ctx.translate(cx, baseY);
+    ctx.rotate(rot);
+    // Pointing DOWNWARD from the curved ceiling (+Y is downward into the hollow sky)
+    ctx.fillStyle = fill;
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.ellipse(sunScreenX, sunScreenY + 3, sunR * 1.85, sunR * 0.34, -0.18, Math.PI, Math.PI * 2);
+    ctx.moveTo(-w * 0.5, 0);
+    ctx.lineTo(w * 0.5, 0);
+    ctx.lineTo(0, h);
+    ctx.closePath();
+    ctx.fill();
     ctx.stroke();
 
-    const pg = ctx.createRadialGradient(sunScreenX - sunR * 0.32, sunScreenY - sunR * 0.28, sunR * 0.15, sunScreenX, sunScreenY, sunR);
-    pg.addColorStop(0, '#fed7aa');
-    pg.addColorStop(0.42, '#c2612c');
-    pg.addColorStop(0.82, '#6b271a');
-    pg.addColorStop(1, '#261014');
-    ctx.fillStyle = pg;
+    // Sunlit side facet
+    ctx.fillStyle = hiFill;
     ctx.beginPath();
-    ctx.arc(sunScreenX, sunScreenY, sunR, 0, Math.PI * 2);
+    ctx.moveTo(0, 0);
+    ctx.lineTo(w * 0.5, 0);
+    ctx.lineTo(0, h);
+    ctx.closePath();
     ctx.fill();
 
-    // Asteroid craters & glowing temporal fracture line across the desert moon
-    ctx.fillStyle = 'rgba(38, 16, 20, 0.35)';
-    ctx.beginPath();
-    ctx.arc(sunScreenX - sunR * 0.28, sunScreenY + sunR * 0.12, sunR * 0.2, 0, Math.PI * 2);
-    ctx.arc(sunScreenX + sunR * 0.26, sunScreenY - sunR * 0.22, sunR * 0.14, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = bossEnraged ? '#38bdf8' : '#67e8f9';
-    ctx.lineWidth = 2;
-    ctx.globalAlpha = 0.72 + 0.25 * Math.sin(worldTime * 4);
-    ctx.beginPath();
-    ctx.moveTo(sunScreenX - sunR * 0.65, sunScreenY + sunR * 0.22);
-    ctx.lineTo(sunScreenX - sunR * 0.12, sunScreenY - sunR * 0.04);
-    ctx.lineTo(sunScreenX + sunR * 0.18, sunScreenY + sunR * 0.14);
-    ctx.lineTo(sunScreenX + sunR * 0.68, sunScreenY - sunR * 0.24);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-
-    // Front dust ring
-    ctx.strokeStyle = 'rgba(251, 191, 36, 0.56)';
-    ctx.lineWidth = 4.5;
-    ctx.beginPath();
-    ctx.ellipse(sunScreenX, sunScreenY + 3, sunR * 1.85, sunR * 0.34, -0.18, 0, Math.PI);
-    ctx.stroke();
-    ctx.restore();
-
-    // Floating fractured sandstone asteroid chunks in low-G sky
-    for (const r of floatingRocks) {
-      const rx = ((r.x - cameraX * 0.22) % (W + 240) + (W + 240)) % (W + 240) - 120;
-      const ry = r.y + Math.sin(worldTime * 1.3 + r.phase) * 5.5;
-      ctx.save();
-      ctx.fillStyle = '#4b2a22';
-      ctx.strokeStyle = '#9a5432';
-      ctx.lineWidth = 1.4;
+    // Subtle stepped sandstone tiers
+    ctx.strokeStyle = 'rgba(255, 220, 160, 0.28)';
+    ctx.lineWidth = 1;
+    for (let t = 0.28; t < 0.85; t += 0.24) {
+      const tw = w * 0.5 * (1 - t);
       ctx.beginPath();
-      ctx.moveTo(rx - r.rx, ry);
-      ctx.lineTo(rx - r.rx * 0.5, ry - r.ry);
-      ctx.lineTo(rx + r.rx * 0.6, ry - r.ry * 0.75);
-      ctx.lineTo(rx + r.rx, ry + r.ry * 0.2);
-      ctx.lineTo(rx + r.rx * 0.3, ry + r.ry);
-      ctx.lineTo(rx - r.rx * 0.65, ry + r.ry * 0.7);
+      ctx.moveTo(-tw, h * t);
+      ctx.lineTo(tw, h * t);
+      ctx.stroke();
+    }
+
+    if (hasCrystal) {
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.moveTo(-3.5, h * 0.72);
+      ctx.lineTo(3.5, h * 0.72);
+      ctx.lineTo(0, h + 7);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawUprightPyramid(ctx, cx, baseY, w, h, rot, fill, hiFill, outline, stepped, hasGlow) {
+    ctx.save();
+    ctx.translate(cx, baseY);
+    ctx.rotate(rot);
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 1.6;
+    if (stepped) {
+      const tiers = [
+        { y: -h * 0.36, w: w, h: h * 0.38 },
+        { y: -h * 0.68, w: w * 0.72, h: h * 0.34 },
+        { y: -h, w: w * 0.44, h: h * 0.34 },
+      ];
+      for (const tr of tiers) {
+        ctx.fillStyle = fill;
+        ctx.fillRect(-tr.w * 0.5, tr.y, tr.w, tr.h);
+        ctx.fillStyle = hiFill;
+        ctx.fillRect(0, tr.y, tr.w * 0.5, tr.h);
+        ctx.strokeRect(-tr.w * 0.5, tr.y, tr.w, tr.h);
+      }
+      if (hasGlow) {
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(-3, -h + 4, 6, 11);
+      }
+    } else {
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.5, 0);
+      ctx.lineTo(0, -h);
+      ctx.lineTo(w * 0.5, 0);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      if (r.hasCrystal) {
-        ctx.fillStyle = '#38bdf8';
-        ctx.beginPath();
-        ctx.moveTo(rx - 2, ry - r.ry + 2);
-        ctx.lineTo(rx + 2, ry - r.ry - 9);
-        ctx.lineTo(rx + 6, ry - r.ry + 3);
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.restore();
+
+      ctx.fillStyle = hiFill;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -h);
+      ctx.lineTo(w * 0.5, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawDesertAsteroidSky(ctx, W, skyH, cameraX, worldTime, sunScreenX, sunScreenY, sunR, bossEnraged) {
+    const cx = W * 0.5;
+    const coreX = cx + Math.sin(cameraX * 0.0005) * 42;
+    const coreY = skyH * 0.44;
+
+    // 1. Warm Dusty Inner-Earth Atmospheric Dome (NO outer-space black sky!)
+    const dome = ctx.createRadialGradient(coreX, coreY, 22, coreX, coreY, W * 0.72);
+    if (bossEnraged) {
+      dome.addColorStop(0, '#fff7d6');
+      dome.addColorStop(0.14, '#7dd3fc');
+      dome.addColorStop(0.32, '#c26d3a');
+      dome.addColorStop(0.62, '#7c3624');
+      dome.addColorStop(1, '#3b1a18');
+    } else {
+      dome.addColorStop(0, '#fff8dc');
+      dome.addColorStop(0.16, '#fcd37a');
+      dome.addColorStop(0.38, '#d98445');
+      dome.addColorStop(0.7, '#994728');
+      dome.addColorStop(1, '#4c2118');
+    }
+    ctx.fillStyle = dome;
+    ctx.fillRect(0, 0, W, skyH);
+
+    // 2. Concave Spherical Inner-Earth Perspective Bands (curves UP like the inside of a giant sandy ball!)
+    ctx.save();
+    // Distant golden-haze curved desert bowl lines arching upward on left & right into the ceiling
+    for (let ring = 0; ring < 5; ring++) {
+      const rx = W * (0.34 + ring * 0.14);
+      const ry = skyH * (0.32 + ring * 0.16);
+      ctx.strokeStyle = ring % 2 === 0
+        ? 'rgba(255, 224, 160, 0.16)'
+        : 'rgba(120, 48, 22, 0.20)';
+      ctx.lineWidth = ring === 4 ? 3 : 2;
+      ctx.beginPath();
+      ctx.ellipse(coreX, coreY + 12, rx, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
     }
 
-    // Sweeping distant red-sand desert dunes & stepped mesas + mining silhouettes
+    // Far concave curving desert walls rising on the left & right flanks toward the ceiling!
+    const wallShift = (cameraX * 0.08) % 240;
+    const farBowl = ctx.createLinearGradient(0, 0, 0, skyH);
+    farBowl.addColorStop(0, '#6a311e');
+    farBowl.addColorStop(0.32, '#b05a30');
+    farBowl.addColorStop(0.52, '#d68145');
+    farBowl.addColorStop(0.74, '#a64d29');
+    farBowl.addColorStop(1, '#632c1b');
+
+    // Left upward-curving inner-sphere desert rim
+    ctx.fillStyle = farBowl;
+    ctx.globalAlpha = 0.52;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(W * 0.34, 0);
+    ctx.bezierCurveTo(W * 0.14, skyH * 0.24, W * 0.12, skyH * 0.68, W * 0.36, skyH);
+    ctx.lineTo(0, skyH);
+    ctx.closePath();
+    ctx.fill();
+
+    // Right upward-curving inner-sphere desert rim
+    ctx.beginPath();
+    ctx.moveTo(W, 0);
+    ctx.lineTo(W * 0.66, 0);
+    ctx.bezierCurveTo(W * 0.86, skyH * 0.24, W * 0.88, skyH * 0.68, W * 0.64, skyH);
+    ctx.lineTo(W, skyH);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // 3. Soft Volumetric Desert Sunbeams radiating from the Hollow Core Sun
     ctx.save();
-    ctx.fillStyle = '#2d1717';
+    ctx.translate(coreX, coreY);
+    for (let r = 0; r < 10; r++) {
+      const ang = (r / 10) * Math.PI * 2 + worldTime * 0.04;
+      ctx.save();
+      ctx.rotate(ang);
+      const rayGrad = ctx.createLinearGradient(0, 0, W * 0.55, 0);
+      rayGrad.addColorStop(0, bossEnraged ? 'rgba(125, 211, 252, 0.20)' : 'rgba(255, 241, 184, 0.22)');
+      rayGrad.addColorStop(0.55, 'rgba(245, 158, 11, 0.06)');
+      rayGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+      ctx.fillStyle = rayGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, -8);
+      ctx.lineTo(W * 0.55, -42);
+      ctx.lineTo(W * 0.55, 42);
+      ctx.lineTo(0, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // 4. Radiant Hollow-Meteor Inner Core Sun suspended in the center of the dusty sky
+    ctx.save();
+    const coreR = sunR * 0.86;
+    const pulse = 1 + 0.04 * Math.sin(worldTime * 3.1);
+    const halo = ctx.createRadialGradient(coreX, coreY, coreR * 0.2, coreX, coreY, coreR * 2.9 * pulse);
+    halo.addColorStop(0, '#fffbeb');
+    halo.addColorStop(0.28, bossEnraged ? 'rgba(56, 189, 248, 0.72)' : 'rgba(253, 224, 71, 0.72)');
+    halo.addColorStop(0.62, 'rgba(234, 138, 56, 0.26)');
+    halo.addColorStop(1, 'rgba(217, 119, 6, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(coreX, coreY, coreR * 2.9 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Inner bright core orb + subtle fractured chrono-shell rings
+    const orb = ctx.createRadialGradient(coreX - 6, coreY - 6, 4, coreX, coreY, coreR);
+    orb.addColorStop(0, '#ffffff');
+    orb.addColorStop(0.55, bossEnraged ? '#bae6fd' : '#fef08a');
+    orb.addColorStop(1, bossEnraged ? '#38bdf8' : '#f59e0b');
+    ctx.fillStyle = orb;
+    ctx.beginPath();
+    ctx.arc(coreX, coreY, coreR, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = bossEnraged ? 'rgba(56, 189, 248, 0.55)' : 'rgba(254, 240, 138, 0.45)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(coreX, coreY, coreR * 1.65, coreR * 0.42, -0.22 + Math.sin(worldTime * 0.4) * 0.04, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(coreX, coreY, coreR * 1.38, coreR * 0.34, 0.32, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // 5. INVERTED HOLLOW-METEOR CEILING (Sand dunes, craggy meteor rocks, upside-down pyramids & mining cranes!)
+    // Curves downward on the left and right so the desert wraps overhead like the inside of a giant ball!
+    const ceilCurveY = (sx) => {
+      const u = (sx - cx) / (W * 0.5); // -1 .. +1
+      return 42 + u * u * 62;
+    };
+
+    // Foreground rocky meteor-crust & sandy ceiling overhang (drawn behind inverted temples so pyramids root solidly into the sand!)
+    const crustGrad = ctx.createLinearGradient(0, 0, 0, 128);
+    crustGrad.addColorStop(0, '#3a1a15');
+    crustGrad.addColorStop(0.5, '#6e321e');
+    crustGrad.addColorStop(0.85, '#9d4c29');
+    crustGrad.addColorStop(1, '#c46b38');
+    ctx.fillStyle = crustGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    for (let sx = 0; sx <= W + 24; sx += 24) {
+      const wx = sx + cameraX * 0.22;
+      const dune = Math.sin(wx * 0.008) * 12 + Math.cos(wx * 0.021) * 5;
+      ctx.lineTo(sx, Math.max(20, ceilCurveY(sx) + dune));
+    }
+    ctx.lineTo(W, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#d98448';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Upside-down sandstone pyramids, stepped ziggurats, craggy rock spires & mining cranes rooted solidly into the curved desert ceiling!
+    const ceilSpan = W + 360;
+    for (let i = 0; i < 11; i++) {
+      const sx = ((i * 158 - cameraX * 0.22) % ceilSpan + ceilSpan) % ceilSpan - 180;
+      const wx = sx + cameraX * 0.22;
+      const dune = Math.sin(wx * 0.008) * 12 + Math.cos(wx * 0.021) * 5;
+      const baseY = Math.max(16, ceilCurveY(sx) + dune - 8); // embedded 8px INTO ceiling sand so nothing floats!
+      const u = (sx - cx) / (W * 0.5);
+      const tilt = -u * 0.24;
+      if (i % 3 === 0) {
+        drawInvertedPyramid(ctx, sx, baseY, 84 + (i % 2) * 28, 52 + (i % 3) * 12, tilt, '#7a3720', '#bd6132', '#3a1814', i % 2 === 0);
+      } else if (i % 3 === 1) {
+        // Hanging inverted sandstone temple spire + cyan chrono-ore crystal seam
+        ctx.save();
+        ctx.translate(sx, baseY);
+        ctx.rotate(tilt);
+        ctx.fillStyle = '#6c311e';
+        ctx.strokeStyle = '#381713';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-26, 0);
+        ctx.lineTo(26, 0);
+        ctx.lineTo(14, 34);
+        ctx.lineTo(0, 54);
+        ctx.lineTo(-16, 32);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(-4.5, 22);
+        ctx.lineTo(4.5, 22);
+        ctx.lineTo(0, 44);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else {
+        // Inverted terraced mesa + dangling bronze mining crane
+        ctx.save();
+        ctx.translate(sx, baseY);
+        ctx.rotate(tilt);
+        ctx.fillStyle = '#75341f';
+        ctx.strokeStyle = '#381713';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-48, 0);
+        ctx.lineTo(48, 0);
+        ctx.lineTo(30, 30);
+        ctx.lineTo(-30, 30);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#b46936';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 30);
+        ctx.lineTo(0, 54);
+        ctx.lineTo(26, 45);
+        ctx.stroke();
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(23, 43, 4, 4);
+        ctx.restore();
+      }
+    }
+
+    // Slow-motion streams of golden desert sand cascading down from the upside-down ceiling dunes!
+    ctx.save();
+    for (let i = 0; i < 6; i++) {
+      const sx = ((i * 255 + 90 - cameraX * 0.24) % (W + 180) + (W + 180)) % (W + 180) - 90;
+      const topY = ceilCurveY(sx) + 8;
+      const botY = skyH - 42;
+      const sandOff = (worldTime * 32 + i * 19) % 26;
+      const sg = ctx.createLinearGradient(0, topY, 0, botY);
+      sg.addColorStop(0, 'rgba(253, 211, 122, 0.36)');
+      sg.addColorStop(0.55, 'rgba(245, 158, 11, 0.14)');
+      sg.addColorStop(1, 'rgba(245, 158, 11, 0)');
+      ctx.strokeStyle = sg;
+      ctx.lineWidth = 2.6;
+      ctx.setLineDash([14, 12]);
+      ctx.lineDashOffset = -sandOff;
+      ctx.beginPath();
+      ctx.moveTo(sx, topY);
+      ctx.quadraticCurveTo(sx + Math.sin(worldTime + i) * 10, (topY + botY) * 0.5, sx + 14, botY);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // 6. LOWER CONCAVE RISING DESERT HORIZON (Sweeping upward at left & right like the bottom of a giant ball!)
+    const floorCurveY = (sx) => {
+      const u = (sx - cx) / (W * 0.5);
+      return skyH - 36 - u * u * 78;
+    };
+
+    // Far sunlit golden-terracotta rising desert sea
+    const farDuneGrad = ctx.createLinearGradient(0, skyH - 165, 0, skyH);
+    farDuneGrad.addColorStop(0, '#ce7138');
+    farDuneGrad.addColorStop(0.55, '#9d4926');
+    farDuneGrad.addColorStop(1, '#612919');
+    ctx.fillStyle = farDuneGrad;
     ctx.beginPath();
     ctx.moveTo(0, skyH);
-    for (let sx = 0; sx <= W + 80; sx += 80) {
+    for (let sx = 0; sx <= W + 32; sx += 32) {
       const wx = sx + cameraX * 0.16;
-      const duneH = 54 + Math.sin(wx * 0.0042) * 24 + Math.cos(wx * 0.0095) * 12;
-      ctx.lineTo(sx, skyH - duneH);
+      const wave = Math.sin(wx * 0.0052) * 16 + Math.cos(wx * 0.011) * 8;
+      ctx.lineTo(sx, floorCurveY(sx) - 34 - wave);
     }
     ctx.lineTo(W, skyH);
     ctx.closePath();
     ctx.fill();
 
-    // Mid-distance jagged sandstone canyon mesas & distant temple pyramids
-    ctx.fillStyle = '#47231b';
+    // Rising concave horizon pyramids, stepped ziggurats, rocky mesas & mining cranes tilting up the bowl!
+    const midSpan = W + 340;
     for (let i = 0; i < 12; i++) {
-      const mx = ((i * 220 - cameraX * 0.28) % (W + 320) + (W + 320)) % (W + 320) - 160;
-      const mw = 92 + (i % 3) * 34;
-      const mh = 56 + (i % 4) * 20;
+      const mx = ((i * 150 - cameraX * 0.28) % midSpan + midSpan) % midSpan - 170;
+      const baseY = floorCurveY(mx) + 4;
+      const u = (mx - cx) / (W * 0.5);
+      const tilt = u * 0.24; // tilts inward along the concave inner-earth sphere!
+      const mw = 90 + (i % 3) * 30;
+      const mh = 66 + (i % 4) * 18;
+
       if (i % 3 === 0) {
-        // Stepped desert temple ziggurat silhouette
-        ctx.fillRect(mx, skyH - mh * 0.45, mw, mh * 0.45);
-        ctx.fillRect(mx + 14, skyH - mh * 0.78, mw - 28, mh * 0.35);
-        ctx.fillRect(mx + 28, skyH - mh, mw - 56, mh * 0.26);
-        // Glowing cyan-gold altar slit
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.75)';
-        ctx.fillRect(mx + mw * 0.5 - 3, skyH - mh + 4, 6, 12);
-        ctx.fillStyle = '#47231b';
+        drawUprightPyramid(ctx, mx, baseY + 14, mw, mh, tilt, '#72321e', '#b95b30', '#2e1312', true, true);
+      } else if (i % 3 === 1) {
+        drawUprightPyramid(ctx, mx, baseY + 12, mw * 1.08, mh * 1.12, tilt, '#6a2e1c', '#ad532b', '#2e1312', false, false);
       } else {
-        // Flat-top desert mesa with mining derrick crane
+        ctx.save();
+        ctx.translate(mx, baseY + 14);
+        ctx.rotate(tilt);
+        ctx.fillStyle = '#5e291a';
+        ctx.strokeStyle = '#2d1211';
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.moveTo(mx, skyH);
-        ctx.lineTo(mx + 16, skyH - mh);
-        ctx.lineTo(mx + mw - 18, skyH - mh);
-        ctx.lineTo(mx + mw, skyH);
+        ctx.moveTo(-mw * 0.5, 0);
+        ctx.lineTo(-mw * 0.34, -mh * 0.85);
+        ctx.lineTo(mw * 0.34, -mh * 0.85);
+        ctx.lineTo(mw * 0.5, 0);
         ctx.closePath();
         ctx.fill();
-        if (i % 2 === 1) {
-          ctx.strokeStyle = '#7c4128';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(mx + mw * 0.5, skyH - mh);
-          ctx.lineTo(mx + mw * 0.5, skyH - mh - 36);
-          ctx.lineTo(mx + mw * 0.5 + 34, skyH - mh - 26);
-          ctx.stroke();
-          ctx.fillStyle = '#fde047';
-          ctx.fillRect(mx + mw * 0.5 + 31, skyH - mh - 26, 4, 4);
-          ctx.fillStyle = '#47231b';
-        }
+        ctx.stroke();
+
+        ctx.fillStyle = '#c9743c';
+        ctx.fillRect(-mw * 0.34, -mh * 0.85, mw * 0.68, 4);
+
+        ctx.strokeStyle = '#9a5430';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, -mh * 0.85);
+        ctx.lineTo(0, -mh * 0.85 - 32);
+        ctx.lineTo(28, -mh * 0.85 - 22);
+        ctx.stroke();
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(25, -mh * 0.85 - 24, 4, 4);
+        ctx.restore();
       }
     }
+
+    // Closest foreground-horizon rolling red-ochre desert dunes
+    const nearDuneGrad = ctx.createLinearGradient(0, skyH - 96, 0, skyH);
+    nearDuneGrad.addColorStop(0, '#8c3f23');
+    nearDuneGrad.addColorStop(1, '#441e16');
+    ctx.fillStyle = nearDuneGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, skyH);
+    for (let sx = 0; sx <= W + 32; sx += 32) {
+      const wx = sx + cameraX * 0.36;
+      const wave = Math.sin(wx * 0.0075 + 1.2) * 14 + Math.cos(wx * 0.016) * 6;
+      ctx.lineTo(sx, floorCurveY(sx) + 12 - wave);
+    }
+    ctx.lineTo(W, skyH);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#d17c42';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
     ctx.restore();
   }
 
@@ -4595,41 +4865,33 @@ window.FATED_HEROES = [
   }
 
   function drawZone1QuarryDune(ctx, LANE_MIN_Y) {
-    // Low weathered sandstone & rusted-bronze quarry parapet wall (lets pixel-art obelisks, drills, and rifts stand out crisply!)
-    const wallTop = LANE_MIN_Y - 88;
+    // Low weathered sandstone quarry parapet curb (38px tall so the sweeping Inner-Earth desert & pyramids are wide open!)
+    const wallTop = LANE_MIN_Y - 38;
     const wg = ctx.createLinearGradient(0, wallTop, 0, LANE_MIN_Y);
-    wg.addColorStop(0, '#6a3824');
-    wg.addColorStop(0.45, '#46251c');
-    wg.addColorStop(1, '#261517');
+    wg.addColorStop(0, '#784028');
+    wg.addColorStop(0.55, '#4b271d');
+    wg.addColorStop(1, '#291617');
     ctx.fillStyle = wg;
     ctx.fillRect(0, wallTop, ZONE_CATACOMBS_X, LANE_MIN_Y - wallTop);
 
-    // Carved sandstone ashlar block masonry lines on parapet
-    ctx.strokeStyle = 'rgba(20, 10, 12, 0.42)';
+    ctx.strokeStyle = 'rgba(20, 10, 12, 0.45)';
     ctx.lineWidth = 1.5;
-    for (let by = wallTop + 22; by < LANE_MIN_Y - 10; by += 22) {
-      ctx.beginPath();
-      ctx.moveTo(0, by);
-      ctx.lineTo(ZONE_CATACOMBS_X, by);
-      ctx.stroke();
-    }
+    ctx.beginPath();
+    ctx.moveTo(0, wallTop + 19);
+    ctx.lineTo(ZONE_CATACOMBS_X, wallTop + 19);
     for (let bx = 0; bx < ZONE_CATACOMBS_X; bx += 64) {
-      ctx.beginPath();
       ctx.moveTo(bx, wallTop);
-      ctx.lineTo(bx, wallTop + 22);
-      ctx.moveTo(bx + 32, wallTop + 22);
-      ctx.lineTo(bx + 32, wallTop + 44);
-      ctx.moveTo(bx, wallTop + 44);
-      ctx.lineTo(bx, LANE_MIN_Y - 8);
-      ctx.stroke();
+      ctx.lineTo(bx, wallTop + 19);
+      ctx.moveTo(bx + 32, wallTop + 19);
+      ctx.lineTo(bx + 32, LANE_MIN_Y);
     }
+    ctx.stroke();
 
-    // Top sandstone bevel cap + subtle bronze energy strip
-    ctx.fillStyle = '#b46c3c';
-    ctx.fillRect(0, wallTop, ZONE_CATACOMBS_X, 6);
+    ctx.fillStyle = '#c4743e';
+    ctx.fillRect(0, wallTop, ZONE_CATACOMBS_X, 5);
     ctx.fillStyle = '#38bdf8';
-    ctx.globalAlpha = 0.35;
-    ctx.fillRect(0, wallTop + 7, ZONE_CATACOMBS_X, 2);
+    ctx.globalAlpha = 0.38;
+    ctx.fillRect(0, wallTop + 6, ZONE_CATACOMBS_X, 2);
     ctx.globalAlpha = 1;
   }
 
@@ -4722,11 +4984,11 @@ window.FATED_HEROES = [
   function drawZone3Sanctum(ctx, LANE_MIN_Y, worldTime, bossEnraged) {
     const arenaMid = BOSS_ARENA_X + (STAGE_WIDTH - BOSS_ARENA_X) * 0.5;
 
-    // Low symmetrical desert-temple colonnade parapet framing the open starry sky & pixel-art props
+    // Low symmetrical desert-temple colonnade curb framing the open Inner-Earth sphere & pixel-art props
     ctx.fillStyle = '#2d1818';
-    ctx.fillRect(BOSS_ARENA_X, LANE_MIN_Y - 62, STAGE_WIDTH - BOSS_ARENA_X, 62);
+    ctx.fillRect(BOSS_ARENA_X, LANE_MIN_Y - 34, STAGE_WIDTH - BOSS_ARENA_X, 34);
     ctx.fillStyle = bossEnraged ? '#38bdf8' : '#f59e0b';
-    ctx.fillRect(BOSS_ARENA_X, LANE_MIN_Y - 64, STAGE_WIDTH - BOSS_ARENA_X, 4);
+    ctx.fillRect(BOSS_ARENA_X, LANE_MIN_Y - 36, STAGE_WIDTH - BOSS_ARENA_X, 3.5);
 
     // Colossal Rotating Golden-Cyan Temporal Astrolabe Halo soaring high above Lazarus's Obsidian-Diamond Altar!
     ctx.save();
