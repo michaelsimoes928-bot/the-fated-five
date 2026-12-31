@@ -2405,5 +2405,299 @@
       "h": 162,
       "anchorX": 92
     }
+  },
+  "chrono_brute_doggins": {
+    "_seqs": {
+      "idle": [
+        "idle_0",
+        "idle_1"
+      ],
+      "move": [
+        "move_0",
+        "move_1"
+      ],
+      "attack_windup": [
+        "attack_windup"
+      ],
+      "attack": [
+        "attack"
+      ],
+      "hurt": [
+        "hurt"
+      ],
+      "ko": [
+        "ko"
+      ]
+    },
+    "idle_0": {
+      "src": "./sprites/enemies/chrono_brute_doggins/idle_0.png",
+      "w": 150,
+      "h": 156,
+      "anchorX": 62.0
+    },
+    "idle_1": {
+      "src": "./sprites/enemies/chrono_brute_doggins/idle_1.png",
+      "w": 169,
+      "h": 173,
+      "anchorX": 82.5
+    },
+    "move_0": {
+      "src": "./sprites/enemies/chrono_brute_doggins/move_0.png",
+      "w": 159,
+      "h": 155,
+      "anchorX": 65.5
+    },
+    "move_1": {
+      "src": "./sprites/enemies/chrono_brute_doggins/move_1.png",
+      "w": 155,
+      "h": 152,
+      "anchorX": 74.0
+    },
+    "attack_windup": {
+      "src": "./sprites/enemies/chrono_brute_doggins/attack_windup.png",
+      "w": 157,
+      "h": 169,
+      "anchorX": 68.0
+    },
+    "attack": {
+      "src": "./sprites/enemies/chrono_brute_doggins/attack.png",
+      "w": 179,
+      "h": 164,
+      "anchorX": 61.5
+    },
+    "hurt": {
+      "src": "./sprites/enemies/chrono_brute_doggins/hurt.png",
+      "w": 157,
+      "h": 168,
+      "anchorX": 93.5
+    },
+    "ko": {
+      "src": "./sprites/enemies/chrono_brute_doggins/ko.png",
+      "w": 172,
+      "h": 70,
+      "anchorX": 113.0
+    }
+  },
+  "chrono_gunner_doggins": {
+    "_seqs": {
+      "idle": [
+        "idle_0",
+        "idle_1"
+      ],
+      "move": [
+        "move_0",
+        "move_1"
+      ],
+      "attack_windup": [
+        "attack_windup"
+      ],
+      "attack": [
+        "attack"
+      ],
+      "hurt": [
+        "hurt"
+      ],
+      "ko": [
+        "ko"
+      ]
+    },
+    "idle_0": {
+      "src": "./sprites/enemies/chrono_gunner_doggins/idle_0.png",
+      "w": 132,
+      "h": 146,
+      "anchorX": 60.5
+    },
+    "idle_1": {
+      "src": "./sprites/enemies/chrono_gunner_doggins/idle_1.png",
+      "w": 133,
+      "h": 150,
+      "anchorX": 60.0
+    },
+    "move_0": {
+      "src": "./sprites/enemies/chrono_gunner_doggins/move_0.png",
+      "w": 141,
+      "h": 140,
+      "anchorX": 61.0
+    },
+    "move_1": {
+      "src": "./sprites/enemies/chrono_gunner_doggins/move_1.png",
+      "w": 138,
+      "h": 131,
+      "anchorX": 42.5
+    },
+    "attack_windup": {
+      "src": "./sprites/enemies/chrono_gunner_doggins/attack_windup.png",
+      "w": 149,
+      "h": 148,
+      "anchorX": 63.5
+    },
+    "attack": {
+      "src": "./sprites/enemies/chrono_gunner_doggins/attack.png",
+      "w": 160,
+      "h": 148,
+      "anchorX": 68.0
+    },
+    "hurt": {
+      "src": "./sprites/enemies/chrono_gunner_doggins/hurt.png",
+      "w": 145,
+      "h": 150,
+      "anchorX": 77.5
+    },
+    "ko": {
+      "src": "./sprites/enemies/chrono_gunner_doggins/ko.png",
+      "w": 152,
+      "h": 71,
+      "anchorX": 74.5
+    }
+  },
+  "chrono_mage_doggins": {
+    "_seqs": {
+      "idle": [
+        "idle_0",
+        "idle_1"
+      ],
+      "move": [
+        "move_0",
+        "move_1"
+      ],
+      "attack_windup": [
+        "attack_windup"
+      ],
+      "attack": [
+        "attack"
+      ],
+      "shield": [
+        "attack_windup"
+      ],
+      "hurt": [
+        "hurt"
+      ],
+      "ko": [
+        "ko"
+      ]
+    },
+    "idle_0": {
+      "src": "./sprites/enemies/chrono_mage_doggins/idle_0.png",
+      "w": 105,
+      "h": 152,
+      "anchorX": 49.5
+    },
+    "idle_1": {
+      "src": "./sprites/enemies/chrono_mage_doggins/idle_1.png",
+      "w": 114,
+      "h": 152,
+      "anchorX": 56.0
+    },
+    "move_0": {
+      "src": "./sprites/enemies/chrono_mage_doggins/move_0.png",
+      "w": 128,
+      "h": 138,
+      "anchorX": 50.5
+    },
+    "move_1": {
+      "src": "./sprites/enemies/chrono_mage_doggins/move_1.png",
+      "w": 129,
+      "h": 126,
+      "anchorX": 49.0
+    },
+    "attack_windup": {
+      "src": "./sprites/enemies/chrono_mage_doggins/attack_windup.png",
+      "w": 118,
+      "h": 148,
+      "anchorX": 58.5
+    },
+    "attack": {
+      "src": "./sprites/enemies/chrono_mage_doggins/attack.png",
+      "w": 156,
+      "h": 136,
+      "anchorX": 48.5
+    },
+    "hurt": {
+      "src": "./sprites/enemies/chrono_mage_doggins/hurt.png",
+      "w": 120,
+      "h": 135,
+      "anchorX": 70.5
+    },
+    "ko": {
+      "src": "./sprites/enemies/chrono_mage_doggins/ko.png",
+      "w": 143,
+      "h": 58,
+      "anchorX": 70.0
+    }
+  },
+  "lazarus_boss": {
+    "_seqs": {
+      "idle": [
+        "idle_0",
+        "idle_1"
+      ],
+      "move": [
+        "move_0",
+        "move_1"
+      ],
+      "attack_windup": [
+        "summon_cast"
+      ],
+      "summon": [
+        "summon_cast"
+      ],
+      "attack": [
+        "chrono_blast"
+      ],
+      "hurt": [
+        "hurt"
+      ],
+      "ko": [
+        "ko"
+      ]
+    },
+    "idle_0": {
+      "src": "./sprites/bosses/lazarus_boss/idle_0.png",
+      "w": 174,
+      "h": 212,
+      "anchorX": 73.0
+    },
+    "idle_1": {
+      "src": "./sprites/bosses/lazarus_boss/idle_1.png",
+      "w": 179,
+      "h": 213,
+      "anchorX": 75.0
+    },
+    "move_0": {
+      "src": "./sprites/bosses/lazarus_boss/move_0.png",
+      "w": 190,
+      "h": 209,
+      "anchorX": 86.0
+    },
+    "move_1": {
+      "src": "./sprites/bosses/lazarus_boss/move_1.png",
+      "w": 189,
+      "h": 206,
+      "anchorX": 91.0
+    },
+    "summon_cast": {
+      "src": "./sprites/bosses/lazarus_boss/summon_cast.png",
+      "w": 203,
+      "h": 220,
+      "anchorX": 101.0
+    },
+    "chrono_blast": {
+      "src": "./sprites/bosses/lazarus_boss/chrono_blast.png",
+      "w": 210,
+      "h": 184,
+      "anchorX": 79.0
+    },
+    "hurt": {
+      "src": "./sprites/bosses/lazarus_boss/hurt.png",
+      "w": 186,
+      "h": 193,
+      "anchorX": 80.0
+    },
+    "ko": {
+      "src": "./sprites/bosses/lazarus_boss/ko.png",
+      "w": 197,
+      "h": 118,
+      "anchorX": 96.5
+    }
   }
 }

@@ -1,10 +1,11 @@
 (function () {
-  // Balanced arcade beat 'em up viewport
-  const CURRENT_LEVEL = window.FATED_LEVELS?.level1 || null;
+  // Balanced arcade beat 'em up viewport (supports modular multi-stage switching!)
+  let currentLevelId = 'level1';
+  let CURRENT_LEVEL = window.FATED_LEVELS?.level1 || null;
   const VIEW_W = 1120;
   const VIEW_H = 560;
-  const STAGE_WIDTH = CURRENT_LEVEL?.stageWidth || 5200;
-  const BOSS_ARENA_X = CURRENT_LEVEL?.bossArenaX || 3840;
+  let STAGE_WIDTH = CURRENT_LEVEL?.stageWidth || 5200;
+  let BOSS_ARENA_X = CURRENT_LEVEL?.bossArenaX || 3840;
   const LANE_MIN_Y = 324;
   const LANE_MAX_Y = 524;
   const GRAVITY = 1560;
@@ -30,6 +31,9 @@
   // DOM Elements
   const selectScreen = document.getElementById('select-screen');
   const gameScreen = document.getElementById('game-screen');
+  const stagePickerEl = document.getElementById('stage-picker');
+  const selectEyebrowEl = document.getElementById('select-eyebrow');
+  const selectSubtitleEl = document.getElementById('select-subtitle');
   const rosterGrid = document.getElementById('roster-grid');
   const detailName = document.getElementById('detail-name');
   const detailRole = document.getElementById('detail-role');
@@ -63,8 +67,11 @@
   const bossHpFillEl = document.getElementById('boss-hp-fill');
   const victoryOverlayEl = document.getElementById('victory-overlay');
   const victorySlamEl = document.getElementById('victory-slam');
+  const victorySlamSubEl = document.getElementById('victory-slam-sub');
+  const victoryEyebrowEl = document.getElementById('victory-eyebrow');
   const victorySubEl = document.getElementById('victory-sub');
   const victoryStatsEl = document.getElementById('victory-stats');
+  const btnNextStage = document.getElementById('btn-next-stage');
   const btnPlayAgain = document.getElementById('btn-play-again');
   const btnVictoryRoster = document.getElementById('btn-victory-roster');
   const cutsceneOverlayEl = document.getElementById('cutscene-overlay');
@@ -76,6 +83,25 @@
   const cutsceneTextEl = document.getElementById('cutscene-text');
   const btnCutsceneNext = document.getElementById('btn-cutscene-next');
   const btnCutsceneSkip = document.getElementById('btn-cutscene-skip');
+
+  function selectStage(levelId) {
+    const lvl = window.FATED_LEVELS?.[levelId];
+    if (!lvl) return;
+    currentLevelId = levelId;
+    CURRENT_LEVEL = lvl;
+    STAGE_WIDTH = lvl.stageWidth || 5200;
+    BOSS_ARENA_X = lvl.bossArenaX || 3840;
+    if (selectEyebrowEl) selectEyebrowEl.textContent = `${lvl.code} · ${lvl.name}`;
+    if (selectSubtitleEl) {
+      selectSubtitleEl.textContent =
+        levelId === 'level2'
+          ? 'Cross the bizarre desert asteroid mining temple, battle warped time-duplicates of Doggins & defeat Lazarus'
+          : 'Storm the interdimensional academy, dismantle the Corrupted Faculty Robots & confront Principal Lyra';
+    }
+    stagePickerEl?.querySelectorAll('.stage-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.level === levelId);
+    });
+  }
 
   const lblAtk1 = document.getElementById('lbl-atk1');
   const lblAtk2 = document.getElementById('lbl-atk2');
@@ -307,11 +333,13 @@
       id: opts.id,
       label: opts.label,
       kind: opts.kind,
+      bossKind: arch.bossKind || (isBoss ? 'lyra' : null),
       spriteId: arch.spriteId || opts.kind,
       drawScale: arch.drawScale || 1.0,
       phase2Scale: arch.phase2Scale || 1.12,
       hoverHeight: arch.hoverHeight || 0,
       ringColor: arch.ringColor || '#c084fc',
+      phase2RingColor: arch.phase2RingColor || '#f43f5e',
       shadowRx: arch.shadowRx || 30,
       shadowRy: arch.shadowRy || 9.5,
       phase2ShadowRx: arch.phase2ShadowRx || 66,
@@ -760,7 +788,8 @@
     diamondButtons.special?.classList.remove('pressed');
   }
 
-  function startGame(idx) {
+  function startGame(idx, levelId) {
+    if (levelId) selectStage(levelId);
     requestLandscape();
     audio.confirm();
     selectedIdx = idx;
@@ -815,12 +844,14 @@
     spawnAllies();
     spawnDummies();
     syncHudToHero();
+    updateStageHud();
 
     selectScreen.classList.remove('active');
     gameScreen.classList.add('active');
     mode = 'play';
-    audio.playTrack('stage');
-    showCallout(`THE FATED FIVE — CONTROLLING ${hero.name}!`, hero.accent);
+    audio.playTrack(CURRENT_LEVEL?.stageTrack || 'stage');
+    const stgLabel = CURRENT_LEVEL ? `${CURRENT_LEVEL.code} · ${CURRENT_LEVEL.name}` : 'THE FATED FIVE';
+    showCallout(`${stgLabel} — CONTROLLING ${hero.name}!`, hero.accent);
   }
 
   function returnToRoster() {
@@ -2143,8 +2174,9 @@
     if (t.owner === 'doggins') {
       return { x: t.x, y: t.y - 52 };
     }
-    const isMech = t.kind === 'boss' && t.bossPhase === 2;
-    const hOff = isMech ? 132 : (t.hoverHeight || 0) + 56;
+    const isMech = t.kind === 'boss' && t.bossKind !== 'lazarus' && t.bossPhase === 2;
+    const isLazarus = t.kind === 'boss' && t.bossKind === 'lazarus';
+    const hOff = isMech ? 132 : isLazarus ? 108 : (t.hoverHeight || 0) + 56;
     return { x: t.x, y: t.y - (t.z || 0) - hOff };
   }
 
@@ -2785,11 +2817,12 @@
       dummy.aiTimer = 0;
 
       if (dummy.kind === 'boss') {
+        const isLazarus = dummy.bossKind === 'lazarus';
         dummy.dead = true;
         dummy.respawnTimer = 999999;
         dummy.deathFade = 1.8;
         dummy.stayVisibleAfterKo = true;
-        dummy.showMechWreckage = true;
+        dummy.showMechWreckage = !isLazarus;
         stageState.bossDefeated = true;
         stageState.victoryDelay = 0;
         stageState.kills++;
@@ -2798,10 +2831,10 @@
         hitstop = 0.16;
         shake(0.6, 14);
         effects.push({ kind: 'ring', x: dummy.x, y: hitY, r: 22, maxR: 270, color: '#fde047', life: 0.68, maxLife: 0.68 });
-        effects.push({ kind: 'starburst', x: dummy.x, y: hitY, r: 28, maxR: 210, color: '#c084fc', life: 0.62, maxLife: 0.62 });
+        effects.push({ kind: 'starburst', x: dummy.x, y: hitY, r: 28, maxR: 210, color: isLazarus ? '#38bdf8' : '#c084fc', life: 0.62, maxLife: 0.62 });
         spawnBurst(dummy.x, hitY, '#fde047', 38, 340);
-        spawnBurst(dummy.x, hitY, '#a855f7', 30, 290);
-        addFloatText(dummy.x, hitY - 96, 'TITAN MECH DESTROYED!', '#fde047');
+        spawnBurst(dummy.x, hitY, isLazarus ? '#38bdf8' : '#a855f7', 30, 290);
+        addFloatText(dummy.x, hitY - 96, isLazarus ? 'TIMELINE SHATTERED!' : 'TITAN MECH DESTROYED!', '#fde047');
 
         // Clear remaining Sanctum minions so the pass-out & cheering finale is spotless
         for (const bot of dummies) {
@@ -3115,15 +3148,25 @@
     stageState.victoryCheer = true;
     stageState.victoryDelay = 2.4;
 
-    // Keep Lyra passed out cold on the Sanctum floor while the Fated Five cheer!
     if (cutscene.boss) {
-      cutscene.boss.cutsceneSpriteId = 'principal_lyra_p1';
-      cutscene.boss.cutscenePose = 'passed_out';
-      cutscene.boss.stayVisibleAfterKo = true;
-      cutscene.boss.showMechWreckage = true;
+      if (cutscene.boss.bossKind === 'lazarus') {
+        cutscene.boss.cutsceneSpriteId = 'lazarus_boss';
+        cutscene.boss.cutscenePose = 'ko';
+        cutscene.boss.stayVisibleAfterKo = true;
+        cutscene.boss.showMechWreckage = false;
+      } else {
+        // Keep Lyra passed out cold on the Sanctum floor while the Fated Five cheer!
+        cutscene.boss.cutsceneSpriteId = 'principal_lyra_p1';
+        cutscene.boss.cutscenePose = 'passed_out';
+        cutscene.boss.stayVisibleAfterKo = true;
+        cutscene.boss.showMechWreckage = true;
+      }
     }
 
-    // SLAM "VICTORY: LYRA DEFEATED" onto the screen with a massive BOOM!
+    // SLAM "VICTORY: <BOSS> DEFEATED" onto the screen with a massive BOOM!
+    if (victorySlamSubEl) {
+      victorySlamSubEl.textContent = CURRENT_LEVEL?.victorySlamSub || 'LYRA DEFEATED';
+    }
     calloutTimer = 0;
     player.chainHistory = [];
     player.combo = 0;
@@ -3178,13 +3221,15 @@
       bossRef.cutsceneSpriteId = null;
       bossRef.attackCd = 0.85;
     }
+    const isLazarus = bossRef?.bossKind === 'lazarus';
     audio.bossWarning();
-    audio.playTrack('boss1');
+    audio.playTrack(CURRENT_LEVEL?.bossTrack1 || 'boss1');
     shake(0.3, 7.5);
     if (bossRef) {
-      effects.push({ kind: 'ring', x: bossRef.x, y: bossRef.y - 72, r: 16, maxR: 175, color: '#c084fc', life: 0.48, maxLife: 0.48 });
+      effects.push({ kind: 'ring', x: bossRef.x, y: bossRef.y - 72, r: 16, maxR: 175, color: isLazarus ? '#f59e0b' : '#c084fc', life: 0.48, maxLife: 0.48 });
     }
-    showCallout('BOSS FIGHT — PRINCIPAL LYRA (PHASE 1)!', '#c084fc');
+    const bName = CURRENT_LEVEL?.bossNameP1 || 'PRINCIPAL LYRA';
+    showCallout(`BOSS FIGHT — ${bName} (PHASE 1)!`, isLazarus ? '#f59e0b' : '#c084fc');
     updateStageHud();
   }
 
@@ -3193,22 +3238,27 @@
     stageState.bossActivated = true;
     boss.aggroed = true;
 
-    // Principal Lyra summons her Sanctum Faculty Guard to line up beside her!
-    const esc1 = createEnemy({ id: nextEnemyId++, label: 'HALL MONITOR', kind: 'hall_monitor_drone', x: Math.min(STAGE_WIDTH - 140, boss.x + 120), y: 368, hp: 80 });
-    const esc2 = createEnemy({ id: nextEnemyId++, label: 'PROF. ESCORT', kind: 'automaton_professor', x: Math.min(STAGE_WIDTH - 120, boss.x + 140), y: 482, hp: 90 });
-    esc1.aggroed = true;
-    esc2.aggroed = true;
-    dummies.push(esc1, esc2);
+    if (boss.bossKind === 'lazarus') {
+      // Lazarus summons Warped Doggins Echoes to flank him in the Sanctum of the Shattered Sun!
+      const esc1 = createEnemy({ id: nextEnemyId++, label: 'GUNNER ECHO', kind: 'chrono_gunner_doggins', x: Math.min(STAGE_WIDTH - 140, boss.x + 125), y: 368, hp: 90 });
+      const esc2 = createEnemy({ id: nextEnemyId++, label: 'MAGE ECHO', kind: 'chrono_mage_doggins', x: Math.min(STAGE_WIDTH - 120, boss.x + 145), y: 482, hp: 100 });
+      esc1.aggroed = true;
+      esc2.aggroed = true;
+      dummies.push(esc1, esc2);
+    } else {
+      // Principal Lyra summons her Sanctum Faculty Guard to line up beside her!
+      const esc1 = createEnemy({ id: nextEnemyId++, label: 'HALL MONITOR', kind: 'hall_monitor_drone', x: Math.min(STAGE_WIDTH - 140, boss.x + 120), y: 368, hp: 80 });
+      const esc2 = createEnemy({ id: nextEnemyId++, label: 'PROF. ESCORT', kind: 'automaton_professor', x: Math.min(STAGE_WIDTH - 120, boss.x + 140), y: 482, hp: 90 });
+      esc1.aggroed = true;
+      esc2.aggroed = true;
+      dummies.push(esc1, esc2);
+    }
 
     startBossCutscene(boss, 'intro');
   }
 
   function launchPhase2MechDrop(boss) {
     boss.bossPhase = 2;
-    boss.label = CURRENT_LEVEL?.bossNameP2 || "PRINCIPAL LYRA · TITAN MECH";
-    boss.aiState = 'phase_transition';
-    boss.phaseTransTimer = 1.75;
-    boss.mechDropZ = 480;
     boss.z = 0;
     boss.vz = 0;
     boss.vx = 0;
@@ -3224,10 +3274,45 @@
     boss.poiseBroken = false;
     boss.lockedTarget = null;
     boss.pendingHitscan = null;
+    boss.windupDur = 0.54;
+    boss.recoverDur = 0.52;
+
+    if (boss.bossKind === 'lazarus') {
+      // Stage 2 Boss Lazarus: PARADOX OVERDRIVE — summons an instant trio of Warped Doggins duplicates!
+      boss.label = CURRENT_LEVEL?.bossNameP2 || 'LAZARUS · PARADOX OVERDRIVE';
+      boss.aiState = 'stalk';
+      boss.attackCd = 0.65;
+      audio.bossWarning();
+      audio.playTrack(CURRENT_LEVEL?.bossTrack2 || 'lazarus2');
+      shake(0.42, 11);
+      effects.push({ kind: 'ring', x: boss.x, y: boss.y - 96, r: 22, maxR: 260, color: '#38bdf8', life: 0.56, maxLife: 0.56 });
+      effects.push({ kind: 'ring', x: boss.x, y: boss.y - 96, r: 14, maxR: 195, color: '#fde047', life: 0.46, maxLife: 0.46 });
+      spawnBurst(boss.x, boss.y - 96, '#38bdf8', 26, 260);
+      spawnBurst(boss.x, boss.y - 96, '#f59e0b', 22, 240);
+      addFloatText(boss.x, boss.y - 190, 'PARADOX OVERDRIVE!', '#38bdf8');
+      showCallout('PHASE 2 — LAZARUS · TIMELINE PARADOX OVERDRIVE!', '#38bdf8');
+
+      const r1 = createEnemy({ id: nextEnemyId++, label: 'BRUTE ECHO', kind: 'chrono_brute_doggins', x: Math.max(BOSS_ARENA_X + 120, boss.x - 165), y: 422, hp: 130 });
+      const r2 = createEnemy({ id: nextEnemyId++, label: 'GUNNER ECHO', kind: 'chrono_gunner_doggins', x: Math.min(STAGE_WIDTH - 120, boss.x + 150), y: 368, hp: 90 });
+      const r3 = createEnemy({ id: nextEnemyId++, label: 'MAGE ECHO', kind: 'chrono_mage_doggins', x: Math.max(BOSS_ARENA_X + 100, player.x - 210), y: 480, hp: 95 });
+      for (const r of [r1, r2, r3]) {
+        r.aggroed = true;
+        effects.push({ kind: 'rift_portal', x: r.x, y: r.y - 52, color: '#38bdf8', life: 0.52, maxLife: 0.52 });
+      }
+      dummies.push(r1, r2, r3);
+      pickups.push({ x: Math.max(BOSS_ARENA_X + 180, Math.min(STAGE_WIDTH - 200, (player.x + boss.x) * 0.5)), y: 428, heal: 45, bobPhase: worldTime });
+      updateStageHud();
+      return;
+    }
+
+    boss.label = CURRENT_LEVEL?.bossNameP2 || "PRINCIPAL LYRA · TITAN MECH";
+    boss.aiState = 'phase_transition';
+    boss.phaseTransTimer = 1.75;
+    boss.mechDropZ = 480;
     boss.windupDur = 0.56;
     boss.recoverDur = 0.54;
     audio.bossWarning();
-    audio.playTrack('boss2');
+    audio.playTrack(CURRENT_LEVEL?.bossTrack2 || 'boss2');
     shake(0.42, 11);
     effects.push({ kind: 'ring', x: boss.x, y: boss.y - 76, r: 22, maxR: 230, color: '#c084fc', life: 0.54, maxLife: 0.54 });
     spawnBurst(boss.x, boss.y - 76, '#c084fc', 28, 250);
@@ -3247,7 +3332,6 @@
   function triggerBossEnrage(boss) {
     if (stageState.bossEnraged) return;
     stageState.bossEnraged = true;
-    // Start Lyra's frustrated Phase 2 Mech-summoning cutscene first!
     startBossCutscene(boss, 'phase2');
   }
 
@@ -3258,12 +3342,21 @@
     const elapsed = Math.max(1, Math.round(worldTime - stageState.startTime));
     const mins = Math.floor(elapsed / 60);
     const secs = String(elapsed % 60).padStart(2, '0');
-    victorySubEl.textContent = `${currentHero().name} & THE FATED FIVE DEFEATED PRINCIPAL LYRA!`;
+    const isStage2 = currentLevelId === 'level2';
+    if (victoryEyebrowEl) {
+      victoryEyebrowEl.textContent = CURRENT_LEVEL?.victoryEyebrow || 'LEVEL 1 · THE NEXUS ACADEMY LIBERATED';
+    }
+    victorySubEl.textContent = isStage2
+      ? `${currentHero().name} & THE FATED FIVE SHATTERED LAZARUS'S TIME ARMY!`
+      : `${currentHero().name} & THE FATED FIVE DEFEATED PRINCIPAL LYRA!`;
     victoryStatsEl.innerHTML = `
-      <div class="v-stat"><strong>${stageState.kills}</strong><span>BOTS KO'D</span></div>
+      <div class="v-stat"><strong>${stageState.kills}</strong><span>${isStage2 ? "ECHOES KO'D" : "BOTS KO'D"}</span></div>
       <div class="v-stat"><strong>${player.maxCombo}</strong><span>MAX COMBO</span></div>
       <div class="v-stat"><strong>${mins}:${secs}</strong><span>CLEAR TIME</span></div>
     `;
+    if (btnNextStage) {
+      btnNextStage.classList.toggle('hidden', currentLevelId !== 'level1' || !window.FATED_LEVELS?.level2);
+    }
     victoryOverlayEl?.classList.remove('hidden');
   }
 
@@ -3272,7 +3365,10 @@
     if (boss && !boss.dead && stageState.bossActivated && !cutscene.active) {
       bossHudEl?.classList.remove('hidden');
       bossHudEl?.classList.toggle('enraged', stageState.bossEnraged);
-      bossPhaseEl.textContent = boss.bossPhase === 2 ? 'PHASE 2 · TITAN MECH' : 'PHASE 1';
+      bossPhaseEl.textContent =
+        boss.bossPhase === 2
+          ? (boss.bossKind === 'lazarus' ? 'PHASE 2 · PARADOX' : 'PHASE 2 · TITAN MECH')
+          : 'PHASE 1';
       bossNameEl.textContent = boss.label;
       bossHpTextEl.textContent = `${Math.ceil(boss.hp)} / ${boss.maxHp}`;
       bossHpFillEl.style.width = `${Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100))}%`;
@@ -4246,11 +4342,13 @@
         } else if (d.aiState === 'windup') {
           // Maintain live auto lock-on reticle while winding up any single-target ranged attack!
           const isRangedWindup =
-            (d.kind === 'boss' && d.bossPhase === 1 && d.attackPattern === 'rift') ||
-            (d.kind === 'boss' && d.bossPhase === 2 && d.attackPattern === 'plasma') ||
+            (d.kind === 'boss' && d.bossKind === 'lazarus' && d.attackPattern === 'chrono_ray') ||
+            (d.kind === 'boss' && d.bossKind !== 'lazarus' && d.bossPhase === 1 && d.attackPattern === 'rift') ||
+            (d.kind === 'boss' && d.bossKind !== 'lazarus' && d.bossPhase === 2 && d.attackPattern === 'plasma') ||
             (d.kind !== 'boss' && d.isRanged);
           if (isRangedWindup) {
-            d.lockedTarget = findLockedTarget(d, getEnemyRangedRange(d), heroTargets);
+            const rRange = d.kind === 'boss' && d.bossKind === 'lazarus' ? (d.bossPhase === 2 ? 580 : 520) : getEnemyRangedRange(d);
+            d.lockedTarget = findLockedTarget(d, rRange, heroTargets);
           } else {
             d.lockedTarget = null;
           }
@@ -4260,7 +4358,84 @@
             d.aiState = 'strike';
             d.attackHitDone = false;
 
-            if (d.kind === 'boss' && d.bossPhase === 1) {
+            if (d.kind === 'boss' && d.bossKind === 'lazarus') {
+              // Stage 2 Boss LAZARUS — Master of Time Duplicates!
+              const isP2 = d.bossPhase === 2;
+              if (d.attackPattern === 'summon') {
+                d.aiTimer = 0.42;
+                d.attackHitDone = true;
+                audio.multiverseSummon();
+                shake(0.24, 6.5);
+                effects.push({ kind: 'ring', x: d.x, y: d.y - 118, r: 16, maxR: 155, color: '#38bdf8', life: 0.44, maxLife: 0.44 });
+                effects.push({ kind: 'ring', x: d.x, y: d.y - 118, r: 10, maxR: 110, color: '#fde047', life: 0.36, maxLife: 0.36 });
+
+                const activeMinions = dummies.filter((o) => !o.dead && o.kind !== 'boss').length;
+                const spawnCount = Math.min(isP2 ? 2 : 1, Math.max(0, 3 - activeMinions));
+                const echoCycle = [
+                  { kind: 'chrono_brute_doggins', label: 'BRUTE ECHO', hp: 115 },
+                  { kind: 'chrono_gunner_doggins', label: 'GUNNER ECHO', hp: 85 },
+                  { kind: 'chrono_mage_doggins', label: 'MAGE ECHO', hp: 95 },
+                ];
+                for (let k = 0; k < spawnCount; k++) {
+                  const pick = echoCycle[(d.attackCount + k) % echoCycle.length];
+                  const sx = Math.max(BOSS_ARENA_X + 110, Math.min(STAGE_WIDTH - 110, d.x + d.facing * (125 + k * 70)));
+                  const sy = Math.max(LANE_MIN_Y + 18, Math.min(LANE_MAX_Y - 18, d.y + (k === 0 ? -42 : 44)));
+                  const dup = createEnemy({ id: nextEnemyId++, label: pick.label, kind: pick.kind, x: sx, y: sy, hp: pick.hp });
+                  dup.aggroed = true;
+                  dummies.push(dup);
+                  effects.push({ kind: 'rift_portal', x: sx, y: sy - 54, color: '#38bdf8', life: 0.5, maxLife: 0.5 });
+                  spawnBurst(sx, sy - 54, '#fde047', 12, 180);
+                }
+                addFloatText(d.x, d.y - 196, spawnCount > 0 ? 'TIME DUPLICATE SUMMONED!' : 'TEMPORAL SURGE!', '#38bdf8');
+              } else if (d.attackPattern === 'sigil') {
+                d.aiTimer = 0.36;
+                d.attackHitDone = true;
+                audio.enemyStrike(true);
+                sigilHazards.push(
+                  { x: aiTarget.x, y: aiTarget.y, radius: 76, timer: 0.8, maxTimer: 0.8, damage: isP2 ? 18 : 15 },
+                  { x: Math.max(BOSS_ARENA_X + 100, Math.min(STAGE_WIDTH - 100, aiTarget.x + ((aiTarget.facing || 1) * 130))), y: Math.max(LANE_MIN_Y + 20, Math.min(LANE_MAX_Y - 20, aiTarget.y + 38)), radius: 70, timer: 0.94, maxTimer: 0.94, damage: isP2 ? 17 : 14 }
+                );
+                if (isP2) {
+                  sigilHazards.push({
+                    x: Math.max(BOSS_ARENA_X + 100, Math.min(STAGE_WIDTH - 100, aiTarget.x - ((aiTarget.facing || 1) * 120))),
+                    y: Math.max(LANE_MIN_Y + 20, Math.min(LANE_MAX_Y - 20, aiTarget.y - 38)),
+                    radius: 70,
+                    timer: 1.06,
+                    maxTimer: 1.06,
+                    damage: 17,
+                  });
+                }
+                effects.push({ kind: 'ring', x: d.x, y: d.y - 115, r: 12, maxR: 96, color: '#f59e0b', life: 0.34, maxLife: 0.34 });
+              } else {
+                // Chrono-Ray — Universal Single-Target Auto Lock-On Hitscan from Relic Staff!
+                const rayRange = isP2 ? 580 : 520;
+                d.aiTimer = isP2 ? 0.4 : 0.3;
+                d.attackHitDone = true;
+                audio.enemyStrike(true);
+                shake(0.16, 4.8);
+                const lockT = findLockedTarget(d, rayRange, heroTargets);
+                d.lockedTarget = null;
+                if (lockT) {
+                  const tp = getTargetHitPoint(lockT);
+                  const sx = d.x + d.facing * 68;
+                  const sy = d.y - 122;
+                  spawnHitscanFlash(sx, sy, tp.x, tp.y, '#38bdf8', '#fde047', isP2 ? 7 : 6, 0.16);
+                  effects.push({ kind: 'ring', x: tp.x, y: tp.y, r: 10, maxR: 52, color: '#38bdf8', life: 0.24, maxLife: 0.24 });
+                  applyEnemyHitToTarget(lockT, isP2 ? 17 : 15, d.facing, true);
+                  if (isP2) {
+                    d.pendingHitscan = {
+                      delay: 0.12,
+                      range: rayRange,
+                      damage: 15,
+                      heavy: true,
+                      color: '#38bdf8',
+                      core: '#fde047',
+                      thickness: 6,
+                    };
+                  }
+                }
+              }
+            } else if (d.kind === 'boss' && d.bossPhase === 1) {
               // Phase 1 Principal Lyra attacks
               if (d.attackPattern === 'sigil') {
                 d.aiTimer = 0.34;
@@ -4340,7 +4515,7 @@
                 effects.push({ kind: 'slash_arc', x: d.x + d.facing * 92, y: d.y - 72, facing: d.facing, color: '#c084fc', life: 0.2, maxLife: 0.2 });
               }
             } else if (d.isRanged) {
-              // Ranged Faculty Robots (Hall Monitor Drone, Automaton Professor, Librarian Construct) — Hitscan Lock-On!
+              // Ranged Enemies (Faculty Robots & Warped Doggins Gunners/Mages) — Hitscan Lock-On!
               d.aiTimer = d.strikeDur;
               d.attackHitDone = true;
               audio.enemyStrike(false);
@@ -4355,7 +4530,7 @@
                 applyEnemyHitToTarget(lockT, d.atkDamage, d.facing, false);
               }
             } else {
-              // Heavy Melee Bruiser (Gym Coach Mech)
+              // Heavy Melee Bruiser (Gym Coach Mech / Chrono Brute Doggins)
               d.aiTimer = d.strikeDur;
               d.vx = d.facing * 155;
               audio.enemyStrike(true);
@@ -4403,7 +4578,7 @@
           d.lockedTarget = null;
           d.facing = distX >= 0 ? 1 : -1;
 
-          // Librarian Construct: Support ability — projects protective cyan energy shields onto nearby allies!
+          // Support Casters (Librarian Construct & Chrono Mage Doggins) — project protective shields onto nearby allies!
           if (d.isSupport && d.supportCd <= 0 && absX < 540) {
             const allyTarget = dummies.find(
               (o) => o !== d && !o.dead && o.shieldHp <= 0 && Math.abs(o.x - d.x) < 380
@@ -4417,14 +4592,14 @@
               allyTarget.shieldTimer = 11;
               audio.pickupHeal();
               effects.push({ kind: 'ring', x: allyTarget.x, y: allyTarget.y - 54, r: 12, maxR: 72, color: '#38bdf8', life: 0.36, maxLife: 0.36 });
-              addFloatText(d.x, d.y - 125, 'AEGIS WARD!', '#38bdf8');
+              addFloatText(d.x, d.y - 125, d.kind === 'chrono_mage_doggins' ? 'CHRONO WARD!' : 'AEGIS WARD!', '#38bdf8');
               addFloatText(allyTarget.x, allyTarget.y - 110, '+SHIELD', '#7dd3fc');
               continue;
             }
           }
 
           const desiredDist = d.kind === 'boss'
-            ? (d.bossPhase === 2 ? 128 : 240)
+            ? (d.bossKind === 'lazarus' ? 245 : (d.bossPhase === 2 ? 128 : 240))
             : (d.preferredRange || d.atkRange * 0.84);
           const maxEnemyX = d.kind === 'boss' || d.x >= BOSS_ARENA_X - 40 ? STAGE_WIDTH - 95 : BOSS_ARENA_X - 90;
           const desiredX = Math.max(95, Math.min(maxEnemyX, aiTarget.x + d.flankSide * desiredDist));
@@ -4433,7 +4608,25 @@
           const my = desiredY - d.y;
           const distToSlot = Math.hypot(mx, my);
 
-          if (d.kind === 'boss' && d.bossPhase === 1 && d.attackCd <= 0 && absX <= 460 && absY <= 86) {
+          if (d.kind === 'boss' && d.bossKind === 'lazarus' && d.attackCd <= 0 && absX <= (d.bossPhase === 2 ? 580 : 520) && absY <= 92) {
+            d.attackCount++;
+            d.aiState = 'windup';
+            const activeMinions = dummies.filter((o) => !o.dead && o.kind !== 'boss').length;
+            if (d.attackCount % 3 === 0 && activeMinions < 3) {
+              d.attackPattern = 'summon';
+              d.aiTimer = 0.64;
+              addFloatText(d.x, d.y - 188, 'SUMMON ECHO!', '#38bdf8');
+            } else if (d.attackCount % 2 === 0) {
+              d.attackPattern = 'sigil';
+              d.aiTimer = 0.6;
+              addFloatText(d.x, d.y - 188, 'TEMPORAL RIFT!', '#f59e0b');
+            } else {
+              d.attackPattern = 'chrono_ray';
+              d.aiTimer = 0.56;
+              d.lockedTarget = findLockedTarget(d, d.bossPhase === 2 ? 580 : 520, heroTargets);
+              addFloatText(d.x, d.y - 188, d.bossPhase === 2 ? 'TWIN CHRONO-RAY!' : 'CHRONO-RAY!', '#38bdf8');
+            }
+          } else if (d.kind === 'boss' && d.bossPhase === 1 && d.attackCd <= 0 && absX <= 460 && absY <= 86) {
             d.attackCount++;
             d.aiState = 'windup';
             if (d.attackCount % 2 === 0) {
@@ -4684,7 +4877,8 @@
 
   function pickEnemySpriteFrame(d) {
     const isBoss = d.kind === 'boss';
-    const spriteId = d.cutsceneSpriteId || (isBoss && d.bossPhase === 2 ? 'principal_lyra_mech_p2' : d.spriteId);
+    const isLazarus = isBoss && d.bossKind === 'lazarus';
+    const spriteId = d.cutsceneSpriteId || (isBoss && !isLazarus && d.bossPhase === 2 ? 'principal_lyra_mech_p2' : d.spriteId);
     if (d.cutscenePose && manifest?.[spriteId]?.[d.cutscenePose]) {
       return { spriteId, frameKey: d.cutscenePose };
     }
@@ -4708,7 +4902,7 @@
     if (d.poiseBroken || d.hurtTimer > 0) {
       return pick('hurt', 'hurt', 1);
     }
-    if (isBoss && d.aiState === 'phase_transition') {
+    if (isBoss && !isLazarus && d.aiState === 'phase_transition') {
       return d.phaseTransTimer > 0.72
         ? { spriteId: 'principal_lyra_p1', frameKey: 'phase_leap' }
         : { spriteId: 'principal_lyra_mech_p2', frameKey: 'idle_1' };
@@ -4717,6 +4911,9 @@
       return pick('shield', 'shield_cast', 2);
     }
     if (d.aiState === 'windup') {
+      if (isLazarus) {
+        return { spriteId, frameKey: 'summon_cast' };
+      }
       if (isBoss && d.bossPhase === 2) {
         return d.attackPattern === 'plasma'
           ? { spriteId, frameKey: 'idle_1' }
@@ -4725,6 +4922,11 @@
       return pick('attack_windup', 'idle_1', 3);
     }
     if (d.aiState === 'strike') {
+      if (isLazarus) {
+        return (d.attackPattern === 'summon' || d.attackPattern === 'sigil')
+          ? { spriteId, frameKey: 'summon_cast' }
+          : { spriteId, frameKey: 'chrono_blast' };
+      }
       if (isBoss && d.bossPhase === 2) {
         if (d.attackPattern === 'plasma') return { spriteId, frameKey: 'plasma_barrage' };
         if (d.attackPattern === 'slam') return { spriteId, frameKey: 'ground_slam' };
@@ -4733,7 +4935,7 @@
       return pick('attack', 'idle_1', 4);
     }
     if (d.aiState === 'stalk') {
-      return pick('move', 'move_0', d.kind === 'gym_coach_mech' ? 5.0 : 6.2);
+      return pick('move', 'move_0', d.kind === 'gym_coach_mech' || d.kind === 'chrono_brute_doggins' ? 5.0 : 6.2);
     }
     return pick('idle', 'idle_0', 3.0);
   }
@@ -4746,13 +4948,15 @@
     const flash = d.hitFlash > 0 || d.hurtTimer > 0.12;
     const fading = (d.dead || d.respawnTimer > 0) && !d.stayVisibleAfterKo;
     const isBoss = d.kind === 'boss';
-    const isMech = isBoss && !d.cutsceneSpriteId && d.bossPhase === 2 && (d.aiState !== 'phase_transition' || d.phaseTransTimer <= 0.72);
+    const isLazarus = isBoss && d.bossKind === 'lazarus';
+    const isMech = isBoss && !isLazarus && !d.cutsceneSpriteId && d.bossPhase === 2 && (d.aiState !== 'phase_transition' || d.phaseTransTimer <= 0.72);
+    const isLazarusP2 = isLazarus && !d.dead && d.bossPhase === 2;
     const isWindup = !fading && !d.dead && d.aiState === 'windup';
     const hoverBob = !fading && !d.dead && d.hoverHeight > 0 ? d.hoverHeight + Math.sin(worldTime * 4.4 + d.id) * 5 : 0;
     const walkBob = !fading && !d.dead && d.aiState === 'stalk' && z <= 2 && d.hoverHeight === 0 ? -Math.abs(Math.sin(d.walkPhase)) * 3 : 0;
 
     // Render smoking destroyed Mech Suit wreckage behind Lyra after defeat!
-    if (isBoss && d.showMechWreckage) {
+    if (isBoss && !isLazarus && d.showMechWreckage) {
       const wreckImg = spriteImages.principal_lyra_mech_p2?.ko;
       const wreckMeta = manifest?.principal_lyra_mech_p2?.ko;
       if (wreckImg && wreckMeta) {
@@ -4801,14 +5005,14 @@
 
     // Glowing colored elliptical ground ring + dark shadow beneath EVERY enemy & boss
     const shScale = Math.max(0.42, 1 - z / 340);
-    const rx = (isMech ? d.phase2ShadowRx || 92 : d.shadowRx || 30) * shScale;
-    const ry = (isMech ? d.phase2ShadowRy || 24 : d.shadowRy || 9.5) * shScale;
-    const ringCol = isMech ? '#f43f5e' : (d.ringColor || '#c084fc');
+    const rx = (isMech || isLazarusP2 ? d.phase2ShadowRx || 92 : d.shadowRx || 30) * shScale;
+    const ry = (isMech || isLazarusP2 ? d.phase2ShadowRy || 24 : d.shadowRy || 9.5) * shScale;
+    const ringCol = isMech || isLazarusP2 ? (d.phase2RingColor || '#f43f5e') : (d.ringColor || '#c084fc');
 
     ctx.save();
     if (!d.dead) {
       ctx.strokeStyle = d.shieldHp > 0 ? '#38bdf8' : ringCol;
-      ctx.lineWidth = isMech ? 3.5 : 2.1;
+      ctx.lineWidth = isMech || isLazarusP2 ? 3.5 : 2.1;
       ctx.globalAlpha = isWindup ? 0.95 : 0.72;
       ctx.beginPath();
       ctx.ellipse(x, y + 2, rx + 4, ry + 2.5, 0, 0, Math.PI * 2);
@@ -4820,6 +5024,26 @@
     ctx.ellipse(x, y + 2, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
 
+    // Lazarus Phase 2 Paradox Overdrive — glowing cyan-gold orbital rings behind his towering frame!
+    if (isLazarusP2) {
+      ctx.save();
+      ctx.translate(Math.round(x), Math.round(y - z - hoverBob - 118));
+      const pulse = 0.75 + 0.25 * Math.sin(worldTime * 8);
+      ctx.strokeStyle = `rgba(56, 189, 248, ${(0.55 * pulse).toFixed(2)})`;
+      ctx.lineWidth = 2.6;
+      ctx.rotate(worldTime * 1.1);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 92, 34, 0.35, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.rotate(-worldTime * 2.1);
+      ctx.strokeStyle = `rgba(253, 224, 71, ${(0.5 * pulse).toFixed(2)})`;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 84, 30, -0.45, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     if (d.dead && !d.stayVisibleAfterKo) {
       ctx.globalAlpha = Math.max(0.22, d.deathFade / (isBoss ? 1.8 : 0.95));
     } else if (fading) {
@@ -4827,7 +5051,7 @@
     }
 
     // Phase 2 Transition Visual: Principal Lyra vaults upward as her HUGE Mech Suit drops into the Sanctum!
-    if (isBoss && d.aiState === 'phase_transition' && d.phaseTransTimer > 0.72) {
+    if (isBoss && !isLazarus && d.aiState === 'phase_transition' && d.phaseTransTimer > 0.72) {
       const mechImg = spriteImages.principal_lyra_mech_p2?.idle_0;
       const mechMeta = manifest?.principal_lyra_mech_p2?.idle_0;
       if (mechImg && mechMeta) {
@@ -4860,7 +5084,7 @@
     const { spriteId, frameKey } = pickEnemySpriteFrame(d);
     const img = spriteImages[spriteId]?.[frameKey] || spriteImages[spriteId]?.idle_0;
     const meta = manifest?.[spriteId]?.[frameKey] || manifest?.[spriteId]?.idle_0;
-    const scale = isMech ? (d.phase2Scale || 1.52) : (d.drawScale || 1.0);
+    const scale = (isMech || isLazarusP2) ? (d.phase2Scale || 1.52) : (d.drawScale || 1.0);
     const drawH = meta ? meta.h * scale : (isMech ? 320 : 132);
 
     ctx.translate(Math.round(x), Math.round(y - z - hoverBob + walkBob));
@@ -6293,8 +6517,9 @@
     if (player.lockedTarget && !player.lockedTarget.dead && player.lockedTarget.respawnTimer <= 0) {
       const t = player.lockedTarget;
       const tp = getTargetHitPoint(t);
-      const isMech = t.kind === 'boss' && t.bossPhase === 2;
-      drawLockOnReticle(tp.x, tp.y, isMech ? 44 : 28, '#38bdf8', '#fde047', 'LOCK');
+      const isMech = t.kind === 'boss' && t.bossKind !== 'lazarus' && t.bossPhase === 2;
+      const isLazarus = t.kind === 'boss' && t.bossKind === 'lazarus';
+      drawLockOnReticle(tp.x, tp.y, isMech ? 44 : isLazarus ? 36 : 28, '#38bdf8', '#fde047', 'LOCK');
     }
 
     // 2. Doggins Arcane Clone auto lock-on micro-reticle
@@ -6622,8 +6847,15 @@
   }
 
   btnStart.addEventListener('click', () => startGame(selectedIdx));
+  btnNextStage?.addEventListener('click', () => startGame(player.heroIdx, 'level2'));
   btnPlayAgain?.addEventListener('click', () => startGame(player.heroIdx));
   btnVictoryRoster?.addEventListener('click', returnToRoster);
+  stagePickerEl?.querySelectorAll('.stage-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      audio.select();
+      selectStage(btn.dataset.level);
+    });
+  });
   btnParty.addEventListener('click', togglePartyFollow);
   btnHurt.addEventListener('click', () => triggerAction('hurt'));
   btnKo.addEventListener('click', () => triggerAction('ko'));
@@ -6692,9 +6924,13 @@
     get enemyProjectiles() { return enemyProjectiles; },
     get effects() { return effects; },
     get mode() { return mode; },
+    get currentLevelId() { return currentLevelId; },
+    get cutscene() { return cutscene; },
     get HEROES() { return HEROES; },
+    selectStage,
     startGame,
     switchHeroInGame,
+    endBossCutscene,
     spawnDogginsSquad,
     damagePlayer,
     damageSummon,
@@ -6709,6 +6945,7 @@
 
   // Boot
   initScenery();
+  selectStage('level1');
   loadAssets().then(() => {
     buildRosterUI();
     requestAnimationFrame(frame);

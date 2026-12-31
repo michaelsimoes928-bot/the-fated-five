@@ -17,9 +17,13 @@
       <div class="select-backdrop"></div>
       <div class="select-container">
         <header class="title-header">
-          <p class="eyebrow">LEVEL 1 · THE NEXUS ACADEMY</p>
+          <div class="stage-picker" id="stage-picker" role="tablist" aria-label="Select Stage">
+            <button class="stage-pill active" data-level="level1" type="button">STAGE 1 · NEXUS ACADEMY</button>
+            <button class="stage-pill" data-level="level2" type="button">STAGE 2 · CHRONOS QUARRY</button>
+          </div>
+          <p class="eyebrow" id="select-eyebrow">STAGE 1 · THE NEXUS ACADEMY</p>
           <h1 class="game-title">THE FATED FIVE</h1>
-          <p class="subtitle">Storm the interdimensional academy, dismantle the Corrupted Faculty Robots &amp; confront Principal Lyra</p>
+          <p class="subtitle" id="select-subtitle">Storm the interdimensional academy, dismantle the Corrupted Faculty Robots &amp; confront Principal Lyra</p>
         </header>
 
         <div id="roster-grid" class="roster-grid" role="listbox" aria-label="Pickable Characters"></div>
@@ -149,23 +153,24 @@
           </div>
         </div>
 
-        <!-- Bright VICTORY: LYRA DEFEATED Impact Slam Banner -->
+        <!-- Bright VICTORY Impact Slam Banner -->
         <div id="victory-slam" class="victory-slam hidden" aria-live="assertive">
           <div class="victory-slam-burst"></div>
           <div class="victory-slam-inner">
             <div class="victory-slam-main">VICTORY</div>
-            <div class="victory-slam-sub">LYRA DEFEATED</div>
+            <div class="victory-slam-sub" id="victory-slam-sub">LYRA DEFEATED</div>
           </div>
         </div>
 
         <!-- Stage Clear Victory Overlay -->
         <div id="victory-overlay" class="victory-overlay hidden" role="dialog" aria-label="Stage Clear">
           <div class="victory-card">
-            <p class="victory-eyebrow">LEVEL 1 · THE NEXUS ACADEMY LIBERATED</p>
+            <p class="victory-eyebrow" id="victory-eyebrow">LEVEL 1 · THE NEXUS ACADEMY LIBERATED</p>
             <h2 class="victory-title">STAGE CLEAR!</h2>
             <p class="victory-sub" id="victory-sub">PRINCIPAL LYRA'S MECH SUIT DEFEATED</p>
             <div class="victory-stats" id="victory-stats"></div>
             <div class="victory-actions">
+              <button id="btn-next-stage" class="btn-play hidden" type="button">NEXT: STAGE 2 &#10140;</button>
               <button id="btn-play-again" class="btn-play" type="button">PLAY AGAIN</button>
               <button id="btn-victory-roster" class="tool-btn primary victory-roster-btn" type="button">CHANGE HERO</button>
             </div>
@@ -216,6 +221,7 @@
   <script src="./js/audio.js"></script>
   <script src="./js/characters.js"></script>
   <script src="./js/levels/level1_nexus_academy.js"></script>
+  <script src="./js/levels/level2_chronos_temple.js"></script>
   <script src="./js/game.js"></script>
 </body>
 </html>
