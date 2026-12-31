@@ -32,11 +32,13 @@ for (const [heroId, anims] of Object.entries(rawManifest)) {
       continue;
     }
     const rel = meta.src.replace(/^\.?\//, '');
-    const pngPath = path.join(publicDir, rel);
-    const b64 = fs.readFileSync(pngPath).toString('base64');
+    const assetPath = path.join(publicDir, rel);
+    const ext = path.extname(rel).toLowerCase();
+    const mime = ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : ext === '.webp' ? 'image/webp' : 'image/png';
+    const b64 = fs.readFileSync(assetPath).toString('base64');
     embeddedManifest[heroId][anim] = {
       ...meta,
-      src: `data:image/png;base64,${b64}`,
+      src: `data:${mime};base64,${b64}`,
     };
     spriteCount++;
   }

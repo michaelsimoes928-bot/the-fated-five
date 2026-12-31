@@ -4,9 +4,9 @@
 (function () {
   window.FATED_LEVELS = window.FATED_LEVELS || {};
 
-  const STAGE_WIDTH = 5200;
-  const ZONE_HALLWAY_X = 1820;
-  const BOSS_ARENA_X = 3840;
+  const STAGE_WIDTH = 5400;
+  const ZONE_HALLWAY_X = 1860;
+  const BOSS_ARENA_X = 3920;
 
   // Deterministic scenery data for Level 1
   const stars = [];
@@ -178,23 +178,23 @@
   // ===== LEVEL 1 WAVE ROSTER (3 ZONES + 2-PHASE BOSS) =====
   const ENEMY_SPAWNS = [
     // Zone 1 — Academy Courtyard / Promenade
-    { id: 1, label: 'HALL MONITOR 01', kind: 'hall_monitor_drone', x: 680, y: 424, hp: 90 },
-    { id: 2, label: 'HALL MONITOR 02', kind: 'hall_monitor_drone', x: 940, y: 374, hp: 95 },
-    { id: 3, label: 'PROF. AUTOMATON', kind: 'automaton_professor', x: 1190, y: 458, hp: 105 },
-    { id: 4, label: 'COACH MECH 01', kind: 'gym_coach_mech', x: 1460, y: 416, hp: 175, dropsHeal: true },
-    { id: 5, label: 'HALL MONITOR 03', kind: 'hall_monitor_drone', x: 1640, y: 366, hp: 95 },
+    { id: 1, label: 'HALL MONITOR 01', kind: 'hall_monitor_drone', x: 700, y: 496, hp: 90 },
+    { id: 2, label: 'HALL MONITOR 02', kind: 'hall_monitor_drone', x: 960, y: 404, hp: 95 },
+    { id: 3, label: 'PROF. AUTOMATON', kind: 'automaton_professor', x: 1210, y: 584, hp: 105 },
+    { id: 4, label: 'COACH MECH 01', kind: 'gym_coach_mech', x: 1480, y: 486, hp: 175, dropsHeal: true },
+    { id: 5, label: 'HALL MONITOR 03', kind: 'hall_monitor_drone', x: 1680, y: 402, hp: 95 },
 
     // Zone 2 — Main Hallway & Classroom Wing
-    { id: 6, label: 'LIBRARIAN 01', kind: 'librarian_construct', x: 2140, y: 382, hp: 115 },
-    { id: 7, label: 'HALL MONITOR 04', kind: 'hall_monitor_drone', x: 2290, y: 462, hp: 95 },
-    { id: 8, label: 'PROF. NEXUS', kind: 'automaton_professor', x: 2560, y: 410, hp: 110, dropsHeal: true },
-    { id: 9, label: 'COACH MECH 02', kind: 'gym_coach_mech', x: 2920, y: 446, hp: 190 },
-    { id: 10, label: 'LIBRARIAN 02', kind: 'librarian_construct', x: 3180, y: 374, hp: 120, dropsHeal: true },
-    { id: 11, label: 'PROF. VEX', kind: 'automaton_professor', x: 3420, y: 466, hp: 115 },
-    { id: 12, label: 'COACH MECH 03', kind: 'gym_coach_mech', x: 3610, y: 412, hp: 195, dropsHeal: true },
+    { id: 6, label: 'LIBRARIAN 01', kind: 'librarian_construct', x: 2180, y: 416, hp: 115 },
+    { id: 7, label: 'HALL MONITOR 04', kind: 'hall_monitor_drone', x: 2340, y: 590, hp: 95 },
+    { id: 8, label: 'PROF. NEXUS', kind: 'automaton_professor', x: 2620, y: 492, hp: 110, dropsHeal: true },
+    { id: 9, label: 'COACH MECH 02', kind: 'gym_coach_mech', x: 2980, y: 562, hp: 190 },
+    { id: 10, label: 'LIBRARIAN 02', kind: 'librarian_construct', x: 3240, y: 408, hp: 120, dropsHeal: true },
+    { id: 11, label: 'PROF. VEX', kind: 'automaton_professor', x: 3490, y: 604, hp: 115 },
+    { id: 12, label: 'COACH MECH 03', kind: 'gym_coach_mech', x: 3690, y: 488, hp: 195, dropsHeal: true },
 
     // Zone 3 — The Principal's Sanctum (Boss Arena: Principal Lyra -> Mech Suit)
-    { id: 99, label: 'PRINCIPAL LYRA', kind: 'boss', x: 4680, y: 426, hp: 860 },
+    { id: 99, label: 'PRINCIPAL LYRA', kind: 'boss', x: 4780, y: 500, hp: 860 },
   ];
 
   // ===== MODULAR ZONE HELPERS =====
@@ -548,265 +548,202 @@
     ctx.restore();
   }
 
+  function drawTiledImage(ctx, img, xStart, xEnd, y, h, tileW, mirrorOdd) {
+    if (!img || !img.complete || !img.naturalWidth) return false;
+    const firstIdx = Math.floor(xStart / tileW);
+    const lastIdx = Math.ceil(xEnd / tileW);
+    for (let i = firstIdx; i <= lastIdx; i++) {
+      const dx = i * tileW;
+      if (mirrorOdd && (Math.abs(i) % 2 === 1)) {
+        ctx.save();
+        ctx.translate(dx + tileW, y);
+        ctx.scale(-1, 1);
+        ctx.drawImage(img, 0, 0, tileW + 1, h);
+        ctx.restore();
+      } else {
+        ctx.drawImage(img, dx, y, tileW + 1, h);
+      }
+    }
+    return true;
+  }
+
   function drawStageBackground(ctx, params) {
-    const { VIEW_W: W, VIEW_H: H, LANE_MIN_Y, LANE_MAX_Y, cameraX, worldTime, bossEnraged } = params;
+    const { VIEW_W: W, VIEW_H: H, LANE_MIN_Y, LANE_MAX_Y, cameraX, worldTime, bossEnraged, sprites } = params;
+    const env = sprites?.env_level1 || {};
+    const laneMidY = Math.round((LANE_MIN_Y + LANE_MAX_Y) * 0.5);
+    const arenaMid = BOSS_ARENA_X + (STAGE_WIDTH - BOSS_ARENA_X) * 0.5;
 
-    // 1. Background sky (visible in Zone 1 Courtyard and through Zone 3's giant Sanctum Cosmic Window)
-    const planetX = 810 - cameraX * 0.11;
-    drawCosmicSky(ctx, W, LANE_MIN_Y, cameraX, worldTime, planetX, 86, 40);
+    // 1. Base fallback cosmic sky
+    const planetX = 880 - cameraX * 0.1;
+    drawCosmicSky(ctx, W, LANE_MIN_Y + 6, cameraX, worldTime, planetX, 92, 42);
 
-    // Floating Campus Towers visible in Zone 1 Courtyard
-    if (cameraX < ZONE_HALLWAY_X + 240) {
-      drawFloatingCampusTowers(ctx, W, cameraX, worldTime);
+    // =========================================================
+    // ZONE 1: ACADEMY COURTYARD / PROMENADE (Pixel-Art Panorama)
+    // =========================================================
+    if (cameraX < ZONE_HALLWAY_X + 120) {
+      const z1ScreenEnd = Math.min(W, ZONE_HALLWAY_X - cameraX);
+      if (z1ScreenEnd > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, z1ScreenEnd, LANE_MIN_Y + 4);
+        ctx.clip();
+        if (env.courtyard_bg && env.courtyard_bg.complete && env.courtyard_bg.naturalWidth) {
+          const tileW = 1260;
+          const parallaxX = cameraX * 0.26;
+          const firstIdx = Math.floor(parallaxX / tileW) - 1;
+          const lastIdx = Math.ceil((parallaxX + z1ScreenEnd) / tileW) + 1;
+          for (let i = firstIdx; i <= lastIdx; i++) {
+            const dx = Math.round(i * tileW - parallaxX);
+            if (Math.abs(i) % 2 === 1) {
+              ctx.save();
+              ctx.translate(dx + tileW, 0);
+              ctx.scale(-1, 1);
+              ctx.drawImage(env.courtyard_bg, 0, 0, tileW + 2, LANE_MIN_Y + 4);
+              ctx.restore();
+            } else {
+              ctx.drawImage(env.courtyard_bg, dx, 0, tileW + 2, LANE_MIN_Y + 4);
+            }
+          }
+          // Subtle atmospheric depth veil so character silhouettes pop crisply
+          const veil = ctx.createLinearGradient(0, 0, 0, LANE_MIN_Y);
+          veil.addColorStop(0, 'rgba(8, 11, 26, 0.16)');
+          veil.addColorStop(0.75, 'rgba(12, 16, 36, 0.08)');
+          veil.addColorStop(1, 'rgba(10, 14, 30, 0.34)');
+          ctx.fillStyle = veil;
+          ctx.fillRect(0, 0, z1ScreenEnd, LANE_MIN_Y + 4);
+        } else {
+          drawFloatingCampusTowers(ctx, W, cameraX, worldTime);
+        }
+        ctx.restore();
+      }
     }
 
     ctx.save();
     ctx.translate(-cameraX, 0);
 
     // =========================================================
-    // ZONE 1: ACADEMY COURTYARD / PROMENADE (x: 0 .. 1820)
-    // =========================================================
-    if (cameraX < ZONE_HALLWAY_X + 120) {
-      const z1End = ZONE_HALLWAY_X;
-      // Low stone-and-steel courtyard wall
-      const wGrad = ctx.createLinearGradient(0, 222, 0, LANE_MIN_Y);
-      wGrad.addColorStop(0, '#222b4d');
-      wGrad.addColorStop(1, '#141a33');
-      ctx.fillStyle = wGrad;
-      ctx.fillRect(0, 224, z1End, LANE_MIN_Y - 224);
-
-      // Glowing cyan-violet rail rim
-      ctx.fillStyle = '#384b7a';
-      ctx.fillRect(0, 218, z1End, 7);
-      ctx.fillStyle = '#8b5cf6';
-      ctx.fillRect(0, 225, z1End, 2.5);
-
-      // Pillars, glowing yellow orb streetlamps, portal arches & holo banners
-      for (let sx = 120; sx < z1End - 80; sx += 340) {
-        // Stone-steel column
-        ctx.fillStyle = '#283359';
-        ctx.fillRect(sx - 18, 212, 36, LANE_MIN_Y - 212);
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(sx - 18, 212, 36, 3);
-
-        // Glowing yellow orb streetlamp
-        ctx.fillStyle = '#475a8a';
-        ctx.fillRect(sx - 3.5, 152, 7, 62);
-        ctx.fillStyle = '#fef08a';
-        ctx.beginPath();
-        ctx.arc(sx, 148, 8.5, 0, Math.PI * 2);
-        ctx.fill();
-        const lg = ctx.createRadialGradient(sx, 148, 3, sx, 148, 82);
-        lg.addColorStop(0, 'rgba(254, 240, 138, 0.36)');
-        lg.addColorStop(1, 'rgba(254, 240, 138, 0)');
-        ctx.fillStyle = lg;
-        ctx.beginPath();
-        ctx.arc(sx, 148, 82, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Holographic academy banner
-        drawHoloBanner(ctx, sx + 40, 232, 'NEXUS', 'ACADEMY', worldTime);
-      }
-
-      // Shimmering Interdimensional Portal Arches in Courtyard
-      drawPortalArch(ctx, 560, 220, LANE_MIN_Y, worldTime);
-      drawPortalArch(ctx, 1240, 220, LANE_MIN_Y, worldTime);
-
-      // Grand Academy Wing Entrance Archway at x = ZONE_HALLWAY_X
-      ctx.fillStyle = '#1b2240';
-      ctx.fillRect(z1End - 44, 0, 88, LANE_MIN_Y);
-      ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(z1End - 38, 32, 76, LANE_MIN_Y - 32);
-      ctx.fillStyle = '#0e1428';
-      ctx.fillRect(z1End - 94, 156, 188, 38);
-      ctx.strokeStyle = '#c084fc';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(z1End - 94, 156, 188, 38);
-      ctx.fillStyle = '#fde047';
-      ctx.font = '900 11px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('ACADEMIC WING', z1End, 173);
-      ctx.fillStyle = '#bae6fd';
-      ctx.font = 'bold 8.5px system-ui, sans-serif';
-      ctx.fillText('HALLWAY & CLASSROOMS', z1End, 187);
-    }
-
-    // =========================================================
-    // ZONE 2: MAIN HALLWAY & CLASSROOM WING (x: 1820 .. 3840)
+    // ZONE 2: MAIN HALLWAY & CLASSROOM WING (Pixel-Art Interior)
     // =========================================================
     if (cameraX + W > ZONE_HALLWAY_X - 40 && cameraX < BOSS_ARENA_X + 80) {
       const z2Start = ZONE_HALLWAY_X;
       const z2W = BOSS_ARENA_X - z2Start;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(z2Start, 0, z2W, LANE_MIN_Y + 4);
+      ctx.clip();
 
-      // Sleek metallic-and-stone interior academy wall (full height!)
-      const hallGrad = ctx.createLinearGradient(0, 0, 0, LANE_MIN_Y);
-      hallGrad.addColorStop(0, '#0c1124');
-      hallGrad.addColorStop(0.28, '#17213e');
-      hallGrad.addColorStop(1, '#131b33');
-      ctx.fillStyle = hallGrad;
-      ctx.fillRect(z2Start, 0, z2W, LANE_MIN_Y);
-
-      // Ceiling beam + glowing cyan/violet recessed hallway light strips
-      ctx.fillStyle = '#0a0f20';
-      ctx.fillRect(z2Start, 0, z2W, 56);
-      ctx.fillStyle = '#334155';
-      ctx.fillRect(z2Start, 54, z2W, 6);
-      for (let lx = z2Start + 100; lx < BOSS_ARENA_X - 100; lx += 280) {
-        ctx.fillStyle = '#e0f2fe';
-        ctx.fillRect(lx, 58, 120, 4);
-        const cone = ctx.createLinearGradient(0, 62, 0, 220);
-        cone.addColorStop(0, 'rgba(56, 189, 248, 0.14)');
-        cone.addColorStop(1, 'rgba(56, 189, 248, 0)');
-        ctx.fillStyle = cone;
-        ctx.beginPath();
-        ctx.moveTo(lx, 62);
-        ctx.lineTo(lx + 120, 62);
-        ctx.lineTo(lx + 158, 220);
-        ctx.lineTo(lx - 38, 220);
-        ctx.closePath();
-        ctx.fill();
+      if (env.hallway_bg && env.hallway_bg.complete && env.hallway_bg.naturalWidth) {
+        const tileW = 780;
+        const startX = Math.max(z2Start - tileW, Math.floor(cameraX / tileW) * tileW);
+        const endX = Math.min(BOSS_ARENA_X + tileW, cameraX + W + tileW);
+        drawTiledImage(ctx, env.hallway_bg, startX, endX, 0, LANE_MIN_Y + 4, tileW, false);
+        // Subtle blue-violet hallway depth wash
+        ctx.fillStyle = 'rgba(10, 15, 34, 0.18)';
+        ctx.fillRect(z2Start, 0, z2W, LANE_MIN_Y + 4);
+      } else {
+        const hallGrad = ctx.createLinearGradient(0, 0, 0, LANE_MIN_Y);
+        hallGrad.addColorStop(0, '#0c1124');
+        hallGrad.addColorStop(1, '#131b33');
+        ctx.fillStyle = hallGrad;
+        ctx.fillRect(z2Start, 0, z2W, LANE_MIN_Y);
       }
+      ctx.restore();
 
-      // Repeating architectural ribs + dimensional lockers + arcane chalkboards + holo-targets
-      for (let rx = z2Start + 40; rx < BOSS_ARENA_X - 60; rx += 480) {
-        // Metallic-stone structural rib
-        ctx.fillStyle = '#243252';
-        ctx.fillRect(rx, 58, 26, LANE_MIN_Y - 58);
-        ctx.fillStyle = 'rgba(250, 204, 21, 0.55)';
-        ctx.fillRect(rx + 11, 64, 4, LANE_MIN_Y - 70);
-
-        // Dimensional Locker Bank
-        if (rx + 190 < BOSS_ARENA_X - 80) {
-          drawLockerBank(ctx, rx + 42, LANE_MIN_Y, worldTime);
-        }
-        // Arcane Glowing Chalkboard
-        if (rx + 390 < BOSS_ARENA_X - 80) {
-          drawArcaneChalkboard(ctx, rx + 214, LANE_MIN_Y, worldTime);
-        }
-        // Floating Training Holo-Target
-        if (rx + 450 < BOSS_ARENA_X - 70) {
-          drawHoloTarget(ctx, rx + 434, LANE_MIN_Y, worldTime);
-        }
-      }
-
-      // Upper hallway zone signage
-      for (let sx = z2Start + 280; sx < BOSS_ARENA_X - 240; sx += 640) {
-        ctx.fillStyle = '#0b1224';
-        ctx.fillRect(sx - 108, 86, 216, 36);
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
-        ctx.lineWidth = 1.8;
-        ctx.strokeRect(sx - 108, 86, 216, 36);
-        ctx.fillStyle = '#fde047';
-        ctx.font = '900 11px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('NEXUS HALLWAY · CLASSROOM WING', sx, 102);
-        ctx.fillStyle = '#7dd3fc';
-        ctx.font = 'bold 8.5px system-ui, sans-serif';
-        ctx.fillText('FACULTY AUTOMATONS ON PATROL', sx, 115);
-      }
+      // Grand Wing Entrance Archway at ZONE_HALLWAY_X
+      ctx.fillStyle = '#18203c';
+      ctx.fillRect(z2Start - 36, 0, 72, LANE_MIN_Y + 2);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(z2Start - 30, 18, 60, LANE_MIN_Y - 18);
+      ctx.fillStyle = '#0e1428';
+      ctx.fillRect(z2Start - 92, 118, 184, 38);
+      ctx.strokeStyle = '#c084fc';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(z2Start - 92, 118, 184, 38);
+      ctx.fillStyle = '#fde047';
+      ctx.font = '900 11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('ACADEMIC WING', z2Start, 135);
+      ctx.fillStyle = '#bae6fd';
+      ctx.font = 'bold 8.5px system-ui, sans-serif';
+      ctx.fillText('HALLWAY & CLASSROOMS', z2Start, 149);
 
       // Sanctum Threshold Gate at BOSS_ARENA_X
       ctx.fillStyle = '#23163b';
-      ctx.fillRect(BOSS_ARENA_X - 38, 0, 76, LANE_MIN_Y);
+      ctx.fillRect(BOSS_ARENA_X - 38, 0, 76, LANE_MIN_Y + 2);
       ctx.strokeStyle = '#facc15';
       ctx.lineWidth = 3;
-      ctx.strokeRect(BOSS_ARENA_X - 32, 24, 64, LANE_MIN_Y - 24);
+      ctx.strokeRect(BOSS_ARENA_X - 32, 18, 64, LANE_MIN_Y - 18);
       ctx.fillStyle = '#190d2d';
-      ctx.fillRect(BOSS_ARENA_X - 102, 132, 204, 42);
+      ctx.fillRect(BOSS_ARENA_X - 102, 116, 204, 42);
       ctx.strokeStyle = '#facc15';
       ctx.lineWidth = 2;
-      ctx.strokeRect(BOSS_ARENA_X - 102, 132, 204, 42);
+      ctx.strokeRect(BOSS_ARENA_X - 102, 116, 204, 42);
       ctx.fillStyle = '#fde047';
       ctx.font = '900 11.5px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText("THE PRINCIPAL'S SANCTUM", BOSS_ARENA_X, 150);
+      ctx.fillText("THE PRINCIPAL'S SANCTUM", BOSS_ARENA_X, 134);
       ctx.fillStyle = '#f472b6';
       ctx.font = 'bold 8.5px system-ui, sans-serif';
-      ctx.fillText('WARNING · BOSS ARENA AHEAD', BOSS_ARENA_X, 165);
+      ctx.fillText('WARNING · BOSS ARENA AHEAD', BOSS_ARENA_X, 149);
     }
 
     // =========================================================
-    // ZONE 3: THE PRINCIPAL'S SANCTUM — BOSS ARENA (x: 3840 .. 5200)
+    // ZONE 3: THE PRINCIPAL'S SANCTUM — BOSS ARENA
     // =========================================================
     if (cameraX + W > BOSS_ARENA_X - 60) {
       const z3Start = BOSS_ARENA_X;
       const z3W = STAGE_WIDTH - z3Start;
-      const arenaMid = z3Start + z3W * 0.5;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(z3Start, 0, z3W, LANE_MIN_Y + 4);
+      ctx.clip();
 
-      // Dark majestic Sanctum wall surrounding a GIANT symmetrical cosmic window
-      ctx.fillStyle = '#141129';
-      ctx.fillRect(z3Start, 0, z3W, LANE_MIN_Y);
+      // Sanctum pixel-art architectural wing walls
+      if (env.hallway_bg && env.hallway_bg.complete && env.hallway_bg.naturalWidth) {
+        drawTiledImage(ctx, env.hallway_bg, z3Start - 60, STAGE_WIDTH + 60, 0, LANE_MIN_Y + 4, 780, false);
+        ctx.fillStyle = bossEnraged ? 'rgba(65, 12, 36, 0.52)' : 'rgba(22, 14, 48, 0.48)';
+        ctx.fillRect(z3Start, 0, z3W, LANE_MIN_Y + 4);
+      } else {
+        ctx.fillStyle = '#141129';
+        ctx.fillRect(z3Start, 0, z3W, LANE_MIN_Y + 4);
+      }
 
-      // Giant Panoramic Cosmic Nebula Window (centered in Sanctum)
-      const winX = arenaMid - 390;
-      const winW = 780;
-      const winY = 26;
-      const winH = LANE_MIN_Y - 62;
+      // Giant Symmetrical Panoramic Cosmic Observatory Window showcasing the ringed planet & floating spires!
+      const winW = 860;
+      const winH = LANE_MIN_Y - 44;
+      const winX = arenaMid - winW * 0.5;
+      const winY = 20;
 
       ctx.save();
       ctx.beginPath();
-      ctx.roundRect(winX, winY, winW, winH, [48, 48, 6, 6]);
+      ctx.roundRect(winX, winY, winW, winH, [64, 64, 8, 8]);
       ctx.clip();
 
-      // Deep cosmic nebula vista inside window
-      const nebGrad = ctx.createLinearGradient(winX, winY, winX, winY + winH);
-      nebGrad.addColorStop(0, '#07061a');
-      nebGrad.addColorStop(0.45, bossEnraged ? '#3b0d2e' : '#261452');
-      nebGrad.addColorStop(1, bossEnraged ? '#1f0b21' : '#13163b');
-      ctx.fillStyle = nebGrad;
-      ctx.fillRect(winX, winY, winW, winH);
-
-      // Swirling nebula ribbons
-      const sw1 = ctx.createRadialGradient(arenaMid - 120, winY + 115, 20, arenaMid - 100, winY + 115, 260);
-      sw1.addColorStop(0, bossEnraged ? 'rgba(244, 63, 94, 0.42)' : 'rgba(168, 85, 247, 0.42)');
-      sw1.addColorStop(1, 'rgba(15, 23, 42, 0)');
-      ctx.fillStyle = sw1;
-      ctx.fillRect(winX, winY, winW, winH);
-
-      const sw2 = ctx.createRadialGradient(arenaMid + 170, winY + 85, 16, arenaMid + 170, winY + 85, 210);
-      sw2.addColorStop(0, 'rgba(56, 189, 248, 0.25)');
-      sw2.addColorStop(1, 'rgba(15, 23, 42, 0)');
-      ctx.fillStyle = sw2;
-      ctx.fillRect(winX, winY, winW, winH);
-
-      // Stars inside Sanctum window
-      for (let i = 0; i < 65; i++) {
-        const sx = winX + ((i * 137 + 29) % winW);
-        const sy = winY + ((i * 53 + 17) % (winH - 20));
-        const a = 0.45 + 0.5 * Math.sin(worldTime * 2.5 + i);
-        ctx.fillStyle = `rgba(241, 245, 249, ${a.toFixed(2)})`;
-        ctx.fillRect(sx, sy, i % 3 === 0 ? 2 : 1.5, i % 3 === 0 ? 2 : 1.5);
+      if (env.courtyard_bg && env.courtyard_bg.complete && env.courtyard_bg.naturalWidth) {
+        // Center the ringed planet right in the observatory window!
+        ctx.drawImage(env.courtyard_bg, winX - 70, winY - 12, winW + 140, winH + 74);
+        if (bossEnraged) {
+          ctx.fillStyle = 'rgba(225, 29, 72, 0.28)';
+          ctx.fillRect(winX, winY, winW, winH);
+        }
+      } else {
+        ctx.fillStyle = bossEnraged ? '#3b0d2e' : '#261452';
+        ctx.fillRect(winX, winY, winW, winH);
       }
 
-      // Grand ringed planet visible right behind Principal Lyra's command desk
-      const pX = arenaMid;
-      const pY = winY + 102;
-      ctx.strokeStyle = 'rgba(250, 204, 21, 0.5)';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.ellipse(pX, pY + 2, 108, 20, -0.14, Math.PI, Math.PI * 2);
-      ctx.stroke();
-
-      const pg = ctx.createRadialGradient(pX - 18, pY - 16, 10, pX, pY, 58);
-      pg.addColorStop(0, '#ddd6fe');
-      pg.addColorStop(0.55, bossEnraged ? '#be123c' : '#7c3aed');
-      pg.addColorStop(1, '#1e1b4b');
-      ctx.fillStyle = pg;
-      ctx.beginPath();
-      ctx.arc(pX, pY, 54, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = 'rgba(253, 224, 71, 0.78)';
-      ctx.lineWidth = 4.5;
-      ctx.beginPath();
-      ctx.ellipse(pX, pY + 2, 108, 20, -0.14, 0, Math.PI);
-      ctx.stroke();
-
-      // Gothic window mullions
-      ctx.strokeStyle = 'rgba(30, 27, 75, 0.72)';
-      ctx.lineWidth = 6;
-      for (const mx of [winX + 195, winX + 390, winX + 585]) {
+      // Gothic steel-gold window mullions
+      ctx.strokeStyle = 'rgba(18, 20, 46, 0.85)';
+      ctx.lineWidth = 8;
+      for (const mx of [winX + 215, winX + 430, winX + 645]) {
+        ctx.beginPath();
+        ctx.moveTo(mx, winY);
+        ctx.lineTo(mx, winY + winH);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = bossEnraged ? 'rgba(244, 63, 94, 0.45)' : 'rgba(250, 204, 21, 0.35)';
+      ctx.lineWidth = 2;
+      for (const mx of [winX + 215, winX + 430, winX + 645]) {
         ctx.beginPath();
         ctx.moveTo(mx, winY);
         ctx.lineTo(mx, winY + winH);
@@ -814,131 +751,168 @@
       }
       ctx.restore();
 
-      // Ornate gold window frame
+      // Ornate gold/crimson observatory frame
       ctx.strokeStyle = bossEnraged ? '#f43f5e' : '#eab308';
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 5;
       ctx.beginPath();
-      ctx.roundRect(winX, winY, winW, winH, [48, 48, 6, 6]);
+      ctx.roundRect(winX, winY, winW, winH, [64, 64, 8, 8]);
       ctx.stroke();
 
-      // Symmetrical Sanctuary Pillars & Banners
-      for (const px of [z3Start + 120, arenaMid - 420, arenaMid + 420, STAGE_WIDTH - 120]) {
-        ctx.fillStyle = '#241b42';
-        ctx.fillRect(px - 22, 0, 44, LANE_MIN_Y);
-        ctx.fillStyle = bossEnraged ? '#f43f5e' : '#facc15';
-        ctx.fillRect(px - 22, 0, 4, LANE_MIN_Y);
-        ctx.fillRect(px + 18, 0, 4, LANE_MIN_Y);
+      // Symmetrical Sanctum columns framing the window
+      for (const px of [z3Start + 120, arenaMid - 462, arenaMid + 462, STAGE_WIDTH - 120]) {
+        ctx.fillStyle = '#1e1938';
+        ctx.fillRect(px - 22, 0, 44, LANE_MIN_Y + 2);
+        ctx.fillStyle = bossEnraged ? '#f43f5e' : '#eab308';
+        ctx.fillRect(px - 22, 0, 4, LANE_MIN_Y + 2);
+        ctx.fillRect(px + 18, 0, 4, LANE_MIN_Y + 2);
       }
-      drawHoloBanner(ctx, z3Start + 158, 178, 'LYRA', 'SANCTUM', worldTime);
-      drawHoloBanner(ctx, STAGE_WIDTH - 246, 178, 'LYRA', 'SANCTUM', worldTime);
-
-      // Raised Principal's Command Desk (centered below the cosmic window!)
-      const deskW = 240;
-      const deskX = arenaMid - deskW * 0.5;
-      const deskY = LANE_MIN_Y - 76;
-      // Dais steps
-      ctx.fillStyle = '#251e42';
-      ctx.fillRect(deskX - 38, LANE_MIN_Y - 26, deskW + 76, 26);
-      ctx.fillStyle = '#33285c';
-      ctx.fillRect(deskX - 22, LANE_MIN_Y - 38, deskW + 44, 14);
-      // Desk body
-      ctx.fillStyle = '#1a1433';
-      ctx.fillRect(deskX, deskY, deskW, 44);
-      ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = 2.4;
-      ctx.strokeRect(deskX, deskY, deskW, 44);
-      // Floating purple-gold holo monitors over desk
-      ctx.fillStyle = bossEnraged ? 'rgba(244, 63, 94, 0.35)' : 'rgba(168, 85, 247, 0.34)';
-      ctx.fillRect(arenaMid - 74, deskY - 26, 56, 22);
-      ctx.fillRect(arenaMid + 18, deskY - 26, 56, 22);
-      ctx.strokeStyle = bossEnraged ? '#fb7185' : '#c084fc';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(arenaMid - 74, deskY - 26, 56, 22);
-      ctx.strokeRect(arenaMid + 18, deskY - 26, 56, 22);
-      // Central Nexus Academy crest on desk front
-      ctx.fillStyle = '#fde047';
-      ctx.font = 'bold 14px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('★  NEXUS COMMAND  ★', arenaMid, deskY + 27);
+      ctx.restore();
     }
 
     // =========================================================
-    // CONTINUOUS 2.5D DARK SLATE-BLUE TACTICAL GRID FLOOR
+    // PIXEL-ART 2.5D DEEP TACTICAL FLOOR (y: LANE_MIN_Y .. VIEW_H)
     // =========================================================
-    // Curb trim along top of playable promenade lane
-    ctx.fillStyle = '#334268';
-    ctx.fillRect(0, LANE_MIN_Y - 10, STAGE_WIDTH, 11);
-    for (let cx = 20; cx < STAGE_WIDTH; cx += 88) {
-      ctx.fillStyle =
-        cx >= BOSS_ARENA_X ? (bossEnraged ? '#f43f5e' : '#c084fc') :
-        cx >= ZONE_HALLWAY_X ? '#38bdf8' :
-        '#facc15';
-      ctx.fillRect(cx, LANE_MIN_Y - 7, 42, 3.5);
+    const floorH = H - LANE_MIN_Y;
+    if (env.floor_tile && env.floor_tile.complete && env.floor_tile.naturalWidth) {
+      const tileW = 680;
+      const startX = Math.max(0, Math.floor(cameraX / tileW) * tileW - tileW);
+      const endX = Math.min(STAGE_WIDTH, cameraX + W + tileW);
+      drawTiledImage(ctx, env.floor_tile, startX, endX, LANE_MIN_Y, floorH, tileW, false);
+
+      // Subtle atmospheric zone floor tints so each zone feels distinct while keeping crisp stone texture
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.05)';
+      ctx.fillRect(ZONE_HALLWAY_X, LANE_MIN_Y, BOSS_ARENA_X - ZONE_HALLWAY_X, floorH);
+      ctx.fillStyle = bossEnraged ? 'rgba(244, 63, 94, 0.14)' : 'rgba(139, 92, 246, 0.10)';
+      ctx.fillRect(BOSS_ARENA_X, LANE_MIN_Y, STAGE_WIDTH - BOSS_ARENA_X, floorH);
+    } else {
+      const floorGrad = ctx.createLinearGradient(0, LANE_MIN_Y, 0, H);
+      floorGrad.addColorStop(0, '#222e4a');
+      floorGrad.addColorStop(1, '#111829');
+      ctx.fillStyle = floorGrad;
+      ctx.fillRect(0, LANE_MIN_Y, STAGE_WIDTH, floorH);
     }
 
-    // Dark slate-blue tiled floor gradient
-    const floorGrad = ctx.createLinearGradient(0, LANE_MIN_Y, 0, H);
-    floorGrad.addColorStop(0, '#222e4a');
-    floorGrad.addColorStop(0.55, '#19233a');
-    floorGrad.addColorStop(1, '#111829');
-    ctx.fillStyle = floorGrad;
-    ctx.fillRect(0, LANE_MIN_Y, STAGE_WIDTH, H - LANE_MIN_Y);
+    // Subtle ground contact shadow strip right along the top wall/floor seam
+    const seamGrad = ctx.createLinearGradient(0, LANE_MIN_Y, 0, LANE_MIN_Y + 26);
+    seamGrad.addColorStop(0, 'rgba(6, 9, 20, 0.65)');
+    seamGrad.addColorStop(1, 'rgba(6, 9, 20, 0)');
+    ctx.fillStyle = seamGrad;
+    ctx.fillRect(0, LANE_MIN_Y, STAGE_WIDTH, 26);
 
-    // Subtle zone floor tints
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.045)';
-    ctx.fillRect(ZONE_HALLWAY_X, LANE_MIN_Y, BOSS_ARENA_X - ZONE_HALLWAY_X, H - LANE_MIN_Y);
-    ctx.fillStyle = bossEnraged ? 'rgba(244, 63, 94, 0.09)' : 'rgba(139, 92, 246, 0.08)';
-    ctx.fillRect(BOSS_ARENA_X, LANE_MIN_Y, STAGE_WIDTH - BOSS_ARENA_X, H - LANE_MIN_Y);
-
-    // Subtle Pathfinder-style 2.5D tactical tile grid lines
-    ctx.strokeStyle = 'rgba(125, 168, 232, 0.13)';
-    ctx.lineWidth = 1.4;
-    for (let ly = LANE_MIN_Y + 38; ly < H; ly += 40) {
-      ctx.beginPath();
-      ctx.moveTo(0, ly);
-      ctx.lineTo(STAGE_WIDTH, ly);
-      ctx.stroke();
-    }
-    for (let gx = 0; gx <= STAGE_WIDTH; gx += 108) {
-      ctx.beginPath();
-      ctx.moveTo(gx, LANE_MIN_Y);
-      ctx.lineTo(gx - 38, H);
-      ctx.stroke();
-    }
-
-    // Glowing gold/purple lane center dashes
-    for (let dx = 40; dx < STAGE_WIDTH; dx += 108) {
-      ctx.fillStyle =
-        dx >= BOSS_ARENA_X ? (bossEnraged ? 'rgba(244, 63, 94, 0.28)' : 'rgba(192, 132, 252, 0.26)') :
-        dx >= ZONE_HALLWAY_X ? 'rgba(56, 189, 248, 0.20)' :
-        'rgba(250, 204, 21, 0.22)';
-      ctx.fillRect(dx, 424, 52, 3.5);
-    }
-
-    // Reinforced Sanctum central Nexus Academy floor emblem (Zone 3)
+    // Reinforced Sanctum central Nexus Academy glowing floor emblem (Zone 3)
     if (cameraX + W > BOSS_ARENA_X) {
-      const arenaMid = BOSS_ARENA_X + (STAGE_WIDTH - BOSS_ARENA_X) * 0.5;
       ctx.save();
-      ctx.strokeStyle = bossEnraged ? 'rgba(244, 63, 94, 0.34)' : 'rgba(192, 132, 252, 0.34)';
-      ctx.lineWidth = 3;
+      const pulse = 0.72 + 0.28 * Math.sin(worldTime * 3.2);
+      ctx.strokeStyle = bossEnraged
+        ? `rgba(244, 63, 94, ${(0.45 * pulse).toFixed(2)})`
+        : `rgba(192, 132, 252, ${(0.42 * pulse).toFixed(2)})`;
+      ctx.lineWidth = 3.5;
       ctx.beginPath();
-      ctx.ellipse(arenaMid, 428, 175, 58, 0, 0, Math.PI * 2);
+      ctx.ellipse(arenaMid, laneMidY, 220, 78, 0, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(250, 204, 21, 0.28)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = `rgba(250, 204, 21, ${(0.36 * pulse).toFixed(2)})`;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.ellipse(arenaMid, 428, 132, 42, 0, 0, Math.PI * 2);
+      ctx.ellipse(arenaMid, laneMidY, 162, 56, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
-    // Zone boundary floor stripes
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.45)';
-    ctx.fillRect(ZONE_HALLWAY_X, LANE_MIN_Y, 4, LANE_MAX_Y - LANE_MIN_Y + 22);
-    ctx.fillStyle = 'rgba(250, 204, 21, 0.55)';
-    ctx.fillRect(BOSS_ARENA_X, LANE_MIN_Y, 4.5, LANE_MAX_Y - LANE_MIN_Y + 22);
+    // Crisp Zone threshold lines on the floor
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
+    ctx.fillRect(ZONE_HALLWAY_X, LANE_MIN_Y, 4, floorH);
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.65)';
+    ctx.fillRect(BOSS_ARENA_X, LANE_MIN_Y, 4.5, floorH);
 
     ctx.restore();
+  }
+
+  // ===== 2.5D Y-DEPTH-SORTED PIXEL-ART LEVEL OBJECTS =====
+  function buildPropPlacements(LANE_MIN_Y, LANE_MAX_Y) {
+    const arenaMid = BOSS_ARENA_X + (STAGE_WIDTH - BOSS_ARENA_X) * 0.5;
+    const backY = LANE_MIN_Y + 8;
+    const fgY = LANE_MAX_Y - 14;
+    return [
+      // Zone 1 — Academy Courtyard / Promenade
+      { key: 'prop_streetlamp', x: 190, y: backY, scale: 1.05, glow: '#fde047', glowOffY: -165 },
+      { key: 'prop_holo_banner', x: 380, y: backY + 2, scale: 1.0, glow: '#c084fc', glowOffY: -105 },
+      { key: 'prop_portal_arch', x: 600, y: backY, scale: 1.06, glow: '#a855f7', glowOffY: -98 },
+      { key: 'prop_crate_barricade', x: 820, y: LANE_MIN_Y + 86, scale: 0.94 },
+      { key: 'prop_streetlamp', x: 930, y: backY, scale: 1.05, glow: '#fde047', glowOffY: -165 },
+      { key: 'prop_holo_target', x: 1120, y: fgY - 20, scale: 0.96, bob: true, glow: '#38bdf8', glowOffY: -68 },
+      { key: 'prop_portal_arch', x: 1340, y: backY, scale: 1.06, glow: '#a855f7', glowOffY: -98 },
+      { key: 'prop_crate_barricade', x: 1560, y: fgY - 16, scale: 0.98 },
+      { key: 'prop_streetlamp', x: 1690, y: backY, scale: 1.05, glow: '#fde047', glowOffY: -165 },
+
+      // Zone 2 — Main Hallway & Classroom Wing
+      { key: 'prop_holo_banner', x: 2040, y: backY + 2, scale: 1.0, glow: '#38bdf8', glowOffY: -105 },
+      { key: 'prop_holo_target', x: 2240, y: LANE_MIN_Y + 76, scale: 0.94, bob: true, glow: '#38bdf8', glowOffY: -68 },
+      { key: 'prop_crate_barricade', x: 2560, y: fgY - 18, scale: 0.98 },
+      { key: 'prop_streetlamp', x: 2740, y: backY, scale: 1.02, glow: '#fde047', glowOffY: -160 },
+      { key: 'prop_holo_banner', x: 2980, y: backY + 2, scale: 1.0, glow: '#c084fc', glowOffY: -105 },
+      { key: 'prop_holo_target', x: 3180, y: fgY - 22, scale: 0.96, bob: true, glow: '#38bdf8', glowOffY: -68 },
+      { key: 'prop_crate_barricade', x: 3520, y: LANE_MIN_Y + 84, scale: 0.94 },
+      { key: 'prop_holo_banner', x: 3740, y: backY + 2, scale: 1.0, glow: '#facc15', glowOffY: -105 },
+
+      // Zone 3 — The Principal's Sanctum (Boss Arena)
+      { key: 'prop_streetlamp', x: arenaMid - 560, y: backY + 4, scale: 1.08, glow: '#fde047', glowOffY: -170 },
+      { key: 'prop_holo_banner', x: arenaMid - 420, y: backY + 4, scale: 1.04, glow: '#c084fc', glowOffY: -108 },
+      { key: 'prop_command_desk', x: arenaMid, y: LANE_MIN_Y + 34, scale: 1.24, glow: '#a855f7', glowOffY: -96 },
+      { key: 'prop_holo_banner', x: arenaMid + 420, y: backY + 4, scale: 1.04, glow: '#c084fc', glowOffY: -108 },
+      { key: 'prop_streetlamp', x: arenaMid + 560, y: backY + 4, scale: 1.08, glow: '#fde047', glowOffY: -170 },
+      { key: 'prop_crate_barricade', x: arenaMid - 520, y: fgY - 8, scale: 0.96 },
+      { key: 'prop_crate_barricade', x: arenaMid + 520, y: fgY - 8, scale: 0.96 },
+    ];
+  }
+
+  function getDepthProps(ctx, params) {
+    const { VIEW_W: W, LANE_MIN_Y, LANE_MAX_Y, cameraX, worldTime, sprites } = params;
+    const env = sprites?.env_level1;
+    if (!env) return [];
+    const list = buildPropPlacements(LANE_MIN_Y, LANE_MAX_Y);
+    const out = [];
+    for (const p of list) {
+      if (p.x < cameraX - 240 || p.x > cameraX + W + 240) continue;
+      const img = env[p.key];
+      if (!img || !img.complete || !img.naturalWidth) continue;
+      out.push({
+        y: p.y,
+        draw: () => {
+          const s = p.scale || 1;
+          const dw = img.naturalWidth * s;
+          const dh = img.naturalHeight * s;
+          const bobY = p.bob ? Math.sin(worldTime * 3.2 + p.x * 0.02) * 4 : 0;
+
+          ctx.save();
+          // Grounded 2.5D elliptical contact shadow
+          ctx.fillStyle = 'rgba(4, 7, 18, 0.48)';
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y + 2, dw * 0.42, Math.max(8, dh * 0.09), 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Optional soft ambient energy halo behind luminous props
+          if (p.glow) {
+            const pulse = 0.24 + 0.12 * Math.sin(worldTime * 3.6 + p.x * 0.015);
+            const gx = p.x;
+            const gy = p.y + (p.glowOffY || -dh * 0.5) + bobY;
+            const gr = Math.max(46, dw * 0.58);
+            const grad = ctx.createRadialGradient(gx, gy, 4, gx, gy, gr);
+            grad.addColorStop(0, p.glow);
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.globalAlpha = pulse;
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(gx, gy, gr, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+          }
+
+          ctx.drawImage(img, Math.round(p.x - dw * 0.5), Math.round(p.y - dh + bobY), Math.round(dw), Math.round(dh));
+          ctx.restore();
+        },
+      });
+    }
+    return out;
   }
 
   const BOSS_CUTSCENE = [
@@ -1048,5 +1022,6 @@
     enemySpawns: ENEMY_SPAWNS,
     getZoneInfo,
     drawStageBackground,
+    getDepthProps,
   };
 })();

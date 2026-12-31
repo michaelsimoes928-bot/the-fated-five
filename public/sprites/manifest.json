@@ -2699,5 +2699,121 @@
       "h": 118,
       "anchorX": 96.5
     }
+  },
+  "env_level1": {
+    "courtyard_bg": {
+      "src": "./sprites/levels/level1/courtyard_bg.jpg",
+      "w": 960,
+      "h": 410,
+      "anchorX": 0,
+      "anchorY": 0
+    },
+    "hallway_bg": {
+      "src": "./sprites/levels/level1/hallway_bg.jpg",
+      "w": 860,
+      "h": 390,
+      "anchorX": 0,
+      "anchorY": 0
+    },
+    "floor_tile": {
+      "src": "./sprites/levels/level1/floor_tile.jpg",
+      "w": 720,
+      "h": 360,
+      "anchorX": 0,
+      "anchorY": 0
+    },
+    "prop_streetlamp": {
+      "src": "./sprites/levels/level1/prop_streetlamp.png",
+      "w": 51,
+      "h": 190,
+      "anchorX": 25.5,
+      "anchorY": 190
+    },
+    "prop_portal_arch": {
+      "src": "./sprites/levels/level1/prop_portal_arch.png",
+      "w": 217,
+      "h": 205,
+      "anchorX": 108.5,
+      "anchorY": 205
+    },
+    "prop_holo_banner": {
+      "src": "./sprites/levels/level1/prop_holo_banner.png",
+      "w": 89,
+      "h": 165,
+      "anchorX": 44.5,
+      "anchorY": 165
+    },
+    "prop_holo_target": {
+      "src": "./sprites/levels/level1/prop_holo_target.png",
+      "w": 76,
+      "h": 122,
+      "anchorX": 38.0,
+      "anchorY": 122
+    },
+    "prop_crate_barricade": {
+      "src": "./sprites/levels/level1/prop_crate_barricade.png",
+      "w": 109,
+      "h": 108,
+      "anchorX": 54.5,
+      "anchorY": 108
+    },
+    "prop_command_desk": {
+      "src": "./sprites/levels/level1/prop_command_desk.png",
+      "w": 151,
+      "h": 148,
+      "anchorX": 75.5,
+      "anchorY": 148
+    }
+  },
+  "env_level2": {
+    "floor_tile": {
+      "src": "./sprites/levels/level2/floor_tile.jpg",
+      "w": 720,
+      "h": 360,
+      "anchorX": 0,
+      "anchorY": 0
+    },
+    "prop_obelisk": {
+      "src": "./sprites/levels/level2/prop_obelisk.png",
+      "w": 102,
+      "h": 205,
+      "anchorX": 51.0,
+      "anchorY": 205
+    },
+    "prop_drill_rig": {
+      "src": "./sprites/levels/level2/prop_drill_rig.png",
+      "w": 167,
+      "h": 225,
+      "anchorX": 83.5,
+      "anchorY": 225
+    },
+    "prop_rift_arch": {
+      "src": "./sprites/levels/level2/prop_rift_arch.png",
+      "w": 194,
+      "h": 195,
+      "anchorX": 97.0,
+      "anchorY": 195
+    },
+    "prop_ore_crates": {
+      "src": "./sprites/levels/level2/prop_ore_crates.png",
+      "w": 162,
+      "h": 110,
+      "anchorX": 81.0,
+      "anchorY": 110
+    },
+    "prop_brazier_pillar": {
+      "src": "./sprites/levels/level2/prop_brazier_pillar.png",
+      "w": 91,
+      "h": 152,
+      "anchorX": 45.5,
+      "anchorY": 152
+    },
+    "prop_chrono_altar": {
+      "src": "./sprites/levels/level2/prop_chrono_altar.png",
+      "w": 178,
+      "h": 182,
+      "anchorX": 89.0,
+      "anchorY": 182
+    }
   }
 }

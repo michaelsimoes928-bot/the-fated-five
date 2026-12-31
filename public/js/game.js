@@ -1,13 +1,14 @@
 (function () {
-  // Balanced arcade beat 'em up viewport (supports modular multi-stage switching!)
+  // Zoomed-out widescreen arcade beat 'em up viewport with deep multi-lane battlefield
   let currentLevelId = 'level1';
   let CURRENT_LEVEL = window.FATED_LEVELS?.level1 || null;
-  const VIEW_W = 1120;
-  const VIEW_H = 560;
-  let STAGE_WIDTH = CURRENT_LEVEL?.stageWidth || 5200;
-  let BOSS_ARENA_X = CURRENT_LEVEL?.bossArenaX || 3840;
-  const LANE_MIN_Y = 324;
-  const LANE_MAX_Y = 524;
+  const VIEW_W = 1360;
+  const VIEW_H = 680;
+  let STAGE_WIDTH = CURRENT_LEVEL?.stageWidth || 5400;
+  let BOSS_ARENA_X = CURRENT_LEVEL?.bossArenaX || 3920;
+  const LANE_MIN_Y = 348;
+  const LANE_MAX_Y = 652;
+  const LANE_MID_Y = Math.round((LANE_MIN_Y + LANE_MAX_Y) * 0.5);
   const GRAVITY = 1560;
   const COMBO_TIMEOUT = 2.6;
 
@@ -216,17 +217,17 @@
 
   // Formation slots for the 4 non-controlled party members around P1
   const ALLY_SLOTS = [
-    { ox: -115, oy: -68 },
-    { ox: -235, oy: -46 },
-    { ox: -96, oy: 68 },
-    { ox: -225, oy: 52 },
+    { ox: -128, oy: -94 },
+    { ox: -256, oy: -58 },
+    { ox: -112, oy: 94 },
+    { ox: -244, oy: 66 },
   ];
 
   // Player Entity (5-hit light chain, 3-hit heavy chain, cancel & air-juggle state)
   const player = {
     heroIdx: 0,
-    x: 340,
-    y: 425,
+    x: 360,
+    y: LANE_MID_Y,
     z: 0,
     vx: 0,
     vy: 0,
@@ -796,7 +797,7 @@
     player.heroIdx = idx;
     const hero = currentHero();
     player.x = 360;
-    player.y = 428;
+    player.y = LANE_MID_Y;
     player.z = 0;
     player.vx = 0;
     player.vy = 0;
@@ -2999,15 +3000,15 @@
     player.stateTime = 0;
     player.facing = 1;
 
-    // Position the Fated Five on the left side of the Sanctum facing Lyra
-    const heroBaseX = BOSS_ARENA_X + 350;
-    const heroBaseY = 424;
+    // Position the Fated Five on the left side of the Sanctum facing the boss
+    const heroBaseX = BOSS_ARENA_X + 390;
+    const heroBaseY = LANE_MID_Y;
     cutscene.heroLineup.push({ ref: player, tx: heroBaseX, ty: heroBaseY, isPlayer: true });
     const allyOffsets = [
-      { ox: -84, oy: -48 },
-      { ox: -96, oy: 48 },
-      { ox: -162, oy: -28 },
-      { ox: -172, oy: 34 },
+      { ox: -96, oy: -76 },
+      { ox: -108, oy: 76 },
+      { ox: -184, oy: -44 },
+      { ox: -194, oy: 48 },
     ];
     allies.forEach((a, i) => {
       const slot = allyOffsets[i % allyOffsets.length];
@@ -3016,9 +3017,9 @@
       cutscene.heroLineup.push({ ref: a, tx: heroBaseX + slot.ox, ty: heroBaseY + slot.oy, isPlayer: false });
     });
 
-    // Position Principal Lyra front-center-right
-    const bossX = kind === 'defeat' ? BOSS_ARENA_X + 740 : BOSS_ARENA_X + 790;
-    const bossY = 424;
+    // Position boss front-center-right
+    const bossX = kind === 'defeat' ? BOSS_ARENA_X + 830 : BOSS_ARENA_X + 880;
+    const bossY = LANE_MID_Y;
     boss.aiState = 'idle';
     boss.vx = 0;
     boss.vz = 0;
@@ -3029,23 +3030,23 @@
     boss.facing = -1;
     cutscene.villainLineup.push({ ref: boss, tx: bossX, ty: bossY });
 
-    // During intro (and phase2 if any minions remain), line up all living Faculty Robots beside Lyra!
+    // During intro (and phase2 if any minions remain), line up all living minions beside the boss!
     if (kind !== 'defeat') {
       const livingBots = dummies.filter((d) => !d.dead && d.kind !== 'boss');
       livingBots.sort((a, b) => b.x - a.x);
       const botSlots = [
-        { ox: 96, oy: -54 },
-        { ox: 108, oy: 56 },
-        { ox: 186, oy: -34 },
-        { ox: 196, oy: 42 },
-        { ox: 268, oy: -56 },
-        { ox: 276, oy: 54 },
-        { ox: 342, oy: -18 },
-        { ox: 346, oy: 28 },
+        { ox: 108, oy: -82 },
+        { ox: 118, oy: 84 },
+        { ox: 204, oy: -48 },
+        { ox: 214, oy: 56 },
+        { ox: 292, oy: -86 },
+        { ox: 300, oy: 82 },
+        { ox: 372, oy: -26 },
+        { ox: 376, oy: 36 },
       ];
       livingBots.forEach((bot, idx) => {
         const slot = botSlots[idx % botSlots.length];
-        const rowExtra = Math.floor(idx / botSlots.length) * 44;
+        const rowExtra = Math.floor(idx / botSlots.length) * 48;
         bot.aiState = 'idle';
         bot.vx = 0;
         bot.vz = 0;
@@ -3058,7 +3059,7 @@
         cutscene.villainLineup.push({
           ref: bot,
           tx: Math.min(STAGE_WIDTH - 95, bossX + slot.ox + rowExtra),
-          ty: Math.max(LANE_MIN_Y + 14, Math.min(LANE_MAX_Y - 14, bossY + slot.oy)),
+          ty: Math.max(LANE_MIN_Y + 18, Math.min(LANE_MAX_Y - 18, bossY + slot.oy)),
         });
       });
     }
@@ -3240,15 +3241,15 @@
 
     if (boss.bossKind === 'lazarus') {
       // Lazarus summons Warped Doggins Echoes to flank him in the Sanctum of the Shattered Sun!
-      const esc1 = createEnemy({ id: nextEnemyId++, label: 'GUNNER ECHO', kind: 'chrono_gunner_doggins', x: Math.min(STAGE_WIDTH - 140, boss.x + 125), y: 368, hp: 90 });
-      const esc2 = createEnemy({ id: nextEnemyId++, label: 'MAGE ECHO', kind: 'chrono_mage_doggins', x: Math.min(STAGE_WIDTH - 120, boss.x + 145), y: 482, hp: 100 });
+      const esc1 = createEnemy({ id: nextEnemyId++, label: 'GUNNER ECHO', kind: 'chrono_gunner_doggins', x: Math.min(STAGE_WIDTH - 140, boss.x + 135), y: LANE_MIN_Y + 56, hp: 90 });
+      const esc2 = createEnemy({ id: nextEnemyId++, label: 'MAGE ECHO', kind: 'chrono_mage_doggins', x: Math.min(STAGE_WIDTH - 120, boss.x + 155), y: LANE_MAX_Y - 56, hp: 100 });
       esc1.aggroed = true;
       esc2.aggroed = true;
       dummies.push(esc1, esc2);
     } else {
       // Principal Lyra summons her Sanctum Faculty Guard to line up beside her!
-      const esc1 = createEnemy({ id: nextEnemyId++, label: 'HALL MONITOR', kind: 'hall_monitor_drone', x: Math.min(STAGE_WIDTH - 140, boss.x + 120), y: 368, hp: 80 });
-      const esc2 = createEnemy({ id: nextEnemyId++, label: 'PROF. ESCORT', kind: 'automaton_professor', x: Math.min(STAGE_WIDTH - 120, boss.x + 140), y: 482, hp: 90 });
+      const esc1 = createEnemy({ id: nextEnemyId++, label: 'HALL MONITOR', kind: 'hall_monitor_drone', x: Math.min(STAGE_WIDTH - 140, boss.x + 130), y: LANE_MIN_Y + 56, hp: 80 });
+      const esc2 = createEnemy({ id: nextEnemyId++, label: 'PROF. ESCORT', kind: 'automaton_professor', x: Math.min(STAGE_WIDTH - 120, boss.x + 150), y: LANE_MAX_Y - 56, hp: 90 });
       esc1.aggroed = true;
       esc2.aggroed = true;
       dummies.push(esc1, esc2);
@@ -3279,7 +3280,7 @@
 
     if (boss.bossKind === 'lazarus') {
       // Stage 2 Boss Lazarus: PARADOX OVERDRIVE — summons an instant trio of Warped Doggins duplicates!
-      boss.label = CURRENT_LEVEL?.bossNameP2 || 'LAZARUS · PARADOX OVERDRIVE';
+      boss.label = CURRENT_LEVEL?.bossNameP2 || 'LAZARUS · PARADOX';
       boss.aiState = 'stalk';
       boss.attackCd = 0.65;
       audio.bossWarning();
@@ -3292,15 +3293,15 @@
       addFloatText(boss.x, boss.y - 190, 'PARADOX OVERDRIVE!', '#38bdf8');
       showCallout('PHASE 2 — LAZARUS · TIMELINE PARADOX OVERDRIVE!', '#38bdf8');
 
-      const r1 = createEnemy({ id: nextEnemyId++, label: 'BRUTE ECHO', kind: 'chrono_brute_doggins', x: Math.max(BOSS_ARENA_X + 120, boss.x - 165), y: 422, hp: 130 });
-      const r2 = createEnemy({ id: nextEnemyId++, label: 'GUNNER ECHO', kind: 'chrono_gunner_doggins', x: Math.min(STAGE_WIDTH - 120, boss.x + 150), y: 368, hp: 90 });
-      const r3 = createEnemy({ id: nextEnemyId++, label: 'MAGE ECHO', kind: 'chrono_mage_doggins', x: Math.max(BOSS_ARENA_X + 100, player.x - 210), y: 480, hp: 95 });
+      const r1 = createEnemy({ id: nextEnemyId++, label: 'BRUTE ECHO', kind: 'chrono_brute_doggins', x: Math.max(BOSS_ARENA_X + 120, boss.x - 180), y: LANE_MID_Y, hp: 130 });
+      const r2 = createEnemy({ id: nextEnemyId++, label: 'GUNNER ECHO', kind: 'chrono_gunner_doggins', x: Math.min(STAGE_WIDTH - 120, boss.x + 165), y: LANE_MIN_Y + 56, hp: 90 });
+      const r3 = createEnemy({ id: nextEnemyId++, label: 'MAGE ECHO', kind: 'chrono_mage_doggins', x: Math.max(BOSS_ARENA_X + 100, player.x - 220), y: LANE_MAX_Y - 56, hp: 95 });
       for (const r of [r1, r2, r3]) {
         r.aggroed = true;
         effects.push({ kind: 'rift_portal', x: r.x, y: r.y - 52, color: '#38bdf8', life: 0.52, maxLife: 0.52 });
       }
       dummies.push(r1, r2, r3);
-      pickups.push({ x: Math.max(BOSS_ARENA_X + 180, Math.min(STAGE_WIDTH - 200, (player.x + boss.x) * 0.5)), y: 428, heal: 45, bobPhase: worldTime });
+      pickups.push({ x: Math.max(BOSS_ARENA_X + 180, Math.min(STAGE_WIDTH - 200, (player.x + boss.x) * 0.5)), y: LANE_MID_Y, heal: 45, bobPhase: worldTime });
       updateStageHud();
       return;
     }
@@ -3320,12 +3321,12 @@
     showCallout('PHASE 2 — NEXUS TITAN ARMOR DEPLOYED!', '#f43f5e');
 
     // Reinforce with a Librarian Construct + Hall Monitor Drone + Arena Med-Pack
-    const r1 = createEnemy({ id: nextEnemyId++, label: 'SANCTUM LIBRARIAN', kind: 'librarian_construct', x: Math.min(STAGE_WIDTH - 120, boss.x + 165), y: 374, hp: 100 });
-    const r2 = createEnemy({ id: nextEnemyId++, label: 'HALL MONITOR', kind: 'hall_monitor_drone', x: Math.max(BOSS_ARENA_X + 100, player.x - 230), y: 476, hp: 85 });
+    const r1 = createEnemy({ id: nextEnemyId++, label: 'SANCTUM LIBRARIAN', kind: 'librarian_construct', x: Math.min(STAGE_WIDTH - 120, boss.x + 175), y: LANE_MIN_Y + 62, hp: 100 });
+    const r2 = createEnemy({ id: nextEnemyId++, label: 'HALL MONITOR', kind: 'hall_monitor_drone', x: Math.max(BOSS_ARENA_X + 100, player.x - 230), y: LANE_MAX_Y - 62, hp: 85 });
     r1.aggroed = true;
     r2.aggroed = true;
     dummies.push(r1, r2);
-    pickups.push({ x: Math.max(BOSS_ARENA_X + 180, Math.min(STAGE_WIDTH - 200, (player.x + boss.x) * 0.5)), y: 428, heal: 40, bobPhase: worldTime });
+    pickups.push({ x: Math.max(BOSS_ARENA_X + 180, Math.min(STAGE_WIDTH - 200, (player.x + boss.x) * 0.5)), y: LANE_MID_Y, heal: 40, bobPhase: worldTime });
     updateStageHud();
   }
 
@@ -4768,6 +4769,8 @@
         cameraX,
         worldTime,
         bossEnraged: stageState.bossEnraged,
+        sprites: spriteImages,
+        manifest,
       });
     }
   }
@@ -6660,7 +6663,21 @@
 
     drawSigilHazards();
     drawPickups();
+    const depthProps = (CURRENT_LEVEL && CURRENT_LEVEL.getDepthProps)
+      ? CURRENT_LEVEL.getDepthProps(ctx, {
+          VIEW_W,
+          VIEW_H,
+          LANE_MIN_Y,
+          LANE_MAX_Y,
+          cameraX,
+          worldTime,
+          bossEnraged: stageState.bossEnraged,
+          sprites: spriteImages,
+          manifest,
+        })
+      : [];
     const drawables = [
+      ...depthProps,
       { y: player.y, draw: drawPlayer },
       ...allies.map((a) => ({ y: a.y, draw: () => drawAlly(a) })),
       ...summons.map((s) => ({ y: s.y, draw: () => drawSummon(s) })),

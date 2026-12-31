@@ -5,9 +5,9 @@
 (function () {
   window.FATED_LEVELS = window.FATED_LEVELS || {};
 
-  const STAGE_WIDTH = 5200;
-  const ZONE_CATACOMBS_X = 1820;
-  const BOSS_ARENA_X = 3840;
+  const STAGE_WIDTH = 5400;
+  const ZONE_CATACOMBS_X = 1860;
+  const BOSS_ARENA_X = 3920;
 
   // Deterministic cosmic starfield & drifting desert-asteroid boulders
   const stars = [];
@@ -153,23 +153,23 @@
   // ===== STAGE 2 WAVE ROSTER (3 ZONES FULL OF WARPED DOGGINS DUPLICATES + LAZARUS) =====
   const ENEMY_SPAWNS = [
     // Zone 1 — Red-Dust Excavation Dune
-    { id: 201, label: 'GUNNER ECHO 01', kind: 'chrono_gunner_doggins', x: 680, y: 428, hp: 100 },
-    { id: 202, label: 'BRUTE ECHO 01', kind: 'chrono_brute_doggins', x: 960, y: 386, hp: 165 },
-    { id: 203, label: 'MAGE ECHO 01', kind: 'chrono_mage_doggins', x: 1240, y: 458, hp: 115 },
-    { id: 204, label: 'GUNNER ECHO 02', kind: 'chrono_gunner_doggins', x: 1470, y: 372, hp: 105, dropsHeal: true },
-    { id: 205, label: 'BRUTE ECHO 02', kind: 'chrono_brute_doggins', x: 1650, y: 438, hp: 175 },
+    { id: 201, label: 'GUNNER ECHO 01', kind: 'chrono_gunner_doggins', x: 700, y: 500, hp: 100 },
+    { id: 202, label: 'BRUTE ECHO 01', kind: 'chrono_brute_doggins', x: 980, y: 406, hp: 165 },
+    { id: 203, label: 'MAGE ECHO 01', kind: 'chrono_mage_doggins', x: 1260, y: 590, hp: 115 },
+    { id: 204, label: 'GUNNER ECHO 02', kind: 'chrono_gunner_doggins', x: 1500, y: 410, hp: 105, dropsHeal: true },
+    { id: 205, label: 'BRUTE ECHO 02', kind: 'chrono_brute_doggins', x: 1690, y: 544, hp: 175 },
 
     // Zone 2 — Sunken Quarry Catacombs
-    { id: 206, label: 'MAGE ECHO 02', kind: 'chrono_mage_doggins', x: 2120, y: 382, hp: 120 },
-    { id: 207, label: 'GUNNER ECHO 03', kind: 'chrono_gunner_doggins', x: 2300, y: 462, hp: 110 },
-    { id: 208, label: 'BRUTE ECHO 03', kind: 'chrono_brute_doggins', x: 2580, y: 410, hp: 185, dropsHeal: true },
-    { id: 209, label: 'MAGE ECHO 03', kind: 'chrono_mage_doggins', x: 2920, y: 446, hp: 125 },
-    { id: 210, label: 'GUNNER ECHO 04', kind: 'chrono_gunner_doggins', x: 3180, y: 374, hp: 110, dropsHeal: true },
-    { id: 211, label: 'BRUTE ECHO 04', kind: 'chrono_brute_doggins', x: 3440, y: 456, hp: 190 },
-    { id: 212, label: 'MAGE ECHO 04', kind: 'chrono_mage_doggins', x: 3630, y: 396, hp: 125, dropsHeal: true },
+    { id: 206, label: 'MAGE ECHO 02', kind: 'chrono_mage_doggins', x: 2160, y: 412, hp: 120 },
+    { id: 207, label: 'GUNNER ECHO 03', kind: 'chrono_gunner_doggins', x: 2350, y: 596, hp: 110 },
+    { id: 208, label: 'BRUTE ECHO 03', kind: 'chrono_brute_doggins', x: 2630, y: 494, hp: 185, dropsHeal: true },
+    { id: 209, label: 'MAGE ECHO 03', kind: 'chrono_mage_doggins', x: 2970, y: 568, hp: 125 },
+    { id: 210, label: 'GUNNER ECHO 04', kind: 'chrono_gunner_doggins', x: 3240, y: 408, hp: 110, dropsHeal: true },
+    { id: 211, label: 'BRUTE ECHO 04', kind: 'chrono_brute_doggins', x: 3510, y: 590, hp: 190 },
+    { id: 212, label: 'MAGE ECHO 04', kind: 'chrono_mage_doggins', x: 3710, y: 468, hp: 125, dropsHeal: true },
 
     // Zone 3 — Sanctum of the Shattered Sun (Boss Arena: LAZARUS)
-    { id: 299, label: 'LAZARUS', kind: 'boss', x: 4680, y: 426, hp: 960 },
+    { id: 299, label: 'LAZARUS', kind: 'boss', x: 4780, y: 500, hp: 960 },
   ];
 
   function getZoneInfo(x) {
@@ -358,112 +358,67 @@
     ctx.restore();
   }
 
-  function drawZone1QuarryDune(ctx, LANE_MIN_Y, worldTime) {
-    // Low weathered sandstone & rusted iron quarry parapet wall
-    const wallTop = LANE_MIN_Y - 122;
+  function drawTiledImage(ctx, img, xStart, xEnd, y, h, tileW, mirrorOdd) {
+    if (!img || !img.complete || !img.naturalWidth) return false;
+    const firstIdx = Math.floor(xStart / tileW);
+    const lastIdx = Math.ceil(xEnd / tileW);
+    for (let i = firstIdx; i <= lastIdx; i++) {
+      const dx = i * tileW;
+      if (mirrorOdd && (Math.abs(i) % 2 === 1)) {
+        ctx.save();
+        ctx.translate(dx + tileW, y);
+        ctx.scale(-1, 1);
+        ctx.drawImage(img, 0, 0, tileW + 1, h);
+        ctx.restore();
+      } else {
+        ctx.drawImage(img, dx, y, tileW + 1, h);
+      }
+    }
+    return true;
+  }
+
+  function drawZone1QuarryDune(ctx, LANE_MIN_Y) {
+    // Low weathered sandstone & rusted-bronze quarry parapet wall (lets pixel-art obelisks, drills, and rifts stand out crisply!)
+    const wallTop = LANE_MIN_Y - 88;
     const wg = ctx.createLinearGradient(0, wallTop, 0, LANE_MIN_Y);
-    wg.addColorStop(0, '#5a2e1e');
-    wg.addColorStop(0.55, '#3b1f1a');
-    wg.addColorStop(1, '#241417');
+    wg.addColorStop(0, '#6a3824');
+    wg.addColorStop(0.45, '#46251c');
+    wg.addColorStop(1, '#261517');
     ctx.fillStyle = wg;
     ctx.fillRect(0, wallTop, ZONE_CATACOMBS_X, LANE_MIN_Y - wallTop);
 
-    // Top carved sandstone trim + industrial yellow/black mining hazard stripe
-    ctx.fillStyle = '#9a5a32';
-    ctx.fillRect(0, wallTop, ZONE_CATACOMBS_X, 7);
-    ctx.fillStyle = '#d97706';
-    ctx.fillRect(0, LANE_MIN_Y - 8, ZONE_CATACOMBS_X, 8);
-    ctx.fillStyle = '#1c1215';
-    for (let hx = 0; hx < ZONE_CATACOMBS_X; hx += 34) {
-      ctx.fillRect(hx, LANE_MIN_Y - 8, 16, 8);
+    // Carved sandstone ashlar block masonry lines on parapet
+    ctx.strokeStyle = 'rgba(20, 10, 12, 0.42)';
+    ctx.lineWidth = 1.5;
+    for (let by = wallTop + 22; by < LANE_MIN_Y - 10; by += 22) {
+      ctx.beginPath();
+      ctx.moveTo(0, by);
+      ctx.lineTo(ZONE_CATACOMBS_X, by);
+      ctx.stroke();
+    }
+    for (let bx = 0; bx < ZONE_CATACOMBS_X; bx += 64) {
+      ctx.beginPath();
+      ctx.moveTo(bx, wallTop);
+      ctx.lineTo(bx, wallTop + 22);
+      ctx.moveTo(bx + 32, wallTop + 22);
+      ctx.lineTo(bx + 32, wallTop + 44);
+      ctx.moveTo(bx, wallTop + 44);
+      ctx.lineTo(bx, LANE_MIN_Y - 8);
+      ctx.stroke();
     }
 
-    // Alternating Ancient Desert-Temple Obelisks & Industrial Asteroid Mining Drill Towers
-    for (let x = 90; x < ZONE_CATACOMBS_X - 40; x += 260) {
-      // Carved Sandstone Temple Obelisk with glowing cyan-gold temporal runes
-      ctx.fillStyle = '#6c3923';
-      ctx.strokeStyle = '#b97743';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(x - 24, LANE_MIN_Y - 8);
-      ctx.lineTo(x - 16, wallTop - 64);
-      ctx.lineTo(x, wallTop - 86);
-      ctx.lineTo(x + 16, wallTop - 64);
-      ctx.lineTo(x + 24, LANE_MIN_Y - 8);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Glowing temporal rune glyphs down the obelisk spine
-      const glow = 0.6 + 0.4 * Math.sin(worldTime * 3.2 + x * 0.01);
-      ctx.strokeStyle = `rgba(56, 189, 248, ${glow.toFixed(2)})`;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(x, wallTop - 60);
-      ctx.lineTo(x, LANE_MIN_Y - 26);
-      ctx.stroke();
-      ctx.fillStyle = '#fde047';
-      ctx.beginPath();
-      ctx.arc(x, wallTop - 36, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Industrial Mining Gantry Floodlight + Ore Drill Rig beside it
-      const mx = x + 130;
-      ctx.fillStyle = '#33292d';
-      ctx.strokeStyle = '#786258';
-      ctx.lineWidth = 2;
-      ctx.fillRect(mx - 12, wallTop - 72, 24, LANE_MIN_Y - wallTop + 64);
-      ctx.strokeRect(mx - 12, wallTop - 72, 24, LANE_MIN_Y - wallTop + 64);
-      // Cross-bracing steel truss
-      ctx.beginPath();
-      ctx.moveTo(mx - 12, wallTop - 72);
-      ctx.lineTo(mx + 12, wallTop - 36);
-      ctx.moveTo(mx + 12, wallTop - 72);
-      ctx.lineTo(mx - 12, wallTop - 36);
-      ctx.moveTo(mx - 12, wallTop - 36);
-      ctx.lineTo(mx + 12, wallTop);
-      ctx.stroke();
-
-      // Warm amber mining floodlight lamp
-      const lg = ctx.createRadialGradient(mx, wallTop - 76, 3, mx, wallTop - 76, 44);
-      lg.addColorStop(0, 'rgba(254, 240, 138, 0.92)');
-      lg.addColorStop(0.4, 'rgba(245, 158, 11, 0.35)');
-      lg.addColorStop(1, 'rgba(245, 158, 11, 0)');
-      ctx.fillStyle = lg;
-      ctx.beginPath();
-      ctx.arc(mx, wallTop - 76, 44, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#fef08a';
-      ctx.beginPath();
-      ctx.arc(mx, wallTop - 76, 6.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Bizarre floating cyan-gold temporal rift tear between every other obelisk
-      if ((x / 260) % 2 < 1) {
-        const rx = x + 65;
-        const ry = wallTop + 44;
-        const pulse = 0.78 + 0.22 * Math.sin(worldTime * 4.5 + x);
-        ctx.save();
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 2.5;
-        ctx.fillStyle = `rgba(14, 116, 144, ${(0.28 * pulse).toFixed(2)})`;
-        ctx.beginPath();
-        ctx.ellipse(rx, ry, 24 * pulse, 42 * pulse, 0.14, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.ellipse(rx, ry, 14 * pulse, 28 * pulse, -0.1, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
+    // Top sandstone bevel cap + subtle bronze energy strip
+    ctx.fillStyle = '#b46c3c';
+    ctx.fillRect(0, wallTop, ZONE_CATACOMBS_X, 6);
+    ctx.fillStyle = '#38bdf8';
+    ctx.globalAlpha = 0.35;
+    ctx.fillRect(0, wallTop + 7, ZONE_CATACOMBS_X, 2);
+    ctx.globalAlpha = 1;
   }
 
   function drawZone2Catacombs(ctx, LANE_MIN_Y, worldTime) {
     // Subterranean Desert-Temple Mine Catacombs backdrop wall
-    const wallTop = 44;
+    const wallTop = 34;
     const w = BOSS_ARENA_X - ZONE_CATACOMBS_X;
     const bg = ctx.createLinearGradient(0, wallTop, 0, LANE_MIN_Y);
     bg.addColorStop(0, '#1e1214');
@@ -472,7 +427,7 @@
     ctx.fillStyle = bg;
     ctx.fillRect(ZONE_CATACOMBS_X, wallTop, w, LANE_MIN_Y - wallTop);
 
-    // Heavy riveted mining ceiling girder + hanging orange beacon lamps
+    // Heavy riveted mining ceiling girder
     ctx.fillStyle = '#3d2822';
     ctx.fillRect(ZONE_CATACOMBS_X, wallTop, w, 24);
     ctx.fillStyle = '#b45309';
@@ -489,14 +444,14 @@
       ctx.fill();
       ctx.stroke();
 
-      // Glowing turquoise & amber Chrono-Ore crystals jutting inside the mined alcove!
+      // Glowing turquoise & amber Chrono-Ore crystals jutting inside the mined alcove
       const glow = 0.72 + 0.28 * Math.sin(worldTime * 3.6 + x * 0.02);
       ctx.save();
       ctx.fillStyle = `rgba(56, 189, 248, ${(0.85 * glow).toFixed(2)})`;
       ctx.beginPath();
       ctx.moveTo(x + 68, LANE_MIN_Y - 14);
-      ctx.lineTo(x + 58, LANE_MIN_Y - 68);
-      ctx.lineTo(x + 78, LANE_MIN_Y - 56);
+      ctx.lineTo(x + 58, LANE_MIN_Y - 72);
+      ctx.lineTo(x + 78, LANE_MIN_Y - 58);
       ctx.lineTo(x + 86, LANE_MIN_Y - 14);
       ctx.closePath();
       ctx.fill();
@@ -504,8 +459,8 @@
       ctx.fillStyle = `rgba(250, 204, 21, ${(0.85 * glow).toFixed(2)})`;
       ctx.beginPath();
       ctx.moveTo(x + 124, LANE_MIN_Y - 14);
-      ctx.lineTo(x + 136, LANE_MIN_Y - 76);
-      ctx.lineTo(x + 150, LANE_MIN_Y - 48);
+      ctx.lineTo(x + 136, LANE_MIN_Y - 80);
+      ctx.lineTo(x + 150, LANE_MIN_Y - 50);
       ctx.lineTo(x + 144, LANE_MIN_Y - 14);
       ctx.closePath();
       ctx.fill();
@@ -529,40 +484,47 @@
       ctx.lineWidth = 2;
       ctx.fillRect(x - 24, wallTop + 20, 48, LANE_MIN_Y - wallTop - 20);
       ctx.strokeRect(x - 24, wallTop + 20, 48, LANE_MIN_Y - wallTop - 20);
-      // Industrial bronze collar clamps & geometric temple glyph
       ctx.fillStyle = '#3b2e2e';
-      ctx.fillRect(x - 28, wallTop + 72, 56, 14);
-      ctx.fillRect(x - 28, LANE_MIN_Y - 44, 56, 14);
+      ctx.fillRect(x - 28, wallTop + 76, 56, 14);
+      ctx.fillRect(x - 28, LANE_MIN_Y - 46, 56, 14);
       ctx.strokeStyle = '#fde047';
       ctx.lineWidth = 1.6;
-      ctx.strokeRect(x - 9, wallTop + 112, 18, 42);
+      ctx.strokeRect(x - 9, wallTop + 118, 18, 46);
+    }
+
+    // Catacomb Entry & Sanctum Threshold Stone Arches
+    for (const gx of [ZONE_CATACOMBS_X, BOSS_ARENA_X]) {
+      ctx.fillStyle = '#3b2119';
+      ctx.fillRect(gx - 30, 0, 60, LANE_MIN_Y + 2);
+      ctx.strokeStyle = '#d97706';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(gx - 24, 16, 48, LANE_MIN_Y - 16);
     }
   }
 
   function drawZone3Sanctum(ctx, LANE_MIN_Y, worldTime, bossEnraged) {
     const arenaMid = BOSS_ARENA_X + (STAGE_WIDTH - BOSS_ARENA_X) * 0.5;
-    const wallTop = LANE_MIN_Y - 134;
 
-    // Symmetrical Desert-Temple Colonnade Wall framing the open cosmic sky
+    // Low symmetrical desert-temple colonnade parapet framing the open starry sky & pixel-art props
     ctx.fillStyle = '#2d1818';
-    ctx.fillRect(BOSS_ARENA_X, LANE_MIN_Y - 56, STAGE_WIDTH - BOSS_ARENA_X, 56);
+    ctx.fillRect(BOSS_ARENA_X, LANE_MIN_Y - 62, STAGE_WIDTH - BOSS_ARENA_X, 62);
     ctx.fillStyle = bossEnraged ? '#38bdf8' : '#f59e0b';
-    ctx.fillRect(BOSS_ARENA_X, LANE_MIN_Y - 58, STAGE_WIDTH - BOSS_ARENA_X, 3.5);
+    ctx.fillRect(BOSS_ARENA_X, LANE_MIN_Y - 64, STAGE_WIDTH - BOSS_ARENA_X, 4);
 
-    // Colossal Rotating Golden-Cyan Temporal Astrolabe Halo floating behind the Sanctum Altar!
+    // Colossal Rotating Golden-Cyan Temporal Astrolabe Halo soaring high above Lazarus's Obsidian-Diamond Altar!
     ctx.save();
-    ctx.translate(arenaMid, 152);
-    const auraR = bossEnraged ? 132 : 112;
-    const ag = ctx.createRadialGradient(0, 0, 12, 0, 0, auraR * 1.35);
+    ctx.translate(arenaMid, 154);
+    const auraR = bossEnraged ? 142 : 118;
+    const ag = ctx.createRadialGradient(0, 0, 14, 0, 0, auraR * 1.45);
     ag.addColorStop(0, bossEnraged ? 'rgba(56, 189, 248, 0.34)' : 'rgba(250, 204, 21, 0.28)');
     ag.addColorStop(0.55, 'rgba(180, 83, 9, 0.14)');
     ag.addColorStop(1, 'rgba(15, 10, 20, 0)');
     ctx.fillStyle = ag;
     ctx.beginPath();
-    ctx.arc(0, 0, auraR * 1.35, 0, Math.PI * 2);
+    ctx.arc(0, 0, auraR * 1.45, 0, Math.PI * 2);
     ctx.fill();
 
-    // Outer & inner intersecting orbital temple rings (subtle geometric, NO clock hands!)
+    // Outer & inner intersecting orbital temple rings (NO hourglass!)
     ctx.rotate(worldTime * (bossEnraged ? 0.55 : 0.22));
     ctx.strokeStyle = bossEnraged ? '#38bdf8' : '#facc15';
     ctx.lineWidth = 3;
@@ -579,134 +541,120 @@
     ctx.beginPath();
     ctx.ellipse(0, 0, auraR * 0.84, auraR * 0.42, -0.45, 0, Math.PI * 2);
     ctx.stroke();
-
-    // Floating fractured dark-obsidian diamond monolith at center
-    ctx.rotate(worldTime * 0.3);
-    ctx.fillStyle = '#1c1926';
-    ctx.strokeStyle = '#67e8f9';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(0, -34);
-    ctx.lineTo(22, 0);
-    ctx.lineTo(0, 34);
-    ctx.lineTo(-22, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
     ctx.restore();
-
-    // Symmetrical Twin Desert-Temple Stepped Pylons + Mining Conduit Spires
-    const pylonOffsets = [-460, -250, 250, 460];
-    for (const off of pylonOffsets) {
-      const px = arenaMid + off;
-      const isOuter = Math.abs(off) > 350;
-      const pw = isOuter ? 62 : 46;
-      const ph = isOuter ? 210 : 162;
-
-      ctx.fillStyle = '#5c3120';
-      ctx.strokeStyle = '#b97743';
-      ctx.lineWidth = 2.2;
-      ctx.fillRect(px - pw / 2, LANE_MIN_Y - ph, pw, ph);
-      ctx.strokeRect(px - pw / 2, LANE_MIN_Y - ph, pw, ph);
-
-      // Stepped capstone + glowing cyan temporal crystal brazier
-      ctx.fillStyle = '#7c4327';
-      ctx.fillRect(px - pw * 0.62, LANE_MIN_Y - ph - 12, pw * 1.24, 14);
-      const flam = 0.72 + 0.28 * Math.sin(worldTime * 6 + off);
-      ctx.fillStyle = bossEnraged ? `rgba(56, 189, 248, ${flam.toFixed(2)})` : `rgba(253, 224, 71, ${flam.toFixed(2)})`;
-      ctx.beginPath();
-      ctx.moveTo(px - 10, LANE_MIN_Y - ph - 12);
-      ctx.lineTo(px, LANE_MIN_Y - ph - 40);
-      ctx.lineTo(px + 10, LANE_MIN_Y - ph - 12);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    // Raised Temple-Mining Command Dais behind Lazarus
-    ctx.fillStyle = '#3b211b';
-    ctx.strokeStyle = '#d97706';
-    ctx.lineWidth = 2;
-    ctx.fillRect(arenaMid - 120, wallTop + 68, 240, LANE_MIN_Y - (wallTop + 68));
-    ctx.strokeRect(arenaMid - 120, wallTop + 68, 240, LANE_MIN_Y - (wallTop + 68));
   }
 
   function drawStageBackground(ctx, params) {
-    const { VIEW_W, VIEW_H, LANE_MIN_Y, LANE_MAX_Y, cameraX, worldTime, bossEnraged } = params;
+    const { VIEW_W, VIEW_H, LANE_MIN_Y, LANE_MAX_Y, cameraX, worldTime, bossEnraged, sprites } = params;
+    const env = sprites?.env_level2 || {};
     const skyH = LANE_MIN_Y + 6;
+    const laneMidY = Math.round((LANE_MIN_Y + LANE_MAX_Y) * 0.5);
+    const arenaMid = BOSS_ARENA_X + (STAGE_WIDTH - BOSS_ARENA_X) * 0.5;
 
     // 1. Desert Asteroid Void Sky + Ringed Terracotta Moon + Floating Sandstone Rocks + Dunes
-    const sunX = VIEW_W * 0.74 - cameraX * 0.045;
-    drawDesertAsteroidSky(ctx, VIEW_W, skyH, cameraX, worldTime, sunX, 86, 48, bossEnraged);
+    // (Automatically upgrades to env.dune_bg if present in manifest)
+    if (env.dune_bg && env.dune_bg.complete && env.dune_bg.naturalWidth) {
+      const tileW = 860;
+      const parallaxX = cameraX * 0.42;
+      const firstIdx = Math.floor(parallaxX / tileW) - 1;
+      const lastIdx = Math.ceil((parallaxX + VIEW_W) / tileW) + 1;
+      for (let i = firstIdx; i <= lastIdx; i++) {
+        const dx = Math.round(i * tileW - parallaxX);
+        if (Math.abs(i) % 2 === 1) {
+          ctx.save();
+          ctx.translate(dx + tileW, 0);
+          ctx.scale(-1, 1);
+          ctx.drawImage(env.dune_bg, 0, 0, tileW + 2, skyH);
+          ctx.restore();
+        } else {
+          ctx.drawImage(env.dune_bg, dx, 0, tileW + 2, skyH);
+        }
+      }
+      if (bossEnraged && cameraX + VIEW_W > BOSS_ARENA_X) {
+        ctx.fillStyle = 'rgba(14, 116, 144, 0.16)';
+        ctx.fillRect(0, 0, VIEW_W, skyH);
+      }
+    } else {
+      const sunX = VIEW_W * 0.72 - cameraX * 0.045;
+      drawDesertAsteroidSky(ctx, VIEW_W, skyH, cameraX, worldTime, sunX, 94, 52, bossEnraged);
+    }
 
     // 2. World-Space Modular Desert-Temple Architecture (Zones 1, 2, 3)
     ctx.save();
     ctx.translate(-cameraX, 0);
 
     if (cameraX < ZONE_CATACOMBS_X + 120) {
-      drawZone1QuarryDune(ctx, LANE_MIN_Y, worldTime);
+      drawZone1QuarryDune(ctx, LANE_MIN_Y);
     }
     if (cameraX + VIEW_W > ZONE_CATACOMBS_X - 80 && cameraX < BOSS_ARENA_X + 120) {
-      drawZone2Catacombs(ctx, LANE_MIN_Y, worldTime);
+      if (env.catacombs_bg && env.catacombs_bg.complete && env.catacombs_bg.naturalWidth) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(ZONE_CATACOMBS_X, 0, BOSS_ARENA_X - ZONE_CATACOMBS_X, LANE_MIN_Y + 4);
+        ctx.clip();
+        drawTiledImage(ctx, env.catacombs_bg, ZONE_CATACOMBS_X - 60, BOSS_ARENA_X + 60, 0, LANE_MIN_Y + 4, 780, false);
+        ctx.restore();
+      } else {
+        drawZone2Catacombs(ctx, LANE_MIN_Y, worldTime);
+      }
     }
     if (cameraX + VIEW_W > BOSS_ARENA_X - 120) {
       drawZone3Sanctum(ctx, LANE_MIN_Y, worldTime, bossEnraged);
     }
 
-    // 3. 2.5D Desert-Sandstone & Weathered-Copper Tiled Promenade Floor
-    const floorGrad = ctx.createLinearGradient(0, LANE_MIN_Y, 0, VIEW_H);
-    floorGrad.addColorStop(0, '#5a3222');
-    floorGrad.addColorStop(0.42, '#43251d');
-    floorGrad.addColorStop(1, '#261414');
-    ctx.fillStyle = floorGrad;
-    ctx.fillRect(0, LANE_MIN_Y, STAGE_WIDTH, VIEW_H - LANE_MIN_Y);
+    // 3. PIXEL-ART 2.5D DESERT-SANDSTONE & BRONZE-RAIL QUARRY FLOOR
+    const floorH = VIEW_H - LANE_MIN_Y;
+    if (env.floor_tile && env.floor_tile.complete && env.floor_tile.naturalWidth) {
+      const tileW = 680;
+      const startX = Math.max(0, Math.floor(cameraX / tileW) * tileW - tileW);
+      const endX = Math.min(STAGE_WIDTH, cameraX + VIEW_W + tileW);
+      drawTiledImage(ctx, env.floor_tile, startX, endX, LANE_MIN_Y, floorH, tileW, false);
 
-    // Subtle desert-stone tactical grid tiles
-    const tileW = 84;
-    const startX = Math.max(0, Math.floor(cameraX / tileW) * tileW - tileW);
-    const endX = Math.min(STAGE_WIDTH, cameraX + VIEW_W + tileW);
-
-    ctx.strokeStyle = 'rgba(251, 191, 36, 0.14)';
-    ctx.lineWidth = 1.2;
-    for (let x = startX; x <= endX; x += tileW) {
-      ctx.beginPath();
-      ctx.moveTo(x, LANE_MIN_Y);
-      ctx.lineTo(x - 18, VIEW_H);
-      ctx.stroke();
-    }
-    const rowYs = [LANE_MIN_Y, 362, 404, 450, 500, LANE_MAX_Y + 20];
-    for (const ry of rowYs) {
-      ctx.beginPath();
-      ctx.moveTo(startX, ry);
-      ctx.lineTo(endX, ry);
-      ctx.stroke();
+      // Subtle atmospheric zone tints
+      ctx.fillStyle = 'rgba(20, 14, 24, 0.14)';
+      ctx.fillRect(ZONE_CATACOMBS_X, LANE_MIN_Y, BOSS_ARENA_X - ZONE_CATACOMBS_X, floorH);
+      ctx.fillStyle = bossEnraged ? 'rgba(56, 189, 248, 0.10)' : 'rgba(245, 158, 11, 0.06)';
+      ctx.fillRect(BOSS_ARENA_X, LANE_MIN_Y, STAGE_WIDTH - BOSS_ARENA_X, floorH);
+    } else {
+      const floorGrad = ctx.createLinearGradient(0, LANE_MIN_Y, 0, VIEW_H);
+      floorGrad.addColorStop(0, '#5a3222');
+      floorGrad.addColorStop(0.45, '#43251d');
+      floorGrad.addColorStop(1, '#261414');
+      ctx.fillStyle = floorGrad;
+      ctx.fillRect(0, LANE_MIN_Y, STAGE_WIDTH, floorH);
     }
 
-    // Center sandstone-bronze promenade inlay rail
-    ctx.fillStyle = 'rgba(245, 158, 11, 0.16)';
-    ctx.fillRect(startX, 422, endX - startX, 5);
+    // Subtle ground contact shadow strip right along the top wall/floor seam
+    const seamGrad = ctx.createLinearGradient(0, LANE_MIN_Y, 0, LANE_MIN_Y + 26);
+    seamGrad.addColorStop(0, 'rgba(14, 7, 8, 0.62)');
+    seamGrad.addColorStop(1, 'rgba(14, 7, 8, 0)');
+    ctx.fillStyle = seamGrad;
+    ctx.fillRect(0, LANE_MIN_Y, STAGE_WIDTH, 26);
 
     // Boss Arena etched temporal rune ellipse on the desert sanctum floor
     if (cameraX + VIEW_W > BOSS_ARENA_X - 80) {
-      const arenaMid = BOSS_ARENA_X + (STAGE_WIDTH - BOSS_ARENA_X) * 0.5;
       ctx.save();
-      ctx.strokeStyle = bossEnraged ? 'rgba(56, 189, 248, 0.45)' : 'rgba(245, 158, 11, 0.42)';
-      ctx.lineWidth = 3;
+      const pulse = 0.72 + 0.28 * Math.sin(worldTime * 3.0);
+      ctx.strokeStyle = bossEnraged
+        ? `rgba(56, 189, 248, ${(0.52 * pulse).toFixed(2)})`
+        : `rgba(245, 158, 11, ${(0.45 * pulse).toFixed(2)})`;
+      ctx.lineWidth = 3.5;
       ctx.beginPath();
-      ctx.ellipse(arenaMid, 428, 185, 62, 0, 0, Math.PI * 2);
+      ctx.ellipse(arenaMid, laneMidY, 225, 78, 0, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(103, 232, 249, 0.34)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = `rgba(103, 232, 249, ${(0.38 * pulse).toFixed(2)})`;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.ellipse(arenaMid, 428, 136, 44, 0, 0, Math.PI * 2);
+      ctx.ellipse(arenaMid, laneMidY, 166, 56, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
     // Zone boundary floor stripes
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.5)';
-    ctx.fillRect(ZONE_CATACOMBS_X, LANE_MIN_Y, 4, LANE_MAX_Y - LANE_MIN_Y + 22);
-    ctx.fillStyle = 'rgba(250, 204, 21, 0.6)';
-    ctx.fillRect(BOSS_ARENA_X, LANE_MIN_Y, 4.5, LANE_MAX_Y - LANE_MIN_Y + 22);
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.52)';
+    ctx.fillRect(ZONE_CATACOMBS_X, LANE_MIN_Y, 4, floorH);
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.62)';
+    ctx.fillRect(BOSS_ARENA_X, LANE_MIN_Y, 4.5, floorH);
 
     ctx.restore();
 
@@ -714,12 +662,100 @@
     ctx.save();
     for (const dm of dustMotes) {
       const dx = ((dm.x - worldTime * dm.speed - cameraX * 0.55) % VIEW_W + VIEW_W) % VIEW_W;
-      const dy = dm.y + Math.sin(worldTime * 2.2 + dm.x) * 4;
+      const dy = dm.y + 40 + Math.sin(worldTime * 2.2 + dm.x) * 5;
       ctx.globalAlpha = dm.alpha;
       ctx.fillStyle = '#fed7aa';
       ctx.fillRect(dx, dy, dm.size, dm.size);
     }
     ctx.restore();
+  }
+
+  // ===== 2.5D Y-DEPTH-SORTED PIXEL-ART DESERT TEMPLE & MINING OBJECTS =====
+  function buildPropPlacements(LANE_MIN_Y, LANE_MAX_Y) {
+    const arenaMid = BOSS_ARENA_X + (STAGE_WIDTH - BOSS_ARENA_X) * 0.5;
+    const backY = LANE_MIN_Y + 8;
+    const fgY = LANE_MAX_Y - 14;
+    return [
+      // Zone 1 — Red-Dust Excavation Dune
+      { key: 'prop_obelisk', x: 210, y: backY + 2, scale: 1.02, glow: '#38bdf8', glowOffY: -135 },
+      { key: 'prop_ore_crates', x: 460, y: fgY - 16, scale: 0.96, glow: '#38bdf8', glowOffY: -48 },
+      { key: 'prop_drill_rig', x: 600, y: backY + 4, scale: 1.04, glow: '#facc15', glowOffY: -195 },
+      { key: 'prop_rift_arch', x: 860, y: backY + 2, scale: 1.04, glow: '#38bdf8', glowOffY: -96 },
+      { key: 'prop_brazier_pillar', x: 1090, y: fgY - 14, scale: 0.96, glow: '#fb923c', glowOffY: -128 },
+      { key: 'prop_obelisk', x: 1220, y: backY + 2, scale: 1.02, glow: '#38bdf8', glowOffY: -135 },
+      { key: 'prop_ore_crates', x: 1410, y: LANE_MIN_Y + 82, scale: 0.92, glow: '#38bdf8', glowOffY: -48 },
+      { key: 'prop_drill_rig', x: 1620, y: backY + 4, scale: 1.04, glow: '#facc15', glowOffY: -195 },
+
+      // Zone 2 — Sunken Quarry Catacombs
+      { key: 'prop_brazier_pillar', x: 2040, y: backY + 8, scale: 1.0, glow: '#fb923c', glowOffY: -132 },
+      { key: 'prop_ore_crates', x: 2260, y: fgY - 16, scale: 0.98, glow: '#38bdf8', glowOffY: -48 },
+      { key: 'prop_obelisk', x: 2440, y: backY + 2, scale: 1.0, glow: '#38bdf8', glowOffY: -132 },
+      { key: 'prop_rift_arch', x: 2740, y: backY + 2, scale: 1.02, glow: '#38bdf8', glowOffY: -94 },
+      { key: 'prop_ore_crates', x: 2980, y: LANE_MIN_Y + 84, scale: 0.92, glow: '#38bdf8', glowOffY: -48 },
+      { key: 'prop_brazier_pillar', x: 3220, y: fgY - 18, scale: 0.96, glow: '#fb923c', glowOffY: -128 },
+      { key: 'prop_obelisk', x: 3440, y: backY + 2, scale: 1.0, glow: '#38bdf8', glowOffY: -132 },
+      { key: 'prop_brazier_pillar', x: 3740, y: backY + 8, scale: 1.0, glow: '#fb923c', glowOffY: -132 },
+
+      // Zone 3 — Sanctum of the Shattered Sun (Boss Arena)
+      { key: 'prop_drill_rig', x: arenaMid - 590, y: backY + 4, scale: 1.04, glow: '#facc15', glowOffY: -195 },
+      { key: 'prop_obelisk', x: arenaMid - 430, y: backY + 4, scale: 1.04, glow: '#38bdf8', glowOffY: -138 },
+      { key: 'prop_brazier_pillar', x: arenaMid - 250, y: backY + 12, scale: 1.0, glow: '#fb923c', glowOffY: -132 },
+      { key: 'prop_chrono_altar', x: arenaMid, y: LANE_MIN_Y + 38, scale: 1.22, glow: '#38bdf8', glowOffY: -118 },
+      { key: 'prop_brazier_pillar', x: arenaMid + 250, y: backY + 12, scale: 1.0, glow: '#fb923c', glowOffY: -132 },
+      { key: 'prop_obelisk', x: arenaMid + 430, y: backY + 4, scale: 1.04, glow: '#38bdf8', glowOffY: -138 },
+      { key: 'prop_drill_rig', x: arenaMid + 590, y: backY + 4, scale: 1.04, glow: '#facc15', glowOffY: -195 },
+      { key: 'prop_ore_crates', x: arenaMid - 510, y: fgY - 8, scale: 0.96, glow: '#38bdf8', glowOffY: -48 },
+      { key: 'prop_ore_crates', x: arenaMid + 510, y: fgY - 8, scale: 0.96, glow: '#38bdf8', glowOffY: -48 },
+    ];
+  }
+
+  function getDepthProps(ctx, params) {
+    const { VIEW_W: W, LANE_MIN_Y, LANE_MAX_Y, cameraX, worldTime, sprites } = params;
+    const env = sprites?.env_level2;
+    if (!env) return [];
+    const list = buildPropPlacements(LANE_MIN_Y, LANE_MAX_Y);
+    const out = [];
+    for (const p of list) {
+      if (p.x < cameraX - 240 || p.x > cameraX + W + 240) continue;
+      const img = env[p.key];
+      if (!img || !img.complete || !img.naturalWidth) continue;
+      out.push({
+        y: p.y,
+        draw: () => {
+          const s = p.scale || 1;
+          const dw = img.naturalWidth * s;
+          const dh = img.naturalHeight * s;
+
+          ctx.save();
+          // Grounded 2.5D elliptical desert shadow
+          ctx.fillStyle = 'rgba(18, 8, 8, 0.48)';
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y + 2, dw * 0.43, Math.max(8, dh * 0.09), 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Optional soft ambient energy/flame halo behind luminous props
+          if (p.glow) {
+            const pulse = 0.24 + 0.14 * Math.sin(worldTime * 4.2 + p.x * 0.015);
+            const gx = p.x;
+            const gy = p.y + (p.glowOffY || -dh * 0.5);
+            const gr = Math.max(48, dw * 0.6);
+            const grad = ctx.createRadialGradient(gx, gy, 4, gx, gy, gr);
+            grad.addColorStop(0, p.glow);
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.globalAlpha = pulse;
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(gx, gy, gr, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+          }
+
+          ctx.drawImage(img, Math.round(p.x - dw * 0.5), Math.round(p.y - dh), Math.round(dw), Math.round(dh));
+          ctx.restore();
+        },
+      });
+    }
+    return out;
   }
 
   // ===== STAGE 2 CUTSCENES (LAZARUS — MASTER OF TIME DUPLICATES) =====
@@ -826,5 +862,6 @@
     enemySpawns: ENEMY_SPAWNS,
     getZoneInfo,
     drawStageBackground,
+    getDepthProps,
   };
 })();
