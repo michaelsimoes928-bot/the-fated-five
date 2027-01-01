@@ -1984,3 +1984,22 @@ html, body {
 
 
 
+
+/* HP stakes: revives badge, swap cooldown, game over, debug gating */
+.debug-hidden { display: none !important; }
+.revives-badge {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #ff5d73;
+  white-space: nowrap;
+}
+.switch-pill.cooldown {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.gameover-title {
+  background: linear-gradient(180deg, #ffe4e6 0%, #f43f5e 58%, #881337 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}

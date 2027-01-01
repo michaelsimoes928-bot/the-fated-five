@@ -59,6 +59,7 @@
             <div class="player-name-row">
               <strong id="hud-name">SPREE</strong>
               <span id="hud-role">Unitar Solarian</span>
+              <span class="revives-badge" id="hud-revives" title="Revives left this stage">REVIVES &#9829;&#9829;</span>
               <span class="action-pips" id="action-pips" title="Pathfinder 3-Action Economy Pips (Chaining 3 actions boosts damage!)">
                 <i class="act-pip ready"></i>
                 <i class="act-pip ready"></i>
@@ -173,6 +174,20 @@
               <button id="btn-next-stage" class="btn-play hidden" type="button">NEXT: STAGE 2 &#10140;</button>
               <button id="btn-play-again" class="btn-play" type="button">PLAY AGAIN</button>
               <button id="btn-victory-roster" class="tool-btn primary victory-roster-btn" type="button">CHANGE HERO</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Game Over Overlay (revives exhausted) -->
+        <div id="gameover-overlay" class="victory-overlay hidden" role="dialog" aria-label="Game Over">
+          <div class="victory-card">
+            <p class="victory-eyebrow" id="gameover-eyebrow">THE FATED FIVE HAVE FALLEN</p>
+            <h2 class="victory-title gameover-title">GAME OVER</h2>
+            <p class="victory-sub" id="gameover-sub">NO REVIVES LEFT</p>
+            <div class="victory-stats" id="gameover-stats"></div>
+            <div class="victory-actions">
+              <button id="btn-retry-stage" class="btn-play" type="button">RETRY STAGE</button>
+              <button id="btn-gameover-roster" class="tool-btn primary victory-roster-btn" type="button">CHANGE HERO</button>
             </div>
           </div>
         </div>
