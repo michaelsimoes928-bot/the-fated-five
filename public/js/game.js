@@ -28,6 +28,10 @@
 
   const HEROES = window.FATED_HEROES;
   const audio = window.ArcadeAudio;
+  // Debug/test surface (Hurt/KO buttons, hitboxes, __fatedDebug) only with ?debug in the URL
+  const DEBUG = new URLSearchParams(window.location.search).has('debug');
+  const MAX_REVIVES = 2;
+  const SWAP_COOLDOWN = 3;
 
   // DOM Elements
   const selectScreen = document.getElementById('select-screen');
@@ -48,6 +52,7 @@
   const hudRole = document.getElementById('hud-role');
   const hudHp = document.getElementById('hud-hp');
   const hudHpText = document.getElementById('hud-hp-text');
+  const hudRevivesEl = document.getElementById('hud-revives');
   const hudSp = document.getElementById('hud-sp');
   const hudSpText = document.getElementById('hud-sp-text');
   const actionPipEls = Array.from(document.querySelectorAll('#action-pips .act-pip'));
@@ -75,6 +80,11 @@
   const btnNextStage = document.getElementById('btn-next-stage');
   const btnPlayAgain = document.getElementById('btn-play-again');
   const btnVictoryRoster = document.getElementById('btn-victory-roster');
+  const gameoverOverlayEl = document.getElementById('gameover-overlay');
+  const gameoverSubEl = document.getElementById('gameover-sub');
+  const gameoverStatsEl = document.getElementById('gameover-stats');
+  const btnRetryStage = document.getElementById('btn-retry-stage');
+  const btnGameoverRoster = document.getElementById('btn-gameover-roster');
   const cutsceneOverlayEl = document.getElementById('cutscene-overlay');
   const cutsceneDialogEl = document.getElementById('cutscene-dialog');
   const cutscenePortraitEl = document.getElementById('cutscene-portrait');
@@ -116,6 +126,7 @@
   const btnMusic = document.getElementById('btn-music');
   const btnSound = document.getElementById('btn-sound');
   const btnRoster = document.getElementById('btn-roster');
+  if (!DEBUG) [btnHurt, btnKo, btnHitboxes].forEach((b) => b?.classList.add('debug-hidden'));
 
   const stageViewport = document.getElementById('stage-viewport');
   const floatingJoystick = document.getElementById('floating-joystick');
@@ -256,6 +267,7 @@
     walkCycle: 0,
     dustTimer: 0,
     swapFlash: 0,
+    swapCooldown: 0,
     landSquash: 0,
     stackedDups: [],          // Live stacked multiverse duplicates during Doggins 5-hit light combo
     stackedDupTimer: 0,
@@ -308,6 +320,8 @@
     kills: 0,
     startTime: 0,
     currentZone: 0,
+    revives: MAX_REVIVES,
+    gameOver: false,
   };
   const cutscene = {
     active: false,
@@ -434,6 +448,8 @@
       kills: 0,
       startTime: worldTime,
       currentZone: 0,
+      revives: MAX_REVIVES,
+      gameOver: false,
     };
     victorySlamEl?.classList.add('hidden');
     victorySlamEl?.classList.remove('slam-active');
@@ -441,6 +457,7 @@
     bossHudEl?.classList.remove('enraged');
     goArrowEl?.classList.add('hidden');
     victoryOverlayEl?.classList.add('hidden');
+    gameoverOverlayEl?.classList.add('hidden');
 
     const spawns = CURRENT_LEVEL?.enemySpawns || [];
     dummies = spawns.map((s) => createEnemy(s));
@@ -705,6 +722,13 @@
     const hpPct = Math.max(0, Math.min(100, (player.hp / player.maxHp) * 100));
     hudHp.style.width = `${hpPct}%`;
     hudHpText.textContent = `HP ${Math.ceil(player.hp)} / ${player.maxHp}`;
+    if (hudRevivesEl) {
+      const left = Math.max(0, stageState.revives);
+      hudRevivesEl.textContent = `REVIVES ${'\u2665'.repeat(left)}${'\u2661'.repeat(Math.max(0, MAX_REVIVES - left))}`;
+    }
+    hudSwitcher.querySelectorAll('.switch-pill').forEach((pill, i) => {
+      pill.classList.toggle('cooldown', player.swapCooldown > 0 && i !== player.heroIdx);
+    });
 
     const spPct = Math.max(0, Math.min(100, player.sp));
     hudSp.style.width = `${spPct}%`;
@@ -829,6 +853,7 @@
     player.pendingExtraHits = [];
     player.summonFired = false;
     player.maxCombo = 0;
+    player.swapCooldown = 0;
     clearChargeAndStack(false);
     cameraX = 0;
     summons = [];
@@ -856,6 +881,7 @@
   }
 
   function returnToRoster() {
+    gameoverOverlayEl?.classList.add('hidden');
     audio.select();
     audio.playTrack('select');
     cutscene.active = false;
@@ -873,6 +899,14 @@
 
   function switchHeroInGame(idx) {
     if (idx < 0 || idx >= HEROES.length || idx === player.heroIdx) return;
+    if (stageState.gameOver || player.state === 'ko') return;
+    if (player.swapCooldown > 0) {
+      addFloatText(player.x, player.y - player.z - 118, `SWAP IN ${player.swapCooldown.toFixed(1)}s`, '#94a3b8');
+      return;
+    }
+    // Swapping is a tactical choice, not a heal: HP/poise carry over as percentages.
+    const hpPct = player.maxHp > 0 ? player.hp / player.maxHp : 1;
+    const poisePct = player.maxPoise > 0 ? player.poise / player.maxPoise : 1;
     const prevIdx = player.heroIdx;
     const prevX = player.x;
     const prevY = player.y;
@@ -894,16 +928,14 @@
     player.heroIdx = idx;
     const hero = currentHero();
     player.maxHp = hero.maxHp;
-    player.hp = hero.maxHp;
+    player.hp = Math.max(1, Math.round(hero.maxHp * hpPct));
     player.maxPoise = hero.maxPoise || 50;
-    player.poise = player.maxPoise;
+    player.poise = player.maxPoise * poisePct;
     player.poiseRegen = hero.poiseRegen || 22;
-    player.poiseBroken = false;
     player.koKeepHurt = false;
-    player.hitFlash = 0;
     player.lockedTarget = null;
     player.lockRange = 0;
-    player.sp = Math.max(player.sp, 60);
+    player.swapCooldown = SWAP_COOLDOWN;
     player.z = 0;
     player.vz = 0;
     player.state = 'idle';
@@ -1813,7 +1845,7 @@
       shake(0.28, 8);
       spawnBurst(player.x, player.y - 42, '#ff5d73', 16, 170);
       addFloatText(player.x, player.y - 110, 'K.O.!', '#ff5d73');
-      showCallout(`${hero.name}: KO (AUTO-REVIVES)`, '#ff5d73');
+      showCallout(stageState.revives > 0 ? `${hero.name}: KO — REVIVING (${stageState.revives - 1} LEFT AFTER)` : `${hero.name}: KO — NO REVIVES LEFT!`, '#ff5d73');
       updateHudBars();
       return;
     }
@@ -2923,8 +2955,8 @@
       audio.ko();
       shake(0.28, 8);
       spawnBurst(player.x, player.y - 46, '#ff5d73', 18, 185);
-      addFloatText(player.x, player.y - 115, 'DOWN! REVIVING...', '#ff5d73');
-      showCallout(`${currentHero().name}: DOWN — AUTO-REVIVING!`, '#ff5d73');
+      addFloatText(player.x, player.y - 115, stageState.revives > 0 ? 'DOWN! REVIVING...' : 'DOWN! NO REVIVES LEFT!', '#ff5d73');
+      showCallout(stageState.revives > 0 ? `${currentHero().name}: DOWN — REVIVING (${stageState.revives - 1} LEFT AFTER)` : `${currentHero().name}: DOWN — NO REVIVES LEFT!`, '#ff5d73');
     } else if (!player.poiseBroken && player.poise > 0) {
       // Holding Poise: take HP damage normally without interrupting current action or forcing hurt animation!
       audio.hurt();
@@ -3336,6 +3368,24 @@
     startBossCutscene(boss, 'phase2');
   }
 
+  function showGameOver() {
+    if (stageState.gameOver) return;
+    stageState.gameOver = true;
+    const elapsed = Math.max(1, Math.round(worldTime - stageState.startTime));
+    const mins = Math.floor(elapsed / 60);
+    const secs = String(elapsed % 60).padStart(2, '0');
+    if (gameoverSubEl) gameoverSubEl.textContent = `${currentHero().name} IS DOWN — NO REVIVES LEFT`;
+    if (gameoverStatsEl) {
+      gameoverStatsEl.innerHTML = `
+        <div class="v-stat"><strong>${stageState.kills}</strong><span>${currentLevelId === 'level2' ? "ECHOES KO'D" : "BOTS KO'D"}</span></div>
+        <div class="v-stat"><strong>${player.maxCombo}</strong><span>MAX COMBO</span></div>
+        <div class="v-stat"><strong>${mins}:${secs}</strong><span>SURVIVED</span></div>
+      `;
+    }
+    gameoverOverlayEl?.classList.remove('hidden');
+    updateHudBars();
+  }
+
   function showVictoryScreen() {
     if (stageState.victoryShown) return;
     stageState.victoryShown = true;
@@ -3402,7 +3452,9 @@
 
   // ===== UPDATE LOOP =====
   function update(dt) {
+    if (stageState.gameOver) return;
     worldTime += dt;
+    if (player.swapCooldown > 0) player.swapCooldown = Math.max(0, player.swapCooldown - dt);
 
     if (calloutTimer > 0) {
       calloutTimer -= dt;
@@ -3883,11 +3935,17 @@
         }
       } else if (player.stateTime >= player.stateDuration) {
         if (player.state === 'ko') {
-          player.hp = player.maxHp;
+          if (stageState.revives <= 0) {
+            showGameOver();
+            return;
+          }
+          stageState.revives -= 1;
+          player.hp = Math.ceil(player.maxHp * 0.5);
           player.poise = player.maxPoise;
           player.poiseBroken = false;
           player.koKeepHurt = false;
-          addFloatText(player.x, player.y - 108, 'REVIVED!', '#4ade80');
+          addFloatText(player.x, player.y - 108, `REVIVED! (${stageState.revives} LEFT)`, '#4ade80');
+          showCallout(`BACK UP AT HALF HP — ${stageState.revives} REVIVE${stageState.revives === 1 ? '' : 'S'} LEFT`, '#4ade80');
           updateHudBars();
         }
         if (player.state === 'light5' && player.stackedDups.length > 0) {
@@ -6804,10 +6862,10 @@
     else if (e.code === 'KeyJ' || e.code === 'KeyZ') triggerAction('attack1');
     else if (e.code === 'KeyK' || e.code === 'KeyX') startHeavyHold();
     else if (e.code === 'KeyL' || e.code === 'KeyC' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') startSpecialHold();
-    else if (e.code === 'KeyH') triggerAction('hurt');
-    else if (e.code === 'KeyO') triggerAction('ko');
+    else if (e.code === 'KeyH' && DEBUG) triggerAction('hurt');
+    else if (e.code === 'KeyO' && DEBUG) triggerAction('ko');
     else if (e.code === 'KeyP') togglePartyFollow();
-    else if (e.code === 'KeyB') toggleHitboxes();
+    else if (e.code === 'KeyB' && DEBUG) toggleHitboxes();
     else if (e.code === 'KeyR') resetDummies();
     else if (e.code === 'KeyN') toggleMusic();
     else if (e.code === 'KeyM') toggleSound();
@@ -6867,6 +6925,8 @@
   btnNextStage?.addEventListener('click', () => startGame(player.heroIdx, 'level2'));
   btnPlayAgain?.addEventListener('click', () => startGame(player.heroIdx));
   btnVictoryRoster?.addEventListener('click', returnToRoster);
+  btnRetryStage?.addEventListener('click', () => startGame(player.heroIdx));
+  btnGameoverRoster?.addEventListener('click', returnToRoster);
   stagePickerEl?.querySelectorAll('.stage-pill').forEach((btn) => {
     btn.addEventListener('click', () => {
       audio.select();
@@ -6932,8 +6992,8 @@
     }
   });
 
-  // Lightweight inspection bridge for automated combat verification
-  window.__fatedDebug = {
+  // Lightweight inspection bridge for automated combat verification (?debug only)
+  if (DEBUG) window.__fatedDebug = {
     get player() { return player; },
     get dummies() { return dummies; },
     get summons() { return summons; },
@@ -6941,6 +7001,7 @@
     get enemyProjectiles() { return enemyProjectiles; },
     get effects() { return effects; },
     get mode() { return mode; },
+    get stageState() { return stageState; },
     get currentLevelId() { return currentLevelId; },
     get cutscene() { return cutscene; },
     get HEROES() { return HEROES; },
